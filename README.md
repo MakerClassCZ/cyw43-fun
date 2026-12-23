@@ -65,7 +65,7 @@ If the program in the chip crashes, you learn where:
 You need [pico-sdk](https://github.com/raspberrypi/pico-sdk) with its submodules (tested with 2.3.1), `arm-none-eabi-gcc`, CMake 3.20, Ninja and Python 3. The [Raspberry Pi Pico extension](https://marketplace.visualstudio.com/items?itemName=raspberry-pi.raspberry-pi-pico) of VS Code installs all of them except this library.
 
 ```
-git clone <this repository>
+git clone https://github.com/MakerClassCZ/cyw43-fun
 python cyw43-fun/tools/new_project.py blink                    # or: blink --board pico2_w
 cd blink
 cmake -B build -G Ninja
