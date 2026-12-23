@@ -226,10 +226,10 @@ static inline bool cyw_pin_in(uint32_t pin) {
 // Ethernet frame. Return true if it is yours, then the Pico does not see it. It runs in an interrupt
 // of the firmware: be quick, copy what you need, and do the work in cyw_loop(). A crash in here also
 // ends Wi-Fi, a crash elsewhere in the program does not.
-bool cyw_on_packet(const uint8_t *frame, uint32_t bytes) __attribute__((weak));
+bool cyw_wifi_on_packet(const uint8_t *frame, uint32_t bytes) __attribute__((weak));
 
 // Sends an Ethernet frame, up to 1514 bytes. The sender has to be the address of the Pico.
-bool cyw_send_packet(const void *frame, uint32_t bytes);
+bool cyw_wifi_send_packet(const void *frame, uint32_t bytes);
 
 // Bytes of the stack that were never used, to find the right STACK in cyw_add_program()
 uint32_t cyw_stack_left(void);

@@ -18,7 +18,7 @@ static struct {
 } queue[QUEUE];
 static volatile uint32_t in, out;
 
-bool cyw_on_packet(const uint8_t *f, uint32_t n) {
+bool cyw_wifi_on_packet(const uint8_t *f, uint32_t n) {
     seen++;
     if (n < 42 || n > 1514 || f[0] & 1 || f[12] != 8 || f[13] || f[14] != 0x45 || f[23] != 17)
         return false;
@@ -64,7 +64,7 @@ void cyw_loop(void) {
     swap(f, f + 6, 6);
     swap(f + 26, f + 30, 4);
     swap(f + 34, f + 36, 2);
-    answered += cyw_send_packet(f, queue[out % QUEUE].bytes);
+    answered += cyw_wifi_send_packet(f, queue[out % QUEUE].bytes);
     out++;
 }
 

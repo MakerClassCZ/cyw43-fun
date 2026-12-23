@@ -4,7 +4,7 @@
 #include "mon_cmd.h"
 CYW_SHARED(mon_op_t, ops[MON_OPS]);
 CYW_SHARED(uint32_t, samples[MON_SAMPLES]);
-_Static_assert((int)MON_SAMPLES == CYW_RING, "the whole ring");
+_Static_assert((int)MON_SAMPLES == CYW_RADIO_RING, "the whole ring");
 static volatile uint32_t faults;
 uint32_t cyw_rom_hash(void);
 
@@ -94,23 +94,23 @@ uint32_t cyw_command(uint32_t cmd, const uint32_t a[4]) {
     case MON_RADIO:
         return cyw_radio_start();
     case MON_TUNE:
-        return cyw_tune(a[0]);
+        return cyw_radio_tune(a[0]);
     case MON_GAIN:
-        if (a[0] > CYW_GAIN_MAX)
-            cyw_gain_auto();
+        if (a[0] > CYW_RADIO_GAIN_MAX)
+            cyw_radio_gain_auto();
         else
-            cyw_gain(a[0]);
+            cyw_radio_gain(a[0]);
         return 0;
     case MON_POWER:
-        return cyw_power(a[0]);
+        return cyw_radio_level(a[0]);
     case MON_CAPTURE: {  // event, samples after it, timeout in us; oldest first into samples[]
         uint32_t t = cyw_cycles(), n = (a[0] ? a[2] : 425) * CYW_BOX->mhz;
         bool late = false;
-        cyw_capture(a[0], a[1]);
-        while (!late && (!a[0] || cyw_capture_busy()))
+        cyw_radio_capture(a[0], a[1]);
+        while (!late && (!a[0] || cyw_radio_capture_busy()))
             late = cyw_cycles() - t > n;
-        cyw_capture_stop();
-        cyw_samples(cyw_capture_oldest(), CYW_RING, samples);
+        cyw_radio_capture_stop();
+        cyw_radio_samples(cyw_radio_capture_oldest(), CYW_RADIO_RING, samples);
         return late && a[0];
     }
     case MON_CALL: {

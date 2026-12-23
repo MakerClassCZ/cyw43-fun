@@ -12,8 +12,8 @@ void cyw_setup(void) {
     failed = cyw_radio_start();
     if (failed)
         return;
-    cyw_gain(28);
-    cyw_antenna(false);
+    cyw_radio_gain(28);
+    cyw_radio_antenna(false);
 }
 
 void cyw_loop(void) {
@@ -21,13 +21,13 @@ void cyw_loop(void) {
         return;
     uint32_t top = 0;
     channel = channel % 13 + 1;
-    cyw_tune(2407 + 5 * channel);
-    cyw_antenna(true);  // for 2 ms; Bluetooth repeats what it lost
+    cyw_radio_tune(2407 + 5 * channel);
+    cyw_radio_antenna(true);  // for 2 ms; Bluetooth repeats what it lost
     for (int i = 0; i < 20; i++) {
-        uint32_t power = cyw_power(2000);
+        uint32_t power = cyw_radio_level(2000);
         if (power > top)
             top = power;
     }
-    cyw_antenna(false);
+    cyw_radio_antenna(false);
     level[channel] = top;
 }

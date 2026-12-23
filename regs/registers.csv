@@ -156,7 +156,7 @@ PHY,0x9de,IQ_FIX_A,,,I/Q imbalance correction; 0 = off,code,rom 0x872e00
 PHY,0x9df,IQ_FIX_B,,,I/Q imbalance correction; 0 = off,code,rom 0x872e00
 PHY,0xa57,BUSY_LEVEL,,,threshold for a busy channel,code,rom 0x86f8c0
 RADIO,0x3d,TUNE_A,12,MANUAL,cleared while tuning,measured,PicoPad
-RADIO,0x42,VCO_CONTROL,,,"steps of the oscillator calibration, see cyw_tune()",measured,PicoPad; rom 0x8720a4
+RADIO,0x42,VCO_CONTROL,,,"steps of the oscillator calibration, see cyw_radio_tune()",measured,PicoPad; rom 0x8720a4
 RADIO,0x4e,LO_HI,,,"oscillator divider, 2^20 / 49.8667 per MHz, bits 31:16",measured,PicoPad 2300-2600 MHz locks; rom 0x8714e4
 RADIO,0x4f,LO_LO,,,bits 15:0,measured,PicoPad; rom 0x8714e4
 RADIO,0x51,VCO_RESET,0,RUN,0 then 1 before the calibration,measured,PicoPad; rom 0x8720a4

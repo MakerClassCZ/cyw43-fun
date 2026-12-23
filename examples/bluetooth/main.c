@@ -20,7 +20,7 @@ static uint16_t serial;
 static btstack_timer_source_t second;
 static btstack_packet_callback_registration_t events;
 
-// 88 dB = 76 dB of gain and the factor 16 of cyw_power(); the zero is ours, not dBm
+// 88 dB = 76 dB of gain and the factor 16 of cyw_radio_level(); the zero is ours, not dBm
 static void every_second(btstack_timer_source_t *t) {
     uint32_t v[14] = {0};
     int n = 0;

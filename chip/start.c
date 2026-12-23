@@ -408,14 +408,14 @@ static fw_to_host_t to_host;
 
 static int packet_in(void *from, void *to, fw_packet_t *packet) {
     if (packet->bytes > FW_BUS_HEADER + 14 &&
-        cyw_on_packet(packet->data + FW_BUS_HEADER, packet->bytes - FW_BUS_HEADER)) {
+        cyw_wifi_on_packet(packet->data + FW_BUS_HEADER, packet->bytes - FW_BUS_HEADER)) {
         fw_packet_free(packet);
         return 0;
     }
     return to_host(from, to, packet);
 }
 
-bool cyw_send_packet(const void *frame, uint32_t bytes) {
+bool cyw_wifi_send_packet(const void *frame, uint32_t bytes) {
     if (bytes < 14 || bytes > 1514)
         return false;
     uint32_t was = cyw_lock();
@@ -510,7 +510,7 @@ __attribute__((used)) static void run(void) {
     cyw_unlock(was);
     times[0].ticks = TICKS();
     cyw_setup();
-    if (cyw_on_packet && (uint32_t)FW_TO_HOST == FW_TO_HOST_ROM) {
+    if (cyw_wifi_on_packet && (uint32_t)FW_TO_HOST == FW_TO_HOST_ROM) {
         to_host = FW_TO_HOST;
         FW_TO_HOST = packet_in;
     }

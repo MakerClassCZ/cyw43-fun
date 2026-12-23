@@ -184,7 +184,7 @@ def doc():
     o += [
         "## Events for the capture",
         "",
-        "For `cyw_capture(event, after)`. Times are from the start of a frame, measured on a PicoPad.",
+        "For `cyw_radio_capture(event, after)`. Times are from the start of a frame, measured on a PicoPad.",
         "",
         "| event | happens |",
         "|---|---|",

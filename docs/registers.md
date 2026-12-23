@@ -235,7 +235,7 @@ Direct, after `cyw_radio_start()`. Before it the core is in reset and an access 
 | address | name | bits | field | meaning | known | source |
 |---|---|---|---|---|---|---|
 | 0x3d | `RADIO_TUNE_A` | 12 | MANUAL | cleared while tuning | measured | PicoPad |
-| 0x42 | `RADIO_VCO_CONTROL` |  |  | steps of the oscillator calibration, see cyw_tune() | measured | PicoPad; rom 0x8720a4 |
+| 0x42 | `RADIO_VCO_CONTROL` |  |  | steps of the oscillator calibration, see cyw_radio_tune() | measured | PicoPad; rom 0x8720a4 |
 | 0x4e | `RADIO_LO_HI` |  |  | oscillator divider, 2^20 / 49.8667 per MHz, bits 31:16 | measured | PicoPad 2300-2600 MHz locks; rom 0x8714e4 |
 | 0x4f | `RADIO_LO_LO` |  |  | bits 15:0 | measured | PicoPad; rom 0x8714e4 |
 | 0x51 | `RADIO_VCO_RESET` | 0 | RUN | 0 then 1 before the calibration | measured | PicoPad; rom 0x8720a4 |
@@ -309,7 +309,7 @@ Started with `cyw_radio_start()`, 1042 PHY registers took a write with each bit 
 
 ## Events for the capture
 
-For `cyw_capture(event, after)`. Times are from the start of a frame, measured on a PicoPad.
+For `cyw_radio_capture(event, after)`. Times are from the start of a frame, measured on a PicoPad.
 
 | event | happens |
 |---|---|

@@ -201,7 +201,7 @@ target_link_libraries(my_project cyw_btstack pico_btstack_ble pico_btstack_class
 In `examples/bluetooth` the first processor watches the 13 Wi-Fi channels, and the Pico offers the result over LE (try nRF Connect) and over classic (pair it and open its serial port). Without BTstack, link `cyw_bluetooth` and use `cyw_hci_send()` and `cyw_hci_recv()` from [cyw/bluetooth.h](include/cyw/bluetooth.h).
 
 - The firmware comes from your copy of pico-sdk. BTstack is its submodule `lib/btstack` and has its own licence.
-- The antenna is shared. After `cyw_radio_start()` Wi-Fi has it, and then Bluetooth receives but **nobody hears it**. Give it back with `cyw_antenna(false)` and take it only for short moments.
+- The antenna is shared. After `cyw_radio_start()` Wi-Fi has it, and then Bluetooth receives but **nobody hears it**. Give it back with `cyw_radio_antenna(false)` and take it only for short moments.
 - Call the library from the same place as BTstack, it has no locks.
 - If a PC does not connect over classic Bluetooth, let the board listen more often, see `gap_set_page_scan_activity()` in the example.
 
@@ -222,15 +222,15 @@ cyw_check(cyw_run(&chip));                      // then, before or after joining
 Calls, shared variables, queues, `printf()`, `cyw_timer()` and the crash report work as described above. A crash ends only your program, Wi-Fi goes on. New are the packets:
 
 ```c
-bool cyw_on_packet(const uint8_t *frame, uint32_t bytes) {   // every received Ethernet frame, before the Pico gets it
+bool cyw_wifi_on_packet(const uint8_t *frame, uint32_t bytes) {   // every received Ethernet frame, before the Pico gets it
     ...                                                      // true = mine, the Pico does not see it
 }
-cyw_send_packet(frame, bytes);
+cyw_wifi_send_packet(frame, bytes);
 ```
 
 So the chip can answer the network while the Pico is busy or stopped. `tests/beside` does that for UDP port 7777.
 
-- `cyw_on_packet()` and the handler of `cyw_timer()` run in an interrupt. Be quick there; a crash there takes Wi-Fi down as well.
+- `cyw_wifi_on_packet()` and the handler of `cyw_timer()` run in an interrupt. Be quick there; a crash there takes Wi-Fi down as well.
 - `cyw_loop()` should end with `cyw_sleep()`. Packets, calls and the timer wake it.
 - A program that never comes back from a call cannot be stopped. `cyw_run()` then returns an error until you do `cyw43_arch_deinit()` and `cyw43_arch_init()`.
 - Start a large program right after joining. The firmware keeps 56 KB, with less `cyw_run()` says that the program is too big. `cyw_stack_left()` tells you how much of the stack was never used.
