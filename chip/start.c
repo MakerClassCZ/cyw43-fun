@@ -373,6 +373,7 @@ __attribute__((noreturn)) static void start(void) {
     DWT_CTRL |= 1;
     SCB_CCR |= 1u << 4;  // a division by zero is a crash
     ACTLR |= 2;          // no write buffer, so that a bad write crashes at its own line
+    DWT_WATCH(1)[2] = 0;  // the last program may have left it on, inside our .bss
     for (uint32_t *p = _sbss; p < _ebss; p++)
         *p = 0;
 #ifndef CYW_BT

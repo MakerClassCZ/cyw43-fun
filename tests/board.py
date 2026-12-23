@@ -1,6 +1,7 @@
 """Checks a board that runs examples/monitor: python tests/board.py PORT [part ...]   parts: bus run radio clocks cycles hang bt hci program
 bt and program need tests/check.c: python tools/chip_build.py --out build tests/check.c
-                                   python tools/chip_build.py --out build --name check_bt --bt tests/check.c"""
+                                   python tools/chip_build.py --out build --name check_bt --bt tests/check.c
+                                   python tools/chip_build.py --out build tests/big.c"""
 
 import os, struct, sys, time
 
@@ -300,6 +301,10 @@ def program(c):
             c.up(96)
             return c.bt_load(path) if bt else c.load(path)
 
+        if not bt:
+            start()  # then a bigger one over it, without a reset
+            p = c.load(os.path.join(HERE, "../build/big.bin"))
+            ok(cpu + " big program after a small one", p.count(25000) == 25000)
         p = start()
         ok(cpu + " named calls", p.primes(3, 1000) == 167 and p.negative(5) == -5)
         v = p.mix(1.5, -3, True, 1000)
