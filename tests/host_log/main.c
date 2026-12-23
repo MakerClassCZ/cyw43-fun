@@ -9,7 +9,7 @@
 int api_test(void);
 
 static void up(void) {
-    cyw_check(cyw_up(96));
+    cyw_check(cyw_up());
     cyw_check(cyw_run(&check));
     cyw_check(cyw_run(&check_bt));
 }
@@ -35,6 +35,27 @@ int main(void) {
     check_bt_now_us(&b);
     check_bt_now_ms(&d);
     printf("time of the Bluetooth CPU: %ld us wrong in 2.5 s, %lu ms\n", (int32_t)(b - a - (t1 - t0)), d - c);
+    static const uint8_t mhz[] = {24, 72, 120, 48, 120};
+    for (int i = 0; i < 5; i++) {  // the last one before the start
+        int e1 = cyw_bt_set_mhz(mhz[i]);
+        if (i == 4) {
+            up();
+            cyw_print_log();
+        }
+        cyw_check(check_bt_cycles_in_ms(100, &a));
+        cyw_check(check_bt_primes(3, 1000, &b));
+        printf("Bluetooth CPU at %u MHz: %s, %lu cycles in 100 ms\n", mhz[i],
+               !e1 && b == 167 && a / 100500 < mhz[i] && a / 99500 >= mhz[i] ? "ok" : "WRONG", a);
+    }
+    cyw_check(cyw_bt_set_mhz(48));
+    printf("Bluetooth CPU at 121 MHz: %s\n", cyw_strerror(cyw_bt_set_mhz(121)));
+    for (int i = 0; i < 2; i++) {
+        cyw_check(cyw_wifi_set_mhz(i ? 96 : 192));
+        printf("the programs are gone: %s\n", cyw_strerror(check_bt_negative(5, &n)));
+        cyw_check(cyw_run(&check));
+        cyw_check(cyw_run(&check_bt));
+        cyw_print_log();
+    }
     check_formats();
     check_bt_formats();
     cyw_print_log();

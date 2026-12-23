@@ -231,6 +231,14 @@
 #define BT_CLOCK                 0x320000u
 #define   BT_CLOCK_DIV_M               0xfu
 #define   BT_CLOCK_DIV_S               0
+#define BT_CLOCK_SOURCE          0x320004u
+#define   BT_CLOCK_SOURCE_PLL_M        0x1u
+#define BT_PLL_CONTROL           0x321004u
+#define   BT_PLL_CONTROL_ON_M          0x3u
+#define   BT_PLL_CONTROL_ON_S          0
+#define BT_PLL_MULTIPLY          0x321008u
+#define   BT_PLL_MULTIPLY_N_M          0x3ffffu
+#define   BT_PLL_MULTIPLY_N_S          0
 #define BT_WDOG_LOAD             0x329000u
 #define BT_WDOG_CONTROL          0x329008u
 #define BT_RNG_CONTROL           0x352600u

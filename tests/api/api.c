@@ -173,7 +173,7 @@ int api_test(void) {
     }
     ok("no bus errors", !cyw_bus_error(), 0);
 #ifndef API_WIFI  // the MAC is in reset, that blocks the bus
-    cyw_check(cyw_up(96));
+    cyw_check(cyw_up());
     cyw_check(cyw_run(p));
     cyw_r32(0x18001120);
     ok("blocked bus: own access", cyw_bus_error() == CYW_E_BUS, 0);
@@ -183,7 +183,7 @@ int api_test(void) {
     ok("blocked bus: a variable", e == CYW_E_BUS, e);
     e = cyw_run(p);
     ok("blocked bus: cyw_run()", e == CYW_E_BUS, e);
-    cyw_check(cyw_up(96));
+    cyw_check(cyw_up());
     cyw_check(cyw_run(p));
     ok("cyw_up() cures it", !P(_minmax)(few, &low, &high) && low == 3 && !cyw_bus_error(), 0);
 #endif

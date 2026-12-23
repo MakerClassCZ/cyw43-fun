@@ -1,4 +1,4 @@
-"""Checks a board that runs examples/monitor: python tests/board.py PORT [part ...]   parts: bus run radio clocks cycles hang bt hci program
+"""Checks a board that runs examples/monitor: python tests/board.py PORT [part ...]   parts: bus run radio clocks cycles hang bt btclock hci program
 bt and program need tests/check.c: python tools/chip_build.py --out build tests/check.c
                                    python tools/chip_build.py --out build --name check_bt --bt tests/check.c
                                    python tools/chip_build.py --out build tests/big.c"""
@@ -130,7 +130,7 @@ def radio(c):
 
 
 def clocks(c):
-    for m in (80, 96, 120, 137, 160):
+    for m in (80, 96, 120, 137, 160, 192):
         t = c.up(m)
         a = c.chip_r32(0xE0001004)
         t0 = time.perf_counter()
@@ -238,6 +238,40 @@ def bt(c, n=20):
     x = c.capture()
     ok("radio next to it", len(x) == 8192 and x.std() > 1 and c.bt_call(1, 1, 2, 3, 4) == 10)
     ok("the Wi-Fi CPU goes on", c.tune(2412) > 0)
+
+
+def btclock(c):
+    c.up(96)
+    p = c.bt_load(os.path.join(HERE, "../build/check_bt.bin"))
+    d = os.urandom(120000)
+    for m in (24, 72, 96, 120, 48):
+        c.bt_set_mhz(m)
+        real = p.cycles_in_ms(100) / 1e5
+        t0 = time.perf_counter()
+        n = p.primes(3, 60000, timeout=10)
+        t = time.perf_counter() - t0
+        c.write(0x40000, d)
+        c.write(0x60000, bytes(len(d)))
+        copied = p.dma(1, 0x60000, 0x40000, len(d)) == (m <= 48)  # refused above
+        while p.dma_busy(1):
+            pass
+        copied &= m > 48 or c.read(0x60000, len(d)) == d
+        c.write(0x60000, bytes(len(d)))
+        p.copy(0x60000, 0x40000, len(d))
+        copied &= c.read(0x60000, len(d)) == d
+        ticks = p.count_ticks(1000, 200, timeout=3)
+        ok(
+            "Bluetooth CPU at %d MHz" % m,
+            abs(real / m - 1) < 0.01 and n == 6056 and copied and abs(ticks - 200) < 3,
+            "measured %.2f, primes %d in %.0f ms, copies %s, ticks %d"
+            % (real, n, t * 1e3, copied, ticks),
+        )
+    e = 0
+    for i in range(300):
+        c.bt_set_mhz(24 if i & 1 else 120)
+        e += p.primes(3, 1000) != 167
+    ok("300 jumps between 24 and 120 MHz", e == 0, e)
+    c.up(96)
 
 
 def hci(c, n=6):
@@ -400,7 +434,7 @@ def program(c):
 
 if __name__ == "__main__":
     c = Chip(sys.argv[1])
-    for p in sys.argv[2:] or "bus run radio clocks cycles hang bt hci program".split():
+    for p in sys.argv[2:] or "bus run radio clocks cycles hang bt btclock hci program".split():
         print("--", p, flush=True)
         globals()[p](c)
     print("ALL OK" if not bad else "%d FAILED" % bad)

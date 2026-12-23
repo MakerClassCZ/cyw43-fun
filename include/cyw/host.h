@@ -63,11 +63,22 @@ int cyw_wait(const cyw_program_t *program, uint32_t ms);
 
 // ---- Power, only with cyw_host ------------------------------------------------------------------
 
-// Switches the chip off and on, takes 0.08 s. It also cures a program that hangs. mhz is the clock
-// of the Wi-Fi CPU, 960 / n: 96 is normal, 120, 137 and 160 worked in tests but are overclocking.
-// For 96 you do not need it, cyw_run() does the same.
-int cyw_up(uint32_t mhz);
+// Switches the chip off and on, takes 0.08 s. It also cures a program that hangs. You do not need it
+// at first, cyw_run() does the same if the chip is off.
+int cyw_up(void);
 void cyw_down(void);
+
+// The clocks of the two CPUs. Set them before cyw_run(); they stay for every later start too. More than
+// the normal clock is overclocking: it worked on the two boards tested, at room temperature.
+//
+// Wi-Fi CPU: 96 is normal, 120, 137, 160 and 192 worked. Possible are 960 / n, else it takes the next
+// higher one. If the chip is on, a new clock switches it off and on, and the programs are gone.
+int cyw_wifi_set_mhz(uint32_t mhz);
+// Bluetooth CPU: 48 is normal, 24 to 120 worked. Also while its program runs, but not
+// during a cyw_dma_start(), which refuses to work above 48. Not for the Bluetooth firmware, that has a
+// clock of its own.
+int cyw_bt_set_mhz(uint32_t mhz);
+
 // Read by cyw_up(): bits 15:0 = 43439, bits 19:16 = revision
 uint32_t cyw_chip_id(void);
 

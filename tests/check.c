@@ -117,6 +117,18 @@ CYW_CALL(void, sleep_in_loop, uint32_t us) {
     cyw_timer(us, tick);
 }
 
+#ifdef CYW_BT
+CYW_CALL(uint32_t, cycles_in_ms, uint32_t ms) {
+    uint32_t t = cyw_time_us(), c;
+    while (cyw_time_us() == t) {
+    }
+    t = cyw_time_us(), c = cyw_cycles();
+    while (cyw_time_us() - t < ms * 1000) {
+    }
+    return cyw_cycles() - c;
+}
+#endif
+
 CYW_CALL(uint32_t, now_us) {
     return cyw_time_us();
 }
@@ -208,7 +220,7 @@ uint32_t cyw_command(uint32_t command, const uint32_t arg[4]) {
         return arg[0] + arg[1] + arg[2] + arg[3];
     if (command == 4) {
 #ifdef CYW_BT
-        return cyw_random();
+        return cyw_bt_random();
 #endif
     }
     return ~0u;

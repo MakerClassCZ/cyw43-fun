@@ -172,6 +172,9 @@ PHYTAB,0x0d,TAB_GAIN,,,"76 words: [21] switch, [20:17] LNA1, [16:14] LNA2, [13:7
 PHYTAB,0x12,TAB_GAIN2,,,"96 words: [3:0] GM, [10:7] TIA, [22:19] digital",code,rom 0x8903e0
 BT,0x204164,HOOK,,,"RAM: function pointer, called by the ROM in its idle loop when not 0; starts firmware and programs",measured,cybt_shared_bus of pico-sdk; PicoPad
 BT,0x320000,CLOCK,3:0,DIV,"CPU clock: 0 = 48 MHz, 1 = 32, 2 = 24, 3 = 16, 4 = 12, 5 = 6, 6 = 4, 7 = 1; 8 to 15 = 24",measured,PicoPad
+BT,0x320004,CLOCK_SOURCE,0,PLL,"1 = PLL, 0 = crystal",code,ROM
+BT,0x321004,PLL_CONTROL,1:0,ON,"3 = on, 0 = off",code,ROM
+BT,0x321008,PLL_MULTIPLY,17:0,N,"CPU clock = 37.4 MHz * N / 65536 with bit 24 set, 0x1488e = 48 MHz; can change while the CPU runs. 120 MHz worked, 136 crashed. Above 48 MHz the CPU hangs when it writes to the Wi-Fi RAM during a long DMA copy",measured,ROM; PicoPad; Pico 2 W
 BT,0x329000,WDOG_LOAD,,,"watchdog; the ROM sets 48000000 cycles = 1 s",code,ROM
 BT,0x329008,WDOG_CONTROL,,,0 = watchdog off,measured,PicoPad
 BT,0x352600,RNG_CONTROL,0,ON,hardware random number generator; the ROM switches it on,code,ROM

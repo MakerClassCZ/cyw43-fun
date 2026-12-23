@@ -143,7 +143,10 @@ The rest is in [include/cyw/host.h](include/cyw/host.h):
 | `cyw_print_log()` | what the programs printed, and where they crashed; call it now and then |
 | `cyw_check(error)` | stays here and repeats the reason if something went wrong |
 | `cyw_bus_error()` | after your own `cyw_r32()`, `cyw_read()` and so on: did the chip answer |
-| `cyw_up(160)`, `cyw_down()` | another clock than 96 MHz, before `cyw_run()`; switches the chip off |
+| `cyw_wifi_set_mhz(192)`, `cyw_bt_set_mhz(120)` | faster processors than 96 and 48 MHz, before `cyw_run()` |
+| `cyw_up()`, `cyw_down()` | switches the chip off and on; switches it off |
+
+The higher clocks are overclocking. 192 and 120 MHz worked on the two boards tested, at room temperature. The Bluetooth CPU can also change its clock while its program runs, but above 48 MHz `cyw_dma_start()` returns false; a new clock for the Wi-Fi CPU restarts the chip.
 
 ### If it goes wrong
 
@@ -177,7 +180,7 @@ bt_primes_wait(&b);
 - That shared memory is slow for it: a read in a loop takes 16 cycles at 48 MHz, the first processor needs 8 at 96 MHz. So it is good for calculations, not for going through big arrays. Read whole 32-bit words, and copy what you need more than once.
 - The Pico must not read its own RAM while it works, that gives old data or stops the bus. So `CYW_SHARED()`, `CYW_QUEUE()`, structures and arrays are not for `BT`; the build tells you.
 - Do not switch its interrupts off (`cpsid i`), others then wait for its memory.
-- `cyw_random()` is a hardware random number generator, not checked for cryptography.
+- `cyw_bt_random()` is a hardware random number generator, not checked for cryptography.
 
 ## Bluetooth next to your program
 

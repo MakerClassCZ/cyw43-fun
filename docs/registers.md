@@ -256,6 +256,9 @@ Addresses as this CPU sees them, `REG32()` in a program built with `BT`. From th
 |---|---|---|---|---|---|---|
 | 0x204164 | `BT_HOOK` |  |  | RAM: function pointer, called by the ROM in its idle loop when not 0; starts firmware and programs | measured | cybt_shared_bus of pico-sdk; PicoPad |
 | 0x320000 | `BT_CLOCK` | 3:0 | DIV | CPU clock: 0 = 48 MHz, 1 = 32, 2 = 24, 3 = 16, 4 = 12, 5 = 6, 6 = 4, 7 = 1; 8 to 15 = 24 | measured | PicoPad |
+| 0x320004 | `BT_CLOCK_SOURCE` | 0 | PLL | 1 = PLL, 0 = crystal | code | ROM |
+| 0x321004 | `BT_PLL_CONTROL` | 1:0 | ON | 3 = on, 0 = off | code | ROM |
+| 0x321008 | `BT_PLL_MULTIPLY` | 17:0 | N | CPU clock = 37.4 MHz * N / 65536 with bit 24 set, 0x1488e = 48 MHz; can change while the CPU runs. 120 MHz worked, 136 crashed. Above 48 MHz the CPU hangs when it writes to the Wi-Fi RAM during a long DMA copy | measured | ROM; PicoPad; Pico 2 W |
 | 0x329000 | `BT_WDOG_LOAD` |  |  | watchdog; the ROM sets 48000000 cycles = 1 s | code | ROM |
 | 0x329008 | `BT_WDOG_CONTROL` |  |  | 0 = watchdog off | measured | PicoPad |
 | 0x352600 | `BT_RNG_CONTROL` | 0 | ON | hardware random number generator; the ROM switches it on | code | ROM |

@@ -6,7 +6,7 @@ typedef enum {
     CYW_E_NO_CHIP = -2,       // the bus test pattern did not come back
     CYW_E_CLOCK = -3,         // a chip clock did not start
     CYW_E_OTHER_CHIP = -4,    // not a CYW43439 as known here
-    CYW_E_BAD_MHZ = -5,       // cyw_up(): 60 to 160
+    CYW_E_BAD_MHZ = -5,       // Wi-Fi CPU: 60 to 192, Bluetooth CPU: 24 to 120
     CYW_E_NO_START = -6,      // the program did not report in
     CYW_E_FAULT = -7,         // the program crashed; cyw_print_log() says where
     CYW_E_TIMEOUT = -8,       // no answer in time: it still works, or it hangs

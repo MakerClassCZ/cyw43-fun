@@ -72,7 +72,10 @@ int main(void) {
         }  // "CYW2"
         else if (c == 'U') {
             uint32_t mhz = in4(), t = time_us_32();
-            int e = cyw_up(mhz);
+            cyw_down();
+            int e = cyw_wifi_set_mhz(mhz);
+            if (!e)
+                e = cyw_up();
             up = !e;
             now = &mon;
             if (up)

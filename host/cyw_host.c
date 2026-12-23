@@ -34,7 +34,7 @@ enum { PAD = 4 };  // words between a read command and its data on F1
 static PIO pio;
 static uint sm, off;
 static int ch_tx = -1, ch_rx = -1;
-static uint32_t window, clock_mhz, chip_id;
+static uint32_t window, clock_mhz = 96, chip_id;
 static uint32_t buf[1 + PAD + 16];
 
 static void bus_free(void) {
@@ -248,12 +248,9 @@ void cyw_down(void) {
     is_up = false;
 }
 
-static int bring_up(uint32_t mhz) {
-    if (mhz < 60 || mhz > 160)
-        return CYW_E_BAD_MHZ;
+static int bring_up(void) {
     cyw_down();
-    uint32_t div = 960 / mhz;
-    clock_mhz = 960 / div;
+    uint32_t div = 960 / clock_mhz;
     gpio_init(CYW_PIN_DATA);
     gpio_set_dir(CYW_PIN_DATA, true);
     gpio_put(CYW_PIN_DATA, 0);
@@ -317,12 +314,20 @@ static int bring_up(uint32_t mhz) {
     return cyw_bus_error();
 }
 
-int cyw_up(uint32_t mhz) {
-    int e = bring_up(mhz);
+int cyw_up(void) {
+    int e = bring_up();
     if (e)
         cyw_down();
     is_up = !e;
     return e;
+}
+
+int cyw_wifi_set_mhz(uint32_t mhz) {
+    if (mhz < 60 || mhz > 192)
+        return CYW_E_BAD_MHZ;
+    uint32_t was = clock_mhz;
+    clock_mhz = 960 / (960 / mhz);
+    return is_up && clock_mhz != was ? cyw_up() : CYW_OK;
 }
 
 uint32_t cyw_chip_id(void) {
@@ -352,7 +357,7 @@ static int wifi_start(const cyw_program_t *p) {
 static int start(const cyw_program_t *p) {
     if (p->wifi)
         return CYW_E_MODE;
-    int e = is_up ? CYW_OK : cyw_up(96);
+    int e = is_up ? CYW_OK : cyw_up();
     if (e)
         return e;
     if (p->bt)

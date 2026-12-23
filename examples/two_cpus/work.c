@@ -32,6 +32,6 @@ CYW_CALL(uint32_t, sum, uint32_t address, uint32_t words) {
 
 #ifdef CYW_BT
 CYW_CALL(uint32_t, random) {
-    return cyw_random();
+    return cyw_bt_random();
 }
 #endif

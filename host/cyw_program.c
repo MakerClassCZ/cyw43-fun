@@ -251,18 +251,43 @@ cyw_box_t cyw_box(const cyw_program_t *p) {
 // (chip/bt_loader.S) ends the ROM, then the whole RAM is free.
 #include "bt_loader.h"
 
+static uint32_t bt_mhz = 48;
+
+static void bt_clock(void) {  // a multiple of the 37.4 MHz crystal
+    cyw_w32(CYW_BT_WINDOW + BT_PLL_MULTIPLY, 1u << 24 | (bt_mhz * 655360 + 187) / 374);
+    sleep_us(100);
+}
+
+int cyw_bt_set_mhz(uint32_t mhz) {
+    if (mhz < 24 || mhz > 120)
+        return CYW_E_BAD_MHZ;
+    if (cyw_bt_owner == CYW_BT_FIRMWARE)
+        return CYW_E_BT_BUSY;
+    bool faster = mhz > bt_mhz;
+    bt_mhz = mhz;
+    if (cyw_bt_owner != CYW_BT_PROGRAM)
+        return CYW_OK;
+    if (!faster)
+        bt_clock();
+    cyw_w32(BOX(CYW_BT_CPU, mhz), mhz);  // for cyw_wait_us(), which may be too long but not too short
+    if (faster)
+        bt_clock();
+    return cyw_bus_error();
+}
+
 int cyw_bt_run(const cyw_program_t *p) {
     if (p->len > CYW_BT_RAM_BYTES)
         return CYW_E_TOO_BIG;
     if (cyw_bt_owner != CYW_BT_FREE)
         return CYW_E_BT_BUSY;
     cyw_bt_owner = CYW_BT_PROGRAM;
-    cyw_box_init(CYW_BT_CPU, CYW_BT_MHZ, p);
+    cyw_box_init(CYW_BT_CPU, bt_mhz, p);
     cyw_write(CYW_BT_WINDOW + CYW_BT_RAM2, bt_loader, sizeof bt_loader);
     cyw_w32(CYW_BT_WINDOW + BT_HOOK, CYW_BT_RAM2 | 1);
     int e = cyw_wait_state(CYW_BT_CPU, CYW_BT_WAITS);
     if (e)
         return e;
+    bt_clock();
     cyw_write(CYW_BT_WINDOW + CYW_BT_RAM, p->image, p->len);
     cyw_w32(BOX(CYW_BT_CPU, state), CYW_BT_GO);
     return cyw_wait_state(CYW_BT_CPU, CYW_ALIVE);

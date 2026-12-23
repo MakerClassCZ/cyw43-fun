@@ -358,6 +358,13 @@ class Chip:
         c._bt_state(0xC43A11FE)
         return p
 
+    def bt_set_mhz(c, mhz):  # 24 to 120, while a program runs on the Bluetooth CPU
+        if not 24 <= mhz <= 120:
+            raise CywError(ERR[5])
+        c.w32(c.BT_BOX + 16, max(mhz, c.r32(c.BT_BOX + 16)))
+        c.w32(c.BT + 0x321008, 1 << 24 | (mhz * 655360 + 187) // 374)
+        c.w32(c.BT_BOX + 16, mhz)
+
     def bt_box(c):
         return dict(zip(BOX, struct.unpack("<16I", c.read(c.BT_BOX, 64))))
 

@@ -181,7 +181,8 @@ bool cyw_queue_push(cyw_queue_t *queue, uint32_t slots, uint32_t size, const voi
 
 // Copies while the CPU does something else, up to 131040 bytes, or 32760 if an address or the size
 // is not a multiple of 4. Both CPUs can use it, but it is one device: share out channels 0 to 2.
-// False = bad channel or size, or the channel is busy. Not together with the Bluetooth firmware.
+// False = bad channel or size, the channel is busy, or the Bluetooth CPU runs faster than 48 MHz: then it
+// would hang. Not together with the Bluetooth firmware.
 //     cyw_dma_start(0, to, from, 64000);
 //     ...
 //     while (cyw_dma_busy(0)) {}
@@ -236,7 +237,7 @@ uint32_t cyw_stack_left(void);
 
 #ifdef CYW_BT
 // Hardware random number generator, switched on by the ROM. Not checked for cryptography.
-static inline uint32_t cyw_random(void) {
+static inline uint32_t cyw_bt_random(void) {
     return REG32(BT_RNG_DATA);
 }
 #endif

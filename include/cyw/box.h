@@ -15,7 +15,6 @@
 #define CYW_BT_RAM2                                                                                \
     0xd8000u  // 32 KB more; the loader sits in its first 256 bytes until the program runs
 #define CYW_BT_SEES  0x680000u  // address in the Wi-Fi RAM + this = address for the Bluetooth CPU
-#define CYW_BT_MHZ   48
 // What the programs print, one ring for each CPU, below the mailbox of the Bluetooth CPU
 #define CYW_LOG_ADDR 0x7f7c0u
 #define CYW_BT_LOG_ADDR 0x7fbc0u

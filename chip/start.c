@@ -299,6 +299,9 @@ bool cyw_dma_start(uint32_t channel, void *to, const void *from, uint32_t bytes)
     uint32_t n = bytes >> shift, base = CYW_DMA_CHANNEL(channel);
     if (channel >= CYW_DMA_CHANNELS || !n || n > 8 * DMA_PART || cyw_dma_busy(channel))
         return false;
+    // above 48 MHz the Bluetooth CPU hangs when it writes to the Wi-Fi RAM during a long copy
+    if ((REG32(CYW_DMA_BASE - BT_DMA + BT_PLL_MULTIPLY) & BT_PLL_MULTIPLY_N_M) > 0x1488e)
+        return false;
     dma_item_t *item = dma_items[channel];
     uint32_t a = dma_address(from), b = dma_address(to);
     for (;; item++) {
