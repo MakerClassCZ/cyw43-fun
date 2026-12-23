@@ -1,0 +1,8 @@
+cyw_add_program(echo SOURCES echo.c WIFI)
+cyw_add_program(wcalls SOURCES ../api/calls.c HEADERS ../api/calls.h WIFI)
+add_executable(beside main.c ../api/api.c)
+target_compile_definitions(beside PRIVATE API_WIFI=1)
+target_include_directories(beside PRIVATE ${CMAKE_CURRENT_LIST_DIR})
+target_link_libraries(beside cyw_wifi pico_cyw43_arch_lwip_threadsafe_background echo wcalls)
+pico_enable_stdio_usb(beside 1)
+pico_add_extra_outputs(beside)

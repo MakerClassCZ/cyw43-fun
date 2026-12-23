@@ -1,0 +1,6 @@
+cyw_add_program(work SOURCES work.c)
+add_executable(bt_echo main.c ${CYW_GUARD_SRC})
+target_include_directories(bt_echo PRIVATE ${CYW_ROOT}/examples/bluetooth)
+target_link_libraries(bt_echo cyw_btstack pico_btstack_classic pico_btstack_ble pico_async_context_poll work hardware_watchdog hardware_exception)
+pico_enable_stdio_usb(bt_echo 1)
+pico_add_extra_outputs(bt_echo)

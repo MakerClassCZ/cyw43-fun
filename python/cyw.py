@@ -1,0 +1,555 @@
+"""Work inside the CYW43439 of a Pico W from a PC. The Pico runs examples/monitor.
+
+from cyw import Chip
+c = Chip("COM5"); c.up(96)
+hex(c.r32("CC_CHIP_ID"))                      # names from regs/registers.csv, or plain addresses
+c.radio(); c.tune(2437); c.gain(22)
+c.phy("PHY_GAIN_DIG"), c.lo("RADIO_LO_MHZ")
+iq = c.capture()                              # 8192 complex samples at 20 MS/s (numpy)
+
+Your own program instead of the monitor, built with: python tools/chip_build.py blink.c
+p = c.load("blink.bin")                       # Bluetooth CPU: chip_build.py --bt, c.bt_load()
+p.blink(100)                                  # a function made with CYW_CALL in blink.c
+print(p.log())                                # what it printed
+"""
+
+import csv, json, os, pathlib, re, struct, time
+import serial
+
+ERR = [
+    "ok",
+    "no free PIO or DMA",
+    "the chip does not answer",
+    "chip clock did not start",
+    "another chip than CYW43439",
+    "clock out of range",
+    "the program did not start",
+    "the program crashed",
+    "no answer in time, the program is still busy or hangs",
+    "the program is too big",
+    "the Bluetooth CPU keeps its program or firmware until the next up()",
+    "a program with WIFI needs cyw_wifi, one without needs cyw_host",
+    "the Wi-Fi firmware does not run yet",
+    "the program does not run",
+    "the program is still busy with the call before",
+    "outside of the array",
+    "a chip with another ROM, the receiver is not known there",
+    "the receiver did not start",
+    "the receiver cannot tune to this frequency",
+    "wait for a function that was not started, or that was collected",
+    "the chip does not answer on the bus any more, what was read is wrong; up() cures it",
+]
+BASE = {
+    "CORE": 0x18000000,
+    "WRAP": 0,
+    "CC": 0x18000000,
+    "PMU": 0x18000000,
+    "SOCSRAM": 0x18004000,
+    "MAC": 0x18001000,
+    "PHY": 0,
+    "RADIO": 0,
+}
+PRE = {"CORE": "", "WRAP": ""}
+REG = {}
+FIELD = {}
+_here = pathlib.Path(__file__).resolve().parent.parent / "regs"
+for _r in csv.DictReader(open(_here / "registers.csv", encoding="utf-8")):
+    if _r["space"] not in BASE:
+        continue
+    _n = PRE.get(_r["space"], _r["space"] + "_") + _r["reg"]
+    REG[_n] = BASE[_r["space"]] + int(_r["addr"], 0)
+    if _r["bits"]:
+        _p = [int(x) for x in _r["bits"].split(":")]
+        FIELD[_n + "." + _r["field"]] = (_p[-1], ((1 << (_p[0] - _p[-1] + 1)) - 1) << _p[-1])
+ROM = {
+    r["name"]: int(r["addr"], 0) for r in csv.DictReader(open(_here / "rom.csv", encoding="utf-8"))
+}
+RUN, RADIO, TUNE, GAIN, POWER, CAPTURE, CALL, PHY, HASH = range(1, 10)
+R32, W32, R16, W16, PHY_R, PHY_W, PHY_M, RADIO_R, RADIO_W, US = range(10)
+
+
+class CywError(Exception):
+    pass
+
+
+BOX = "state fault_pc fault_status fault_addr mhz seq done cmd a b c d result beat user0 user1".split()
+LOG_BYTES = 0x3FC
+
+
+class Program:
+    """A running program.
+
+    p.blink(100)              its CYW_CALL functions, also with timeout=5.0
+    p.log()                   what it printed since the last time
+    p.read("table")           a global variable, as bytes; p.write("table", data)
+    p.pop("lines")            what waits in a CYW_QUEUE, a list of bytes, the oldest first
+    p.data                    addresses and sizes of all of them
+    """
+
+    def __init__(p, chip, name, bt):
+        p.chip, p._bt, p.name = chip, bt, "program"
+        p.calls, p.data, p._lines, p._out = {}, {}, [], 0
+        if isinstance(name, (str, os.PathLike)):
+            p.name = pathlib.Path(name).stem
+            info = pathlib.Path(name).with_suffix(".json")
+            if info.exists():
+                i = json.loads(info.read_text())
+                if i["bt"] != bt:
+                    raise CywError(
+                        "built for the %s CPU, use %s"
+                        % (("Bluetooth", "bt_load()") if i["bt"] else ("Wi-Fi", "load()"))
+                    )
+                p.calls, p.data, p._lines = i["calls"], i["data"], i["lines"]
+                p.queues = i["queues"]
+
+    def __getattr__(p, name):
+        if name.startswith("_") or name not in p.__dict__.get("calls", {}):
+            if name in p.__dict__.get("data", {}):
+                raise AttributeError("'%s' is a variable, use read() and write()" % name)
+            raise AttributeError(
+                "%s has no CYW_CALL function '%s', only: %s"
+                % (p.__dict__.get("name"), name, ", ".join(p.__dict__.get("calls", {})))
+            )
+        f = p.calls[name]
+
+        def call(*args, timeout=1.0):
+            wanted = [a for a in f["arguments"] if a[2] != "out"]
+            if len(args) != len(wanted):
+                raise TypeError(
+                    "%s(%s)" % (name, ", ".join("%s %s" % (t, n) for t, n, _ in wanted))
+                )
+            left, bits = list(args), []
+            for (t, n, kind), place in zip(f["arguments"], f["places"]):
+                a = None if kind == "out" else left.pop(0)
+                if kind == "in":
+                    if len(a) != place[1]:
+                        raise TypeError("%s: %s has %d bytes" % (name, n, place[1]))
+                    p.chip.write(place[0], bytes(a))
+                bits.append(
+                    place[0]
+                    if place
+                    else struct.unpack("<I", struct.pack("<f", a))[0]
+                    if t == "float"
+                    else int(a) & 0xFFFFFFFF
+                )
+            v = (p.chip.bt_call if p._bt else p.chip.call)(f["address"], *bits, timeout=timeout)
+            back = [p.chip.read(*x) for a, x in zip(f["arguments"], f["places"]) if a[2] == "out"]
+            if back:  # structures and arrays come back as bytes, a returned value is the last one
+                value = result(v)
+                back += [] if f["returns"] == "void" else [value]
+                return back[0] if len(back) == 1 else tuple(back)
+            return result(v)
+
+        def result(v):
+            t = f["returns"]
+            if t == "void":
+                return None
+            if t == "float":
+                return struct.unpack("<f", struct.pack("<I", v))[0]
+            if t == "bool":
+                return bool(v & 0xFF)
+            size = 8 if "8" in t or t == "char" else 16 if "16" in t or "short" in t else 32
+            v &= (1 << size) - 1
+            signed = not t.startswith(("u", "size")) and t != "char"
+            return v - (1 << size) if signed and v >> (size - 1) else v
+
+        return call
+
+    def read(p, name, start=0, size=None):  # a global variable or a part of it, as bytes
+        a, n = p.data[name]
+        return p.chip.read(a + start, n - start if size is None else size)
+
+    def write(p, name, data):
+        if len(data) > p.data[name][1]:
+            raise CywError("%s has %d bytes" % (name, p.data[name][1]))
+        p.chip.write(p.data[name][0], data)
+
+    def pop(p, name):
+        at, size, length = p.queues[name]
+        i, o = struct.unpack("<2I", p.chip.read(at, 8))
+        items = []
+        while o != i:
+            items.append(p.chip.read(at + 16 + o * size, size))
+            o = (o + 1) % (length + 1)
+        p.chip.w32(at + 4, o)
+        return items
+
+    def log(p):  # what it printed since the last call
+        at = 0x7FBC0 if p._bt else 0x7F7C0
+        n = p.chip.r32(at)
+        text = p.chip.read(at + 4, LOG_BYTES)
+        lost = n - p._out > LOG_BYTES
+        new = bytes(text[i % LOG_BYTES] for i in range(max(p._out, n - LOG_BYTES), n))
+        p._out = n
+        return ("... some text lost ...\n" if lost else "") + new.decode(errors="replace")
+
+    def _line(p, a):
+        for i, (b, f, l, _) in enumerate(p._lines):
+            if b <= a and l and (i + 1 == len(p._lines) or a < p._lines[i + 1][0]):
+                return "%s:%d" % (f, l)
+        return None
+
+    def _function(p, a):
+        return max((l[0] for l in p._lines if l[0] <= a and l[3]), default=0) if p._line(a) else 0
+
+    def _crash(p, b):
+        # lr says who called this function, or only where this function made its last call
+        s, lr = b["fault_status"], (b["result"] & ~1) - 2
+        calls = [b[i] for i in "abcd" if b[i] != lr]
+        if p._function(lr) != p._function(b["fault_pc"]):
+            calls.insert(0, lr)
+        calls = [l for l in map(p._line, calls) if l and not l.startswith("start.c")]
+        why = (
+            "division by zero"
+            if s >> 25 & 1
+            else "address not a multiple of 4"
+            if s >> 24 & 1
+            else "nothing answers at address 0x%x" % b["fault_addr"]
+            if s >> 9 & 1
+            else "here or just before, a write to an address where nothing answers"
+            if s >> 10 & 1
+            else "not an instruction, a wrong function pointer or an overwritten stack"
+            if s >> 8 & 1 or s >> 16 & 7
+            else "status 0x%x" % s
+        )
+        return CywError(
+            "%s crashed at %s: %s%s"
+            % (
+                p.name,
+                p._line(b["fault_pc"]) or "address 0x%x" % b["fault_pc"],
+                why,
+                ", called from " + ", ".join(calls) if calls else "",
+            )
+        )
+
+
+class Chip:
+    def __init__(c, port):
+        c.s = serial.Serial(port, 115200, timeout=5)
+        c.s.reset_input_buffer()
+        c.s.write(b"?")
+        m, c._ops, c._smp = c._ans("<III")
+        if m != 0x32575943:
+            raise CywError("no monitor on %s, or an old one" % port)
+
+    def _get(c, n):
+        d = c.s.read(n)
+        if len(d) != n:
+            raise CywError("the Pico does not answer")
+        return d
+
+    def _ans(c, fmt=""):
+        (e,) = struct.unpack("<i", c._get(4))
+        if fmt and (not e or fmt == "<I" and c._both):
+            d = c._get(struct.calcsize(fmt))
+        c._both = False
+        if e == -7:
+            raise (c._prog or Program(c, None, False))._crash(c.box())
+        if e:
+            raise CywError(ERR[-e])
+        return struct.unpack(fmt, d) if fmt else None
+
+    _bt_used = False  # since up()
+    _prog = _bt_prog = None
+    _both = False  # answers that carry a value even with an error
+
+    @staticmethod
+    def addr(a):
+        return REG[a] if isinstance(a, str) else a
+
+    def up(c, mhz=96):
+        c._bt_used = False
+        c._prog = c._bt_prog = None  # no own program, so the monitor runs
+        c.s.write(b"U" + struct.pack("<I", mhz))
+        c._both = True
+        return c._ans("<I")[0] / 1000  # power cycle; ms it took
+
+    def down(c):
+        c.s.write(b"D")
+        c._ans()
+
+    # from the Pico, over the bus
+    def r32(c, a):
+        c.s.write(b"R" + struct.pack("<IB", c.addr(a), 4))
+        return c._ans("<I")[0]
+
+    def r16(c, a):
+        c.s.write(b"R" + struct.pack("<IB", c.addr(a), 2))
+        return c._ans("<I")[0]
+
+    def w32(c, a, v):
+        c.s.write(b"W" + struct.pack("<IBI", c.addr(a), 4, v))
+        c._ans()
+
+    def w16(c, a, v):
+        c.s.write(b"W" + struct.pack("<IBI", c.addr(a), 2, v))
+        c._ans()
+
+    def read(c, a, n):
+        c.s.write(b"r" + struct.pack("<II", a, n))
+        c._ans()
+        d = c._get(n)
+        c._ans()  # known only after the data
+        return d
+
+    def write(c, a, d):
+        c.s.write(b"w" + struct.pack("<II", a, len(d)) + d)
+        c._ans()
+
+    def box(c):
+        c.s.write(b"x")
+        c._ans()
+        return dict(zip(BOX, struct.unpack("<16I", c._get(64))))
+
+    # programs
+    def load(c, image):  # path or bytes -> Program; the monitor is gone until the next up()
+        c._prog = p = Program(c, image, False)
+        d = image if isinstance(image, bytes) else open(image, "rb").read()
+        d += bytes(-len(d) % 4)
+        c.s.write(b"l" + struct.pack("<I", len(d)) + d)
+        c._ans()
+        return p
+
+    def call(c, cmd, a=0, b=0, d=0, e=0, timeout=1.0):  # a command with a number, see cyw_command()
+        c.s.write(b"c" + struct.pack("<6I", cmd, a, b, d, e, max(1, int(timeout * 1000))))
+        c._both = True
+        return c._ans("<I")[0]
+
+    def _mon(c, *a, **k):
+        if c._prog:
+            raise CywError(
+                "this needs the monitor, but your program runs instead; up() brings it back"
+            )
+        return c.call(*a, **k)
+
+    # from inside the chip, through the monitor
+    # A program on the Bluetooth CPU (built with BT). The mailbox is in the Wi-Fi RAM, see box.h; the monitor goes on. Once after each up().
+    BT = 0x19000000
+    BT_BOX = 0x7FFC0
+
+    def _bt_state(c, want):
+        t = time.time()
+        while (s := c.r32(c.BT_BOX)) != want:
+            if s == 0xC43DEAD:
+                raise c._bt_prog._crash(c.bt_box())
+            if time.time() - t > 1:
+                raise CywError("the program did not start")
+
+    def bt_load(c, image):  # path or bytes -> Program
+        p = Program(c, image, True)
+        if not isinstance(image, (bytes, bytearray)):
+            image = open(image, "rb").read()
+        image = bytes(image) + bytes(-len(image) % 4)
+        words = re.findall(r"0x[0-9a-f]{8}", open(_here.parent / "host/bt_loader.h").read())
+        if len(image) > 0x20000:
+            raise CywError("the program is too big")
+        if c._bt_used or c.r32(c.BT + 0x204164):
+            raise CywError(ERR[10])
+        c.write(c.BT_BOX, struct.pack("<16I", 0, 0, 0, 0, 48, *[0] * 11))
+        c.w32(0x7FBC0, 0)  # what it printed
+        c._bt_prog = p
+        c._bt_seq = 0
+        c._bt_used = True
+        c.write(c.BT + 0xD8000, struct.pack("<%dI" % len(words), *[int(w, 16) for w in words]))
+        c.w32(c.BT + 0x204164, 0xD8001)
+        c._bt_state(0xC43B7000)
+        c.write(c.BT + 0x200000, image)
+        c.w32(c.BT_BOX, 0xC43B7001)
+        c._bt_state(0xC43A11FE)
+        return p
+
+    def bt_box(c):
+        return dict(zip(BOX, struct.unpack("<16I", c.read(c.BT_BOX, 64))))
+
+    def bt_call(c, cmd, a=0, b=0, d=0, e=0, timeout=1.0):
+        c.write(c.BT_BOX + 28, struct.pack("<5I", cmd, a, b, d, e))
+        c._bt_seq += 1
+        c.w32(c.BT_BOX + 20, c._bt_seq)
+        t = time.time()
+        while c.r32(c.BT_BOX + 24) != c._bt_seq:
+            if c.r32(c.BT_BOX) == 0xC43DEAD:
+                c._bt_state(0)
+            if time.time() - t > timeout:
+                raise CywError(ERR[8])
+        return c.r32(c.BT_BOX + 48)
+
+    # The official Bluetooth firmware instead, driven with HCI packets, see include/cyw/bluetooth.h. The monitor goes on.
+    HCI = 0x2010
+
+    def bt_firmware(
+        c, header=None, buffer=0x70000
+    ):  # header: cyw43_btfw_43439.h, found through PICO_SDK_PATH if not given
+        header = header or os.path.join(
+            os.environ["PICO_SDK_PATH"], "lib/cyw43-driver/firmware/cyw43_btfw_43439.h"
+        )
+        f = bytes(
+            int(x, 16)
+            for x in re.findall(
+                r"0x([0-9a-fA-F]{2})\b", open(header).read().split("{", 1)[1].split("}")[0]
+            )
+        )
+        if c._bt_used or c.r32(c.BT + 0x204164):
+            raise CywError(ERR[10])
+        c._bt_used = True
+        p = f[0] + 2
+        high = 0
+        blocks = []
+        while p < len(f) and f[p + 3] != 1:
+            n, a, t = f[p], high | f[p + 1] << 8 | f[p + 2], f[p + 3]
+            d = f[p + 4 : p + 4 + n]
+            p += 4 + n
+            if t == 4:
+                high = d[0] << 24 | d[1] << 16
+            elif blocks and blocks[-1][0] + len(blocks[-1][1]) == a:
+                blocks[-1][1] += d
+            else:
+                blocks.append([a, bytearray(d)])
+        c._hci = buffer
+        c.write(buffer, bytes(c.HCI))
+        c.w32("CC_BT_BUFFER", buffer)
+        c.w32(c.BT + 0x640894, 3)
+        time.sleep(0.02)
+        for a, d in sorted(blocks, key=lambda b: b[0] == 0x204164):
+            c.write(
+                c.BT + a, bytes(d) + bytes(-len(d) % 4)
+            )  # the hook last, it starts the firmware
+        t = time.time()
+        while not c.r32("CC_BT_CTRL") >> 24 & 1:
+            if time.time() - t > 1:
+                raise CywError("the program did not start")
+        c.write(buffer + 0x2000, bytes(16))
+        c._ctl = c.r32("CC_BT_HOST_CTRL") | 1 << 17
+        c.w32("CC_BT_HOST_CTRL", c._ctl)
+        time.sleep(0.02)
+        c._ctl |= 1 << 24
+        c._kick()
+
+    def _kick(c):
+        c._ctl ^= 2
+        c.w32("CC_BT_HOST_CTRL", c._ctl)
+
+    def hci_send(c, kind, d):  # kind: 1 command, 2 ACL data
+        d = struct.pack("<I", len(d) | kind << 24) + d
+        d += bytes(-len(d) % 4)
+        i = c.r32(c._hci + 0x2000)
+        n = min(len(d), 0x1000 - i)
+        c.write(c._hci + i, d[:n])
+        if n < len(d):
+            c.write(c._hci, d[n:])
+        c.w32(c._hci + 0x2000, (i + len(d)) % 0x1000)
+        c._kick()
+
+    def hci_recv(c):  # [(kind, packet)], kind 4 = event
+        i, o = struct.unpack("<2I", c.read(c._hci + 0x2008, 8))
+        out = []
+        if i == o:
+            return out
+        m = c.read(c._hci + 0x1000, 0x1000) * 2
+        e = i if i > o else i + 0x1000
+        while o < e:
+            (h,) = struct.unpack_from("<I", m, o)
+            n = h & 0xFFFFFF
+            out.append((h >> 24, m[o + 4 : o + 4 + n]))
+            o += 4 + (n + 3) // 4 * 4
+        c.w32(c._hci + 0x200C, i)
+        c._kick()
+        return out
+
+    def hci(
+        c, op, d=b"", timeout=1.0
+    ):  # a command -> what it returns, first the status; other events are dropped
+        c.hci_send(1, struct.pack("<HB", op, len(d)) + d)
+        t = time.time()
+        while time.time() - t < timeout:
+            for k, e in c.hci_recv():
+                if k == 4 and e[0] == 0x0E and e[3] | e[4] << 8 == op:
+                    return e[5:]
+        raise CywError(ERR[8])
+
+    def ops(c, l):  # [(op, address, value)] in one go -> values; at most 1024
+        if len(l) > 1024:
+            return c.ops(l[:1024]) + c.ops(l[1024:])
+        c.write(c._ops, b"".join(struct.pack("<3I", o, c.addr(a), v & 0xFFFFFFFF) for o, a, v in l))
+        c.faults = c._mon(RUN, len(l))
+        return list(struct.unpack("<%dI" % (3 * len(l)), c.read(c._ops, 12 * len(l))))[2::3]
+
+    def chip_r32(c, a):
+        return c.ops([(R32, a, 0)])[0]
+
+    def chip_r16(c, a):
+        return c.ops([(R16, a, 0)])[0]
+
+    def phy(c, r, v=None, mask=None):  # read; write; write some bits
+        r = c.addr(r)
+        if v is None:
+            return c.ops([(PHY_R, r, 0)])[0]
+        c.ops([(PHY_W, r, v) if mask is None else (PHY_M, r, mask << 16 | v)])
+
+    def lo(c, r, v=None):
+        return c.ops([(RADIO_R, r, 0) if v is None else (RADIO_W, r, v)])[0]  # radio registers
+
+    def get(c, name):  # one field, "PHY_GAIN_DIG.STEP"
+        r = name.split(".")[0]
+        s, m = FIELD[name]
+        v = (
+            c.phy(r)
+            if r.startswith("PHY_")
+            else c.lo(r)
+            if r.startswith("RADIO_")
+            else c.chip_r16(r)
+            if m < 0x10000
+            else c.chip_r32(r)
+        )
+        return (v & m) >> s
+
+    def rom(c, f, *a):
+        c.write(c._ops, struct.pack("<6I", *(list(a) + [0] * 6)[:6]))
+        return c._mon(CALL, ROM[f] if isinstance(f, str) else f)
+
+    def phy_struct(c):
+        return c._mon(PHY)  # first argument of the ROM functions with "phy"
+
+    def rom_hash(c):
+        return c._mon(HASH)
+
+    def radio(c):
+        e = c._mon(RADIO)
+        if e:
+            raise CywError(ERR[2**32 - e])
+
+    def tune(c, mhz):
+        us = c._mon(TUNE, mhz)
+        if us >> 31:
+            raise CywError("no lock at %d MHz" % mhz)
+        return us
+
+    def gain(c, step):
+        c._mon(GAIN, 99 if step is None else step)  # None = automatic
+
+    def power(c, n=4096):
+        return c._mon(POWER, n) / 16
+
+    def capture(
+        c, event=0, after=4096, timeout=0.05
+    ):  # numpy array, oldest first; None = the event did not come
+        import numpy as np
+
+        if c._mon(CAPTURE, event, after, int(timeout * 1e6), timeout=timeout + 1):
+            return None
+        w = np.frombuffer(c.read(c._smp, 32768), "<u4")
+        s = lambda v: ((v & 0x1FFF).astype(np.int32) ^ 0x1000) - 0x1000
+        return (s(w) + 1j * s(w >> 16)).astype(np.complex64)
+
+    def bench(c):
+        c.s.write(b"T")
+        hz, w, r, bad = c._ans("<4I")
+        return {
+            "sys_mhz": hz / 1e6,
+            "write_MBs": 393216 / w,
+            "read_MBs": 393216 / r,
+            "errors": bad,
+        }  # wipes the monitor
+
+    def bootloader(c):
+        c.s.write(b"B")
+        c.s.close()

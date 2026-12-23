@@ -1,0 +1,47 @@
+addr,name,args,meaning,sure
+0x8070ac,MEMSET,"(to, value, bytes)",,code
+0x80bab4,DELAY_US,(us),"needs the function at [0x124] and MHz at [0x3b4]",measured
+0x800a34,CORE_RESET,,"reset of a core through its wrapper",code
+0x84e668,MAC_RESET,,,code
+0x86bf38,PHY_MOD,"(phy, reg, mask, value)",,measured
+0x86bf78,PHY_READ,"(phy, reg)",,code
+0x86bf9c,PHY_WRITE,"(phy, reg, value)",,code
+0x86bfa8,PHY_WRITE_LIST,"(phy, list, count)",,measured
+0x86c064,RADIO_READ,"(phy, reg)",,code
+0x86bedc,RADIO_MOD,"(phy, reg, mask, value)",,code
+0x86e2f8,RADIO_WRITE,"(phy, reg, value)",,code
+0x874960,TABLE_WRITE,"(phy, desc)","desc: pointer, count, table, offset, bits",measured
+0x8721cc,TABLE_READ,"(phy, desc)","same description",code
+0x86d350,GCD,"(a, b)",,code
+0x8712ec,PHY_PULSE,(phy),"start of the PHY setup",measured
+0x86f8d8,PHY_PRE,(phy),"PHY 0x448, 0x408",measured
+0x86f2e8,AGC_INIT,(phy),"thresholds and AGC, about 90 registers",measured
+0x871668,RADIO_INIT,(phy),"radio on, RC calibration, ADC",measured
+0x86e95c,RX_OFF,"(phy, 1 = off / 0 = on)",,measured
+0x8714e4,RADIO_TUNE,"(phy, channel)","with the calibration of the oscillator",measured
+0x8720a4,VCO_CAL,(phy),,code
+0x873d6c,CHANNEL_PHY,"(phy, channel)","PHY registers that depend on the channel",measured
+0x8725a8,CHANNEL_MORE,"(phy, channel)",,measured
+0x8719a8,LOWPASS,"(phy, 2, 2, 2, 1)","analog filter",measured
+0x86fdd4,DC_CAL,"(phy, 3, 10)","DC offset calibration",measured
+0x8723e0,CHANNEL_RATIOS,,"0x9ad, 0x9ae, 0x9b1",code
+0x8733d4,SFO,,"0x657, 0x658",code
+0x873ce0,RESAMPLER,,"0x980 to 0x987",code
+0x872484,GAIN_SET,,"receive gain, all stages",code
+0x872534,GAIN_MANUAL,,"manual gain on",code
+0x872e5c,POWER_MEASURE,,"sums of I*I, Q*Q, I*Q",code
+0x807dfc,CRC32,"(data, bytes, crc)","start with ~0, invert the result; 13 cycles a byte",measured
+0x80c2d8,MD5_INIT,(context),"context: 104 bytes",measured
+0x80c300,MD5_UPDATE,"(context, data, bytes)","28 cycles a byte",measured
+0x80c248,MD5_FINAL,"(digest, context)",,measured
+0x80f770,SHA1_INIT,(context),"context: 104 bytes",measured
+0x80f700,SHA1_UPDATE,"(context, data, bytes)","82 cycles a byte",measured
+0x80f7b0,SHA1_FINAL,"(context, digest)","the other way round than the other two",measured
+0x80fb34,SHA256_INIT,(context),"context: 112 bytes",measured
+0x80fb84,SHA256_UPDATE,"(context, data, bytes)","68 cycles a byte",measured
+0x80fa1c,SHA256_FINAL,"(digest, context)",,measured
+0x80fdb8,SHA256_BLOCKS,"(state, data, blocks, 0)","blocks of 64 bytes, for a SHA-256 of your own; state: 8 words",measured
+0x80d84c,AES_KEY_ENCRYPT,"(schedule, key, bits)","128, 192 or 256 bits; schedule: 240 bytes; returns the rounds",measured
+0x80d6c4,AES_KEY_DECRYPT,"(schedule, key, bits)",the same for the other direction,measured
+0x80d320,AES_ENCRYPT,"(schedule, rounds, from, to)","one block, 1190 cycles with 128 bits",measured
+0x80cf98,AES_DECRYPT,"(schedule, rounds, from, to)","one block",measured

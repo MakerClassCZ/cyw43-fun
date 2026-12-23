@@ -1,0 +1,5 @@
+cyw_add_program(chip SOURCES chip.c)
+add_executable(led main.c ${CYW_GUARD_SRC})
+target_link_libraries(led cyw_host chip hardware_watchdog hardware_exception)
+pico_enable_stdio_usb(led 1)
+pico_add_extra_outputs(led)

@@ -1,0 +1,17 @@
+name: build
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        board: [pico_w, pico2_w]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y cmake ninja-build python3 gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+      - run: |
+          git clone --depth 1 -b 2.3.1 https://github.com/raspberrypi/pico-sdk ../pico-sdk
+          git -C ../pico-sdk submodule update --init --depth 1 lib/btstack lib/cyw43-driver lib/lwip lib/mbedtls lib/tinyusb
+      - run: PICO_SDK_PATH=$(realpath ../pico-sdk) bash tools/ci.sh ${{ matrix.board }}

@@ -1,0 +1,303 @@
+# cyw43-fun
+
+A small SDK for running your own programs inside the Wi-Fi chip of the Raspberry Pi Pico W and Pico 2 W.
+
+The CYW43439 is a computer of its own: a Cortex-M3 at 96 MHz with 512 KB of RAM, a second one at 48 MHz with 160 KB, and a 2.4 GHz radio. Normally it runs a closed firmware. This library starts it without that firmware, so all of it is yours. Or it puts a smaller program next to the firmware, and Wi-Fi goes on.
+
+**It is for you if** you
+
+- do not need Wi-Fi in your project and want the memory: a Pico W has 264 KB, the chip adds 512 KB,
+- do need Wi-Fi and want a part of the work, or all of it, done in the chip: up to about 185 KB for code and data,
+- have work that can run next to your program, and the results are small,
+- want to see how the chip and its radio work: registers with names, raw samples at 20 MS/s,
+- want Bluetooth, and more memory next to it.
+
+**It is not for you if** you
+
+- need Wi-Fi and Bluetooth or the receiver at the same time: a program next to Wi-Fi has neither,
+- look for speed: at 96 MHz one RP2040 core at 200 MHz is about 1.5 times faster, and data go through a bus with 2 to 3 MB/s,
+- want to transmit: the radio part only receives. The Bluetooth firmware transmits as usual.
+
+**Experimental and unofficial.** Not made or supported by Infineon or Raspberry Pi. Much of what it knows about the chip comes from measuring and reverse engineering, and functions can still change. Tested on a Pico W module (PicoPad) and a Pico 2 W with pico-sdk 2.3.1 and Wi-Fi firmware 7.95.49.
+
+## What it looks like
+
+`chip.c` runs in the chip. It blinks the LED, which hangs on that chip:
+
+```c
+#include "cyw_chip.h"
+
+static uint32_t half_ms = 250, timer;
+static bool on;
+
+void cyw_loop(void) {                           // over and over
+    if (cyw_every_ms(&timer, half_ms)) {
+        on = !on;
+        cyw_pin_out(CYW_LED, on);
+    }
+}
+
+CYW_CALL(void, blink, uint32_t ms) {            // the Pico can call this
+    half_ms = ms;
+    printf("now %lu ms\n", ms);
+}
+```
+
+`main.c` runs in the Pico:
+
+```c
+#include "cyw/host.h"
+#include "chip.h"                               // made from chip.c
+
+cyw_check(cyw_run(&chip));                      // switches the chip on, loads chip.c and starts it
+cyw_check(chip_blink(100));                     // calls blink() in the chip
+cyw_print_log();                                // [chip] now 100 ms
+```
+
+If the program in the chip crashes, you learn where:
+
+```
+[chip] crashed at chip.c:31: nothing answers at address 0x30000000, called from chip.c:44, chip.c:52
+```
+
+## Your first project
+
+You need [pico-sdk](https://github.com/raspberrypi/pico-sdk) with its submodules (tested with 2.3.1), `arm-none-eabi-gcc`, CMake 3.20, Ninja and Python 3. The [Raspberry Pi Pico extension](https://marketplace.visualstudio.com/items?itemName=raspberry-pi.raspberry-pi-pico) of VS Code installs all of them except this library.
+
+```
+git clone <this repository>
+python cyw43-fun/tools/new_project.py blink                    # or: blink --board pico2_w
+cd blink
+cmake -B build -G Ninja
+cmake --build build
+```
+
+Hold BOOTSEL while you plug the board in, and copy `build/blink.uf2` to the drive that shows up. The LED blinks, and the serial port of the board shows what both programs print.
+
+- Without the extension, set `PICO_SDK_PATH` to the folder with pico-sdk first.
+- `CMakeLists.txt` holds the path of the library on your computer. Elsewhere, add `-DCYW43_FUN_PATH=/path/to/cyw43-fun`.
+- With the extension, open the folder in VS Code and use *Import Project*.
+- On Windows without the extension you also need the ready-made `picotool` and `pioasm` from [pico-sdk-tools](https://github.com/raspberrypi/pico-sdk-tools/releases), or pico-sdk wants a compiler for Windows to build them. Unpack them and set `picotool_DIR` and `pioasm_DIR` to the folders with `picotoolConfig.cmake` and `pioasmConfig.cmake`.
+- On Windows the path of the project and of pico-sdk must not have letters with accents.
+
+- pico-sdk prints a few warnings about lwIP and mbedTLS if you did not download these submodules. They do not matter here.
+
+To add the chip to a project you already have:
+
+```cmake
+include(/path/to/cyw43-fun/cyw43_fun.cmake)     # after pico_sdk_init()
+cyw_add_program(chip SOURCES chip.c)
+target_link_libraries(my_project cyw_host chip)
+```
+
+Several files are fine too: `SOURCES chip.c filter.c`. It cannot be in one program with `pico_cyw43_arch`.
+
+## Writing for the chip
+
+Everything is described in [chip/cyw_chip.h](chip/cyw_chip.h). In short:
+
+- `cyw_setup()` runs once, `cyw_loop()` over and over. Between two passes of `cyw_loop()` the calls from the Pico are served, so do not stay in it for long. During a call `cyw_loop()` stands still: what must go on belongs into `cyw_timer()`, for example measuring and `cyw_push()`.
+- `CYW_CALL()` makes a function the Pico can call, `CYW_SHARED()` a variable it can read and write, `CYW_QUEUE()` a queue of results it can collect. See the next chapter.
+- There is `printf()`, `memcpy()`, `memset()`, time (`cyw_time_ms()`, `cyw_time_us()`, `cyw_every_ms()`, `cyw_wait_ms()`, `cyw_wait_us()`, `cyw_cycles()`), the three pins and all registers. The functions of `math.h` and `string.h` work too. No `malloc()`, no `sprintf()`, no operating system, and `float` is calculated in software.
+- `cyw_timer(us, handler)` calls a function at regular times, even while `cyw_loop()` works. With it `cyw_sleep()` can stop the CPU until the next tick, and `cyw_sleep_until(condition)` until an interrupt has made something true. The time goes on meanwhile. How much power that saves is not measured. `cyw_irq()` is for other interrupts.
+- `cyw_dma_start(channel, to, from, bytes)` copies while the CPU does something else, `cyw_dma_busy()` says if it still runs. On the first processor it takes about six times as long as `memcpy()`, but costs almost no time of the CPU. On the second one it is the fastest way to the shared memory.
+- The ROM of the first processor has CRC32, MD5, SHA-1, SHA-256 and AES. They are about a third slower than good C code, but cost no memory: `#include "rom.h"` and `CYW_ROM(ROM_CRC32, (uint32_t)data, bytes, ~0u)`. Their arguments are in [docs/registers.md](docs/registers.md#rom-functions), an example is `rom_crypto()` in [tests/api/calls.c](tests/api/calls.c).
+- For the 512 KB just declare a big array. The program with its variables can have up to 505 KB. If it is more, the linker says by how much. `cyw_run()` always starts with fresh variables, so copy out what should survive.
+
+## Between the two sides
+
+The build reads `chip.c` and makes `chip.h` for the Pico, with a C function for everything below. The functions return `CYW_OK` (0) or an error, `cyw_strerror()` has the text. `chip` is the name from `cyw_add_program()`.
+
+| in `chip.c` | on the Pico |
+|---|---|
+| `CYW_CALL(int, sum, int a, int b)` | `chip_sum(1, 2, &result)` |
+| `CYW_CALL(void, get, const question_t *q, answer_t *a)` | `chip_get(&q, &a)` |
+| `CYW_CALL(int, mean, const int16_t samples[256])` | `chip_mean(samples, &result)` |
+| `CYW_SHARED(uint32_t, count) = 5;` | `chip_read_count(&n)`, `chip_write_count(n)` |
+| `CYW_SHARED(uint16_t, table[100]);` | `chip_read_table(first, how_many, to)`, `chip_write_table(first, how_many, from)` |
+| `CYW_QUEUE(line_t, lines, 8);` and `cyw_push(lines, &line);` | `int n = chip_pop_lines(to, most)`, `chip_lost_lines(&n)` |
+
+- A function has up to 4 arguments: integers up to 32 bits, `bool`, `float`, structures and arrays. Structures and arrays are copied. With `const` they go to the chip. Without it they come back, so write all of it. Pass `NULL` on the Pico for a result you do not need.
+- Put your own types and array sizes in a header, include it in `chip.c`, and name it after `HEADERS`. `chip.h` then includes it for the Pico:
+  ```cmake
+  cyw_add_program(chip SOURCES chip.c HEADERS types.h)
+  ```
+- Reading a variable does not stop the program, so a structure can be half old and half new. A queue always gives whole items. `chip_pop_lines()` returns how many it took, 0 if there is nothing, or an error below 0. If the queue is full, `cyw_push()` returns false and the new item is lost.
+- Every function also comes in two parts, so the Pico can work in between:
+  ```c
+  chip_get_start(&q);
+  while (!cyw_ready(&chip))
+      draw();
+  int error = chip_get_wait(&a);
+  ```
+  `chip_get_start()` returns an error if the chip is still busy. Each `_wait` belongs to the `_start` of the same function.
+- Write `CYW_SHARED(volatile bool, stop)` if a function in the chip waits for the Pico to change it.
+
+The rest is in [include/cyw/host.h](include/cyw/host.h):
+
+| | |
+|---|---|
+| `cyw_run(&chip)`, `cyw_stop(&chip)` | starts and ends the program |
+| `cyw_set_timeout(&chip, 5000)` | how long the functions wait for the chip, 1000 ms at first |
+| `cyw_wait(&chip, 20000)` | after `_start`: waits with a limit of its own |
+| `cyw_print_log()` | what the programs printed, and where they crashed; call it now and then |
+| `cyw_check(error)` | stays here and repeats the reason if something went wrong |
+| `cyw_bus_error()` | after your own `cyw_r32()`, `cyw_read()` and so on: did the chip answer |
+| `cyw_up(160)`, `cyw_down()` | another clock than 96 MHz, before `cyw_run()`; switches the chip off |
+
+### If it goes wrong
+
+- **"the program crashed"**: call `cyw_print_log()`. The line can be one off, the compiler moves code around, and small functions can be missing among the callers. Then `cyw_run()` starts the program again.
+- A null pointer (addresses 0 to 0x7f) and a full stack also count as a crash. They are noticed just after the line that did it. A big local array can jump over the guard at the end of the stack.
+- **"no answer in time"**: the function takes longer than `cyw_set_timeout()` allows, `cyw_loop()` does not return, or the CPU hangs. That happens after a write to most addresses where nothing lives, and nobody can say on which line; a `printf()` in front of the suspect helps. If it was only slow, you can wait again; until it ends, other calls return "the program still works on the call before".
+- **"the chip does not answer on the bus any more"**: every read gives an old value now. The usual cause is one access of the Pico to a part of the chip that is still in reset, such as the MAC before `cyw_radio_start()`. Only `cyw_up()` helps, next to Wi-Fi `cyw43_arch_deinit()` and `cyw43_arch_init()`. An address where nothing lives is not noticed.
+- `cyw_run()` brings back a program that hangs, but not after it touched the MAC, PHY or radio registers before `cyw_radio_start()`. `cyw_up()` cures everything: it switches the power off and on, which takes 0.08 s. Then load all programs again.
+
+## The second processor
+
+It is meant for Bluetooth. Add `BT`, and the same source is built for it:
+
+```cmake
+cyw_add_program(wifi SOURCES work.c)
+cyw_add_program(bt SOURCES work.c BT)
+```
+```c
+cyw_check(cyw_run(&wifi));
+cyw_check(cyw_run(&bt));                        // both run now
+wifi_primes_start(0, 1000);
+bt_primes_start(1000, 2000);
+wifi_primes_wait(&a);
+bt_primes_wait(&b);
+```
+
+`examples/two_cpus` counts primes on both: 0.36 s, one core of the RP2040 at 125 MHz takes 0.78 to 0.80 s for the same.
+
+- It takes one program after each `cyw_up()`.
+- It has 128 KB for the program and 32 KB more in the section `.ram2`. It also sees the 512 KB of the first one. To share an array, let the first program own it as `CYW_SHARED(uint32_t, shared[1000])`, pass its address to a function of the second one, `bt_fill(wifi_shared, 1000)`, and use `CYW_WIFI_RAM(address)` there.
+- That shared memory is slow for it: a read in a loop takes 16 cycles at 48 MHz, the first processor needs 8 at 96 MHz. So it is good for calculations, not for going through big arrays. Read whole 32-bit words, and copy what you need more than once.
+- The Pico must not read its own RAM while it works, that gives old data or stops the bus. So `CYW_SHARED()`, `CYW_QUEUE()`, structures and arrays are not for `BT`; the build tells you.
+- Do not switch its interrupts off (`cpsid i`), others then wait for its memory.
+- `cyw_random()` is a hardware random number generator, not checked for cryptography.
+
+## Bluetooth next to your program
+
+The second processor can run its official firmware instead. The Pico then has normal Bluetooth, classic and LE, and the first processor with its 512 KB is still yours.
+
+```c
+CYW_HCI_BUFFER(hci);                            // in chip.c: 8 KB for the packets
+```
+```c
+cyw_check(cyw_run(&chip));
+cyw_btstack_init(&context, chip_hci);           // from here on BTstack as usual
+hci_power_control(HCI_POWER_ON);
+```
+```cmake
+target_link_libraries(my_project cyw_btstack pico_btstack_ble pico_btstack_classic pico_async_context_poll chip)
+```
+
+In `examples/bluetooth` the first processor watches the 13 Wi-Fi channels, and the Pico offers the result over LE (try nRF Connect) and over classic (pair it and open its serial port). Without BTstack, link `cyw_bluetooth` and use `cyw_hci_send()` and `cyw_hci_recv()` from [cyw/bluetooth.h](include/cyw/bluetooth.h).
+
+- The firmware comes from your copy of pico-sdk. BTstack is its submodule `lib/btstack` and has its own licence.
+- The antenna is shared. After `cyw_radio_start()` Wi-Fi has it, and then Bluetooth receives but **nobody hears it**. Give it back with `cyw_antenna(false)` and take it only for short moments.
+- Call the library from the same place as BTstack, it has no locks.
+- If a PC does not connect over classic Bluetooth, let the board listen more often, see `gap_set_page_scan_activity()` in the example.
+
+## Next to Wi-Fi
+
+With `WIFI` your program runs beside the normal Wi-Fi firmware, in the time and memory that it leaves over. The Pico uses `pico_cyw43_arch` and lwIP as always.
+
+```cmake
+cyw_add_program(chip SOURCES chip.c WIFI STACK 4096)
+target_link_libraries(my_project cyw_wifi pico_cyw43_arch_lwip_threadsafe_background chip)   # not cyw_host
+```
+```c
+cyw43_arch_init();
+cyw43_arch_enable_sta_mode();                   // switches the chip on
+cyw_check(cyw_run(&chip));                      // then, before or after joining a network
+```
+
+Calls, shared variables, queues, `printf()`, `cyw_timer()` and the crash report work as described above. A crash ends only your program, Wi-Fi goes on. New are the packets:
+
+```c
+bool cyw_on_packet(const uint8_t *frame, uint32_t bytes) {   // every received Ethernet frame, before the Pico gets it
+    ...                                                      // true = mine, the Pico does not see it
+}
+cyw_send_packet(frame, bytes);
+```
+
+So the chip can answer the network while the Pico is busy or stopped. `tests/beside` does that for UDP port 7777.
+
+- `cyw_on_packet()` and the handler of `cyw_timer()` run in an interrupt. Be quick there; a crash there takes Wi-Fi down as well.
+- `cyw_loop()` should end with `cyw_sleep()`. Packets, calls and the timer wake it.
+- A program that never comes back from a call cannot be stopped. `cyw_run()` then returns an error until you do `cyw43_arch_deinit()` and `cyw43_arch_init()`.
+- Start a large program right after joining. The firmware keeps 56 KB, with less `cyw_run()` says that the program is too big. `cyw_stack_left()` tells you how much of the stack was never used.
+- During the build a small loader goes into a copy of the firmware from your pico-sdk. Only version 7.95.49 is supported, another one stops the build. Do not publish the build folder, the firmware has its own licence.
+- Not together with Bluetooth, the receiver, `cyw_irq()` or `cyw_up()`.
+
+## Libraries of others
+
+`cyw_add_library()` compiles any C sources for the chip, and `LIBRARIES` links them to your program:
+
+```cmake
+cyw_add_library(chip_lwip SOURCES ${lwip_sources} INCLUDES chip ${PICO_SDK_PATH}/lib/lwip/src/include OPTIONS -Os)
+cyw_add_program(chip SOURCES chip.c WIFI STACK 9000 LIBRARIES chip_lwip)
+```
+
+lwIP, BearSSL and micro-ecc were built like this for an HTTPS client that runs in the chip.
+
+## The receiver
+
+`cyw_add_program(chip SOURCES chip.c RADIO)` adds [chip/cyw_radio.h](chip/cyw_radio.h): tuning, gain, signal strength and raw samples at 20 MS/s. `cyw_radio_start()` calls functions in the ROM of the chip. It checks a fingerprint of the ROM first and refuses another one. The channel table is cut out of the Wi-Fi firmware in your copy of pico-sdk during the build.
+
+## Look around from Python
+
+Flash `examples/monitor` and install `pyserial` and `numpy`. Then a PC can read and write everything in the chip:
+
+```python
+from cyw import Chip                            # python/cyw.py
+c = Chip("COM5"); c.up(96)
+hex(c.r32("CC_CHIP_ID"))                        # registers by name or by address
+c.radio(); c.tune(2437); c.gain(24)
+iq = c.capture()                                # 8192 complex samples, 410 us
+c.capture(event=26)                             # stops at the start of a Wi-Fi frame
+c.get("PHY_GAIN_DIG.STEP")
+```
+
+It also runs your programs, without a program for the Pico and without CMake. Build one with `python tools/chip_build.py blink.c`:
+
+```python
+p = c.load("blink.bin")                         # or c.bt_load() for one built with --bt
+p.blink(100)                                    # crashes are reported here too
+print(p.log())
+p.read("table")                                 # a global variable as bytes; also p.write("table", data)
+p.pop("lines")                                  # what waits in a queue
+```
+
+`chip_build.py` makes `blink.bin` and `blink.json`. Keep them together, the names and lines are in the second one. After `c.load()` the monitor is gone, so registers of the radio and `c.capture()` come back with `c.up()`.
+
+## Examples and files
+
+Build the examples: `cmake -S examples -B build -G Ninja -DPICO_BOARD=pico_w`, then `cmake --build build`. They need `PICO_SDK_PATH`.
+
+| | |
+|---|---|
+| `examples/led`, `two_cpus`, `bluetooth`, `monitor` | described above |
+| `include/cyw/`, `host/` | the Pico side |
+| `chip/` | the chip side |
+| `docs/registers.md` | what is known about the registers, and how sure each entry is |
+| `regs/` | the same as tables; `tools/gen_regs.py` makes the headers and the document |
+| `template/` | what `new_project.py` copies |
+| `tests/board.py` | checks a board that runs the monitor, about a minute |
+| `tests/beside.py` | checks a program next to Wi-Fi, with `tests/beside` on the board |
+| `tests/api`, `tests/host_log` | checks everything between the two sides; `host_log` prints the result on USB |
+| `tests/bt.py` | connects from a Windows PC to `examples/bluetooth` or `tests/bt_echo` |
+
+The memory of the first processor: vectors at 0, the mailbox at 0xc0, 0x100 to 0x3ff belongs to the ROM, your program from 0x400, the stack below 0x7f7c0, above it what the programs print and the mailbox of the second processor.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). Three files on the Pico side follow code of pico-sdk and also keep its licence, see [LICENSE-pico-sdk.txt](LICENSE-pico-sdk.txt).
+
+There is no firmware of the vendor here. The build takes it from your copy of pico-sdk, and it ends up in your UF2 file. It has its own licence, and with `WIFI` it is changed there. Think of that before you give such a UF2 file to others.
+
+The name is a nod to [ch32fun](https://github.com/cnlohr/ch32fun).

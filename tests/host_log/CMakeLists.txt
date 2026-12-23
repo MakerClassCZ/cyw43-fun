@@ -1,0 +1,7 @@
+cyw_add_program(check SOURCES ../check.c)
+cyw_add_program(check_bt SOURCES ../check.c BT)
+cyw_add_program(calls_own SOURCES ../api/calls.c HEADERS ../api/calls.h)
+add_executable(host_log main.c ../api/api.c ${CYW_GUARD_SRC})
+target_link_libraries(host_log cyw_host check check_bt calls_own hardware_watchdog hardware_exception)
+pico_enable_stdio_usb(host_log 1)
+pico_add_extra_outputs(host_log)

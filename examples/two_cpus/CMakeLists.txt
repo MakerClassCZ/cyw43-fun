@@ -1,0 +1,6 @@
+cyw_add_program(wifi SOURCES work.c)
+cyw_add_program(bt SOURCES work.c BT)
+add_executable(two_cpus main.c ${CYW_GUARD_SRC})
+target_link_libraries(two_cpus cyw_host wifi bt hardware_watchdog hardware_exception)
+pico_enable_stdio_usb(two_cpus 1)
+pico_add_extra_outputs(two_cpus)
