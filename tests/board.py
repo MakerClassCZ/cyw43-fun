@@ -341,6 +341,7 @@ def program(c):
             ok(cpu + " big program after a small one", p.count(25000) == 25000)
         p = start()
         ok(cpu + " named calls", p.primes(3, 1000) == 167 and p.negative(5) == -5)
+        ok(cpu + " a name that start.c uses too", p.start(4) == 5)
         v = p.mix(1.5, -3, True, 1000)
         ok(cpu + " float, int8_t, bool, uint16_t", v == -1004, v)
         p.fill(5000)

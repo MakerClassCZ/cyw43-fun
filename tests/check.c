@@ -34,6 +34,10 @@ CYW_CALL(int, negative, int a) {
     return -a;
 }
 
+CYW_CALL(int, start, int a) {  // start.c has a static start() too
+    return a + 1;
+}
+
 CYW_CALL(void, fill, uint32_t n) {
     for (uint32_t i = 0; i < n; i++)
         shared[i] = i * 3 + 1;

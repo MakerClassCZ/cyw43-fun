@@ -449,23 +449,23 @@ def main():
     for o in objects:
         (out / o).unlink()
 
-    address, data, end = {}, [], 0
+    address, starts, data, end = {}, set(), [], 0
     for l in run([tool("nm"), "-S", elf.name], cwd=out).splitlines():
         m = re.match(r"([0-9a-f]+) ([0-9a-f]+) (\w) (\S+)$", l)
         if not m:
             continue
         at, size = int(m[1], 16) & ~1 if m[3] in "Tt" else int(m[1], 16), int(m[2], 16)
         if m[3] in "TtWw":
-            address[m[4]] = at
+            starts.add(at)
+            if m[3] != "t":  # a static function elsewhere may have the same name
+                address[m[4]] = at
             end = max(end, at + size)
         elif m[3] in "BDR" and m[4] in own and not m[4].startswith("cyw_"):
             data.append((m[4], at, size))
-        if m[4] in own or m[4] == "cyw_arguments":
+        if m[3].isupper() and (m[4] in own or m[4] == "cyw_arguments"):
             address[m[4]] = at
     data.sort(key=lambda d: d[1])
-    rows = find_lines(
-        tool("addr2line"), elf, 0x200000 if a.bt else 0 if a.wifi else 0x400, end, set(address.values())
-    )
+    rows = find_lines(tool("addr2line"), elf, 0x200000 if a.bt else 0 if a.wifi else 0x400, end, starts)
     wifi = {}
     if a.wifi:
         words = [struct.unpack(f"<{len(m) // 4}I", m[: len(m) & ~3]) for m in made]
