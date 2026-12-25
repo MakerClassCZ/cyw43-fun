@@ -3,7 +3,7 @@ python wireshark.py PORT [CHANNEL, 15] [-w file.pcap]
 Thread and Zigbee encrypt: to read more than the headers, give Wireshark the key of your network
 (Preferences, Protocols, IEEE 802.15.4 or Zigbee)."""
 
-import shutil, struct, subprocess, sys, time
+import os, shutil, struct, subprocess, sys, time
 import serial
 
 args = sys.argv[1:]
@@ -16,7 +16,12 @@ port, channel = args[0], int(args[1]) if len(args) > 1 else 15
 if file:
     out = open(file, "wb")
 else:
-    exe = shutil.which("wireshark") or r"C:\Program Files\Wireshark\Wireshark.exe"
+    exe = r"C:\Program Files\Wireshark\Wireshark.exe"
+    if not os.path.exists(exe):
+        exe = shutil.which("wireshark")
+        # on Windows the search begins in the current folder: do not run a program found there
+        if not exe or os.path.dirname(os.path.abspath(exe)) == os.getcwd():
+            sys.exit("Wireshark not found")
     out = subprocess.Popen([exe, "-k", "-i", "-"], stdin=subprocess.PIPE).stdin
 out.write(struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 256, 283))  # pcap, IEEE 802.15.4 TAP
 
