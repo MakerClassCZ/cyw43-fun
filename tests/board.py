@@ -78,6 +78,7 @@ def radio(c):
     print("     ROM hash 0x%08x" % c.rom_hash())
     t = time.time()
     c.radio()
+    ok("the AES of the ROM keeps its numbers", c.r32(0x3C0) == 0x08070A)
     ok("radio start", True, "%.1f ms" % ((time.time() - t) * 1000))
     e = [f for f in range(2390, 2501, 5) if c.tune(f) < 0]
     ok("tune 2390 to 2500", not e, e)
