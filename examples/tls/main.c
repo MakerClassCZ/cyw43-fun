@@ -129,8 +129,10 @@ static void get(const char *url) {
     absolute_time_t end = make_timeout_time_ms(5000);
     while (!time_now() && !time_reached(end))
         sleep_ms(10);
-    if (!time_now())
-        printf("the time is not known, so the dates of the certificate are not checked\n");
+    if (!time_now()) {
+        printf("the time is not known, so the certificate cannot be checked\n");
+        return;
+    }
 
     static char request[600];
     int left = snprintf(
