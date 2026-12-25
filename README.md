@@ -9,14 +9,14 @@ The CYW43439 is a computer of its own: a Cortex-M3 at 96 MHz with 512 KB of RAM,
 - do not need Wi-Fi in your project and want the memory: a Pico W has 264 KB, the chip adds 512 KB,
 - do need Wi-Fi and want a part of the work, or all of it, done in the chip: up to about 185 KB for code and data,
 - have work that can run next to your program, and the results are small,
-- want to see how the chip and its radio work: registers with names, raw samples at 20 MS/s,
+- want to see how the chip and its radio work: registers with names, raw samples at 20 or 40 MS/s,
+- want a radio of your own at 2.4 GHz, receiving and transmitting: Thread and Zigbee frames and a receiver for SDR programs are among the examples,
 - want Bluetooth, and more memory next to it.
 
 **It is not for you if** you
 
-- need Wi-Fi and Bluetooth or the receiver at the same time: a program next to Wi-Fi has neither,
-- look for speed: at 96 MHz one RP2040 core at 200 MHz is about 1.5 times faster, and data go through a bus with 2 to 3 MB/s,
-- want to transmit: the radio part only receives. The Bluetooth firmware transmits as usual.
+- need Wi-Fi and Bluetooth or the radio at the same time: a program next to Wi-Fi has neither,
+- look for speed: at 96 MHz one RP2040 core at 200 MHz is about 1.5 times faster, and data go through a bus with 2 to 3 MB/s.
 
 **Experimental and unofficial.** Not made or supported by Infineon or Raspberry Pi. Much of what it knows about the chip comes from measuring and reverse engineering, and functions can still change. Tested on a Pico W module (PicoPad) and a Pico 2 W with pico-sdk 2.3.1 and Wi-Fi firmware 7.95.49.
 
@@ -235,7 +235,7 @@ So the chip can answer the network while the Pico is busy or stopped. `tests/bes
 - A program that never comes back from a call cannot be stopped. `cyw_run()` then returns an error until you do `cyw43_arch_deinit()` and `cyw43_arch_init()`.
 - Start a large program right after joining. The firmware keeps 56 KB, with less `cyw_run()` says that the program is too big. `cyw_stack_left()` tells you how much of the stack was never used.
 - During the build a small loader goes into a copy of the firmware from your pico-sdk. Only version 7.95.49 is supported, another one stops the build. Do not publish the build folder, the firmware has its own licence.
-- Not together with Bluetooth, the receiver, `cyw_irq()` or `cyw_up()`.
+- Not together with Bluetooth, the radio, `cyw_irq()` or `cyw_up()`.
 
 ## Libraries of others
 
@@ -248,9 +248,27 @@ cyw_add_program(chip SOURCES chip.c WIFI STACK 9000 LIBRARIES chip_lwip)
 
 lwIP, BearSSL and micro-ecc were built like this for an HTTPS client that runs in the chip.
 
-## The receiver
+## The radio
 
-`cyw_add_program(chip SOURCES chip.c RADIO)` adds [chip/cyw_radio.h](chip/cyw_radio.h): tuning, gain, signal strength and raw samples at 20 MS/s. `cyw_radio_start()` calls functions in the ROM of the chip. It checks a fingerprint of the ROM first and refuses another one. The channel table is cut out of the Wi-Fi firmware in your copy of pico-sdk during the build.
+`cyw_add_program(chip SOURCES chip.c RADIO)` adds [chip/cyw_radio.h](chip/cyw_radio.h), where every function is described:
+
+- Tuning from 2390 to 2500 MHz, gain by hand or automatic, a narrow filter for signals up to about 2 MHz wide, signal strength.
+- `cyw_radio_capture()` records 410 us at 20 MS/s and can stop at an event such as the start of a Wi-Fi frame.
+- `cyw_radio_listen()` lets a ring of 205 us run at 40 MS/s without a break. Your program reads what it needs meanwhile, also at 160 MHz only a part of it.
+- `cyw_radio_play_...()` transmits your own samples at 40 MS/s, about -4 to 10 dBm. From pieces of 1 us the CPU can put together a signal of any length.
+
+Good to know:
+
+- What you send, where, how strong and how long has to be allowed in your country, and that is up to you. The library only refuses a carrier outside 2400 to 2483 MHz. This is not a certified transmitter: the spectrum was only compared with an ESP32-C5 and looked at with another Pico W.
+- The memory of the samples is shared, so it is either receiving or transmitting. Changing takes some 10 to 50 us.
+- With the narrow filter the input always works at its full gain, the steps only change the numbers after it. A strong sender close by is too much for it at every step: 0 dBm from the next board on the table was.
+- `cyw_radio_start()` calls functions in the ROM of the chip. It checks a fingerprint of the ROM first and refuses another one. The channel table is cut out of the Wi-Fi firmware in your copy of pico-sdk during the build.
+
+Everything about a protocol is in the examples, not in the library:
+
+- **`examples/ieee802154`**: the radio of Thread and Zigbee in the chip. It receives, answers frames for its own address after 192 us, waits for a free channel, sends and repeats. The program for the Pico shows what it hears on USB and sends text to another board; the commands are at the top of `main.c`. Take `radio.c` and `frame.h` for your own project. It has no encryption, that belongs to the layers above.
+- **`examples/thread`**: a Thread device with [OpenThread](https://github.com/openthread/openthread). OpenThread runs in the Pico and uses the radio above. It joins a network you already have, as Thread 1.1, is never a router, and forgets the network at a reset. It is only built if you say where OpenThread is: `-DOPENTHREAD_PATH=/path/to/openthread`. Tested with its commit b678a4f63.
+- **`examples/sdr`**: a receiver for SDR programs, 250 000 samples a second without a gap. Start `python examples/sdr/rtl_tcp.py PORT`, and choose the source RTL-TCP at 127.0.0.1 in SDR++, GNU Radio or others. Two boards on one USB hub lose samples, as one takes half of what USB can carry.
 
 ## Look around from Python
 
@@ -284,13 +302,14 @@ Build the examples: `cmake -S examples -B build -G Ninja -DPICO_BOARD=pico_w`, t
 
 | | |
 |---|---|
-| `examples/led`, `two_cpus`, `bluetooth`, `monitor` | described above |
+| `examples/led`, `two_cpus`, `bluetooth`, `monitor`, `ieee802154`, `thread`, `sdr` | described above |
 | `include/cyw/`, `host/` | the Pico side |
 | `chip/` | the chip side |
 | `docs/registers.md` | what is known about the registers, and how sure each entry is |
 | `regs/` | the same as tables; `tools/gen_regs.py` makes the headers and the document |
 | `template/` | what `new_project.py` copies |
 | `tests/board.py` | checks a board that runs the monitor, about a minute |
+| `tests/air.py` | checks the radio with two boards that run the monitor: each sends short tones, the other one listens |
 | `tests/beside.py` | checks a program next to Wi-Fi, with `tests/beside` on the board |
 | `tests/api`, `tests/host_log` | checks everything between the two sides; `host_log` prints the result on USB |
 | `tests/bt.py` | connects from a Windows PC to `examples/bluetooth` or `tests/bt_echo` |
