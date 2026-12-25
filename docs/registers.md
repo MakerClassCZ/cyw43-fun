@@ -147,6 +147,13 @@ Direct, after `cyw_radio_start()`. Before it the core is in reset and an access 
 | 0x180013e0 | `MAC_PHY_VERSION` | 11:8 | TYPE | PHY type; 12 (LCN20) here | measured | PicoPad; rom 0x84e668 |
 | 0x180013fc | `MAC_PHY_ADDR` |  |  | number of a PHY register | measured | PicoPad; rom 0x86bf78 |
 | 0x180013fe | `MAC_PHY_DATA` |  |  | its value | measured | PicoPad; rom 0x86bf78 |
+| 0x18001402 | `MAC_RX_TO` |  |  | where in the shared memory the next Wi-Fi frame goes, in 16-bit words. There lie 2 bytes nobody needs, the 6 of the PLCP header, and the frame | measured | PicoPad; Pico 2 W |
+| 0x18001404 | `MAC_RX_MOST` |  |  | no more bytes than this | measured | PicoPad; Pico 2 W |
+| 0x18001408 | `MAC_RX_QUEUE` |  |  | 0x40 = take the frame that is coming. Right when HEADER is there or later, else it stops after 2 bytes. 0x14 = throw it away; done when bit 2 is 0 again | measured | PicoPad; Pico 2 W |
+| 0x18001418 | `MAC_RX_BYTES` |  |  | bytes that are in so far, 6 of the PLCP header included | measured | PicoPad; Pico 2 W |
+| 0x1800141a | `MAC_RX_STATUS` | 11 | HEADER | the PLCP header is read | measured | PicoPad; Pico 2 W |
+| 0x1800141a | `MAC_RX_STATUS` | 12 | SIGNAL | a frame is on air | measured | PicoPad; Pico 2 W |
+| 0x18001454 | `MAC_RX_EXPECT` |  |  | 0 = the length comes from the PLCP header | measured | Pico 2 W |
 | 0x18001492 | `MAC_CAPTURE` | 1 | ON_A | capture into the sample memory, set with ON_B | measured | PicoPad |
 | 0x18001492 | `MAC_CAPTURE` | 4 | ON_B | capture into the sample memory, set with ON_A | measured | PicoPad |
 | 0x18001492 | `MAC_CAPTURE` | 5 | ONCE | 1 = stop at the end; 0 = go round | measured | PicoPad |
@@ -157,11 +164,24 @@ Direct, after `cyw_radio_start()`. Before it the core is in reset and an access 
 | 0x180014f0 | `MAC_PHY_PLL` | 5 | REQ | PLL for the PHY on | measured | PicoPad; rom 0x84e600 |
 | 0x180014f0 | `MAC_PHY_PLL` | 6 | CAPTURE | set for a capture | measured | PicoPad |
 | 0x180014f0 | `MAC_PHY_PLL` | 13 | ON | the PLL runs | measured | PicoPad; rom 0x84e600 |
+| 0x18001500 | `MAC_TX_CONTROL` | 0 | START | sends what TX_MOVE names. Written while a frame still comes in, it starts when that has ended for 10 us: an acknowledgement. Needs IFS_CONTROL | measured | PicoPad |
+| 0x18001500 | `MAC_TX_CONTROL` | 4 | LISTEN | with START: waits until nobody is on air | measured | PicoPad |
+| 0x18001500 | `MAC_TX_CONTROL` | 14 | CHECKSUM | with START: puts the 4 bytes of the checksum behind the frame | measured | PicoPad |
+| 0x18001502 | `MAC_TX_AUX` |  |  | 0xc0 or nothing is heard, though ON_AIR says so. 0 after a reset | measured | PicoPad |
+| 0x1800150c | `MAC_TX_RATE` |  |  | 0x40 = 1 to 11 Mb/s, 0x41 = OFDM; the rate itself is in the PLCP header | measured | PicoPad; Pico 2 W |
+| 0x1800150e | `MAC_TX_STATUS` | 7 | ON_AIR | the frame is being sent | measured | PicoPad; Pico 2 W |
+| 0x18001514 | `MAC_TX_OFDM` |  |  | for OFDM: 2, bits 10:8 = coding (0 = 1/2, 1 = 2/3, 2 = 3/4), 13:11 = BPSK, QPSK, 16-QAM, 64-QAM | measured | Pico 2 W |
+| 0x1800154c | `MAC_TX_FROM` |  |  | where the frame lies in the sample memory, in 32-bit words | measured | PicoPad |
 | 0x18001552 | `MAC_CAPTURE_START` |  |  | first word of the capture | measured | PicoPad |
 | 0x18001554 | `MAC_CAPTURE_END` |  |  | last word | measured | PicoPad |
 | 0x18001556 | `MAC_CAPTURE_POS` |  |  | word written last; the oldest sample is the one after it | measured | PicoPad |
 | 0x1800155a | `MAC_PLAY_START` |  |  | first word to play; used when the player jumps back | measured | PicoPad; name from nexmon |
 | 0x1800155c | `MAC_PLAY_END` |  |  | last word to play; compared all the time. For a jump write this one first, then PLAY_START | measured | PicoPad; name from nexmon |
+| 0x18001568 | `MAC_TX_MOVE` |  |  | 0, then 0x826 = the frame from there to the transmitter. CAPTURE.ON_A has to be 1, cyw_radio_capture_stop() clears it | measured | PicoPad; Pico 2 W |
+| 0x1800156a | `MAC_TX_BYTES` |  |  | its length, the PLCP header included | measured | PicoPad; Pico 2 W |
+| 0x18001688 | `MAC_IFS_CONTROL` |  |  | 0x0f07 = the MAC keeps the pauses between frames and counts IFS_IDLE. 0 after our start | measured | PicoPad |
+| 0x1800168c | `MAC_IFS_IDLE` | 14:0 | SLOTS | slots of 20 us (probably) in which nobody was on air | measured | PicoPad |
+| 0x1800168c | `MAC_IFS_IDLE` | 15 | BUSY | somebody is on air | measured | PicoPad |
 | 0x18001690 | `MAC_IFS_STATUS` | 8 | TX_BUSY | a transmission runs | code | rom 0x86d194 |
 | 0x180016b4 | `MAC_ANT_A` | 1:0 | WIFI | with ANT_B: the antenna shared with Bluetooth goes to Wi-Fi. Without it signals are 23 dB weaker | measured | PicoPad |
 | 0x180016b8 | `MAC_ANT_B` | 7:6 | WIFI | see ANT_A | measured | PicoPad |

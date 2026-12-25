@@ -82,6 +82,13 @@ MAC,0x3da,RADIO_DATA,,,its value,measured,PicoPad; rom 0x86c064
 MAC,0x3e0,PHY_VERSION,11:8,TYPE,PHY type; 12 (LCN20) here,measured,PicoPad; rom 0x84e668
 MAC,0x3fc,PHY_ADDR,,,number of a PHY register,measured,PicoPad; rom 0x86bf78
 MAC,0x3fe,PHY_DATA,,,its value,measured,PicoPad; rom 0x86bf78
+MAC,0x402,RX_TO,,,"where in the shared memory the next Wi-Fi frame goes, in 16-bit words. There lie 2 bytes nobody needs, the 6 of the PLCP header, and the frame",measured,PicoPad; Pico 2 W
+MAC,0x404,RX_MOST,,,"no more bytes than this",measured,PicoPad; Pico 2 W
+MAC,0x408,RX_QUEUE,,,"0x40 = take the frame that is coming. Right when HEADER is there or later, else it stops after 2 bytes. 0x14 = throw it away; done when bit 2 is 0 again",measured,PicoPad; Pico 2 W
+MAC,0x418,RX_BYTES,,,"bytes that are in so far, 6 of the PLCP header included",measured,PicoPad; Pico 2 W
+MAC,0x41a,RX_STATUS,11,HEADER,the PLCP header is read,measured,PicoPad; Pico 2 W
+MAC,0x41a,RX_STATUS,12,SIGNAL,a frame is on air,measured,PicoPad; Pico 2 W
+MAC,0x454,RX_EXPECT,,,"0 = the length comes from the PLCP header",measured,Pico 2 W
 MAC,0x492,CAPTURE,1,ON_A,"capture into the sample memory, set with ON_B",measured,PicoPad
 MAC,0x492,CAPTURE,4,ON_B,"capture into the sample memory, set with ON_A",measured,PicoPad
 MAC,0x492,CAPTURE,5,ONCE,1 = stop at the end; 0 = go round,measured,PicoPad
@@ -92,11 +99,24 @@ MAC,0x4c6,PSM_ASK,,,"register spr063 of the PSM, here ASK: the same",measured,Pi
 MAC,0x4f0,PHY_PLL,5,REQ,PLL for the PHY on,measured,PicoPad; rom 0x84e600
 MAC,0x4f0,PHY_PLL,6,CAPTURE,set for a capture,measured,PicoPad
 MAC,0x4f0,PHY_PLL,13,ON,the PLL runs,measured,PicoPad; rom 0x84e600
+MAC,0x500,TX_CONTROL,0,START,"sends what TX_MOVE names. Written while a frame still comes in, it starts when that has ended for 10 us: an acknowledgement. Needs IFS_CONTROL",measured,PicoPad
+MAC,0x500,TX_CONTROL,4,LISTEN,"with START: waits until nobody is on air",measured,PicoPad
+MAC,0x500,TX_CONTROL,14,CHECKSUM,"with START: puts the 4 bytes of the checksum behind the frame",measured,PicoPad
+MAC,0x502,TX_AUX,,,"0xc0 or nothing is heard, though ON_AIR says so. 0 after a reset",measured,PicoPad
+MAC,0x50c,TX_RATE,,,"0x40 = 1 to 11 Mb/s, 0x41 = OFDM; the rate itself is in the PLCP header",measured,PicoPad; Pico 2 W
+MAC,0x50e,TX_STATUS,7,ON_AIR,the frame is being sent,measured,PicoPad; Pico 2 W
+MAC,0x514,TX_OFDM,,,"for OFDM: 2, bits 10:8 = coding (0 = 1/2, 1 = 2/3, 2 = 3/4), 13:11 = BPSK, QPSK, 16-QAM, 64-QAM",measured,Pico 2 W
+MAC,0x54c,TX_FROM,,,"where the frame lies in the sample memory, in 32-bit words",measured,PicoPad
 MAC,0x552,CAPTURE_START,,,first word of the capture,measured,PicoPad
 MAC,0x554,CAPTURE_END,,,last word,measured,PicoPad
 MAC,0x556,CAPTURE_POS,,,word written last; the oldest sample is the one after it,measured,PicoPad
 MAC,0x55a,PLAY_START,,,"first word to play; used when the player jumps back",measured,"PicoPad; name from nexmon"
 MAC,0x55c,PLAY_END,,,"last word to play; compared all the time. For a jump write this one first, then PLAY_START",measured,"PicoPad; name from nexmon"
+MAC,0x568,TX_MOVE,,,"0, then 0x826 = the frame from there to the transmitter. CAPTURE.ON_A has to be 1, cyw_radio_capture_stop() clears it",measured,PicoPad; Pico 2 W
+MAC,0x56a,TX_BYTES,,,"its length, the PLCP header included",measured,PicoPad; Pico 2 W
+MAC,0x688,IFS_CONTROL,,,"0x0f07 = the MAC keeps the pauses between frames and counts IFS_IDLE. 0 after our start",measured,PicoPad
+MAC,0x68c,IFS_IDLE,14:0,SLOTS,"slots of 20 us (probably) in which nobody was on air",measured,PicoPad
+MAC,0x68c,IFS_IDLE,15,BUSY,somebody is on air,measured,PicoPad
 MAC,0x690,IFS_STATUS,8,TX_BUSY,a transmission runs,code,rom 0x86d194
 MAC,0x6b4,ANT_A,1:0,WIFI,"with ANT_B: the antenna shared with Bluetooth goes to Wi-Fi. Without it signals are 23 dB weaker",measured,PicoPad
 MAC,0x6b8,ANT_B,7:6,WIFI,see ANT_A,measured,PicoPad
