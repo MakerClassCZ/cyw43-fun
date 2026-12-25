@@ -97,6 +97,7 @@ bool espnow_receive(espnow_t *m) {
             continue;
         memcpy(m->from, f + 10, 6);
         m->dbm = r.dbm;
+        m->proven = r.proven;
         m->bytes = n;
         memcpy(m->data, f + HEAD, n);
         return true;

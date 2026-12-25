@@ -9,6 +9,7 @@ typedef struct {
     uint16_t bytes;  // without the checksum
     uint8_t rate;    // first byte of the PLCP header: 10, 20, 55, 110 = 1 to 11 Mb/s, others OFDM
     int8_t dbm;      // strength
+    uint8_t proven;  // 1 = it was encrypted with the key of its sender
     uint8_t data[WLAN_MOST];  // from the frame control on
 } wlan_frame_t;
 

@@ -237,6 +237,7 @@ static int hear(void) {
     memcpy(m.data, f, bytes);
     int k = loaded ? key_of(f + 10) : -1;
     bool hidden = f[1] & 0x40;
+    m.proven = hidden;  // if the proof is wrong it does not get to the Pico
     if (hidden || k >= 0) {  // who has a key has to use it
         if (!hidden || k < 0 || bytes < MAC_HEAD + NUMBER + PROOF + 1 ||
             !ccm(k, m.data, bytes - MAC_HEAD - NUMBER - PROOF, false)) {

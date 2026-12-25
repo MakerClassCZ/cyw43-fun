@@ -12,6 +12,8 @@ typedef struct {
     uint8_t from[6];
     int8_t dbm;
     uint8_t bytes;
+    bool proven;  // came encrypted with the key of this sender. False: anybody can have sent it,
+                  // also under this address. Always false here, see examples/espnow_bare
     uint8_t data[ESPNOW_MOST];
 } espnow_t;
 

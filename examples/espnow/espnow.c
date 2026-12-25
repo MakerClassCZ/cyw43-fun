@@ -61,6 +61,7 @@ static void received(const event_t *e, const received_t *r, uint32_t bytes) {
     memcpy(m->from, e->from, 6);
     m->dbm = big(r->dbm);
     m->bytes = n;
+    m->proven = false;
     memcpy(m->data, f + HEAD, n);
     __dmb();
     in++;
