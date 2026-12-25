@@ -60,7 +60,9 @@ static void dc_calibration(void) {
 int cyw_radio_start(void) {
     if (!cyw_rom_ok())
         return CYW_E_ROM;
+    uint32_t aes = REG32(0x3c0);      // from start.c, the AES of the ROM needs it
     memset((void *)0x100, 0, 0x300);  // where the ROM looks for functions and variables in RAM
+    REG32(0x3c0) = aes;
     REG32(0x124) = (uint32_t)rom_timer;
     REG32(0x3b4) = CYW_BOX->mhz;  // [0x3d0] = 0: no messages
     tuned = 2437;
