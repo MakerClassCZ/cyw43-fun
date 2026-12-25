@@ -849,6 +849,7 @@ static bool hear(void) {  // one look; true = a frame is in in[]
     if (look() < noise * LOUD || !frame(newest()))
         return false;
     heard_t h = {.ms = cyw_time_ms(), .level = level, .noise = noise, .errors = errors};
+    h.us = cyw_time_us() - (cyw_cycles() - frame_end) / US;
     uint32_t a = ack_on ? answer() : 0;
     if (a) {
         uint8_t f[6] = {5, a, 0, in[3]};

@@ -5,6 +5,7 @@
 // data[0] = length with the checksum, then the frame as it was on the air
 typedef struct {
     uint32_t ms;        // when, cyw_time_ms()
+    uint32_t us;        // when its last chip ended, cyw_time_us()
     uint32_t level;     // power, compare it with
     uint32_t noise;     // the power of the noise
     uint32_t errors;    // chips that did not fit; up to a few hundred can be repaired
