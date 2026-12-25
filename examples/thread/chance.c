@@ -5,6 +5,7 @@
 #include "chance.h"
 #include <string.h>
 #include <openthread/platform/entropy.h>
+#include "mbedtls/platform_util.h"
 #include "mbedtls/sha256.h"
 #include "pico/stdlib.h"
 #include "thread_radio.h"  // made from radio.c
@@ -68,6 +69,7 @@ bool chance_start(void) {
     static uint32_t raw[NOISE + BITS / 32];
     bool ok = receiver(raw) && oscillator(raw + NOISE);
     mbedtls_sha256((uint8_t *)raw, sizeof raw, key, 0);
+    mbedtls_platform_zeroize(raw, sizeof raw);
     return ok;
 }
 
