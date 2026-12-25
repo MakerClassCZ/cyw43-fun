@@ -150,6 +150,7 @@ Direct, after `cyw_radio_start()`. Before it the core is in reset and an access 
 | 0x18001402 | `MAC_RX_TO` |  |  | where in the shared memory the next Wi-Fi frame goes, in 16-bit words. There lie 2 bytes nobody needs, the 6 of the PLCP header, and the frame | measured | PicoPad; Pico 2 W |
 | 0x18001404 | `MAC_RX_MOST` |  |  | no more bytes than this | measured | PicoPad; Pico 2 W |
 | 0x18001408 | `MAC_RX_QUEUE` |  |  | 0x40 = take the frame that is coming. Right when HEADER is there or later, else it stops after 2 bytes. 0x14 = throw it away; done when bit 2 is 0 again | measured | PicoPad; Pico 2 W |
+| 0x18001414 | `MAC_RX_RSSI` | 7:0 | DBM | strength of the frame that has just ended, signed. The Wi-Fi firmware reports the same | measured | Pico 2 W; PicoPad |
 | 0x18001418 | `MAC_RX_BYTES` |  |  | bytes that are in so far, 6 of the PLCP header included | measured | PicoPad; Pico 2 W |
 | 0x1800141a | `MAC_RX_STATUS` | 11 | HEADER | the PLCP header is read | measured | PicoPad; Pico 2 W |
 | 0x1800141a | `MAC_RX_STATUS` | 12 | SIGNAL | a frame is on air | measured | PicoPad; Pico 2 W |

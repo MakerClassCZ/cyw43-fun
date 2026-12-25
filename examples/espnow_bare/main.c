@@ -89,8 +89,8 @@ int main(void) {
     for (uint32_t n = 0;;) {
         espnow_t m;
         while (espnow_receive(&m)) {
-            printf("%02x%02x%02x%02x%02x%02x %d bytes: ", m.from[0], m.from[1], m.from[2],
-                   m.from[3], m.from[4], m.from[5], m.bytes);
+            printf("%02x%02x%02x%02x%02x%02x %d dBm, %d bytes: ", m.from[0], m.from[1], m.from[2],
+                   m.from[3], m.from[4], m.from[5], m.dbm, m.bytes);
             for (int i = 0; i < m.bytes; i++)
                 putchar(m.data[i] >= ' ' && m.data[i] < 127 ? m.data[i] : '.');
             putchar('\n');

@@ -96,7 +96,7 @@ bool espnow_receive(espnow_t *m) {
             memcmp(f + 34, maker, 3) || f[37] != 4 || n > r.bytes - HEAD || n > ESPNOW_MOST)
             continue;
         memcpy(m->from, f + 10, 6);
-        m->dbm = 0;  // not measured here
+        m->dbm = r.dbm;
         m->bytes = n;
         memcpy(m->data, f + HEAD, n);
         return true;

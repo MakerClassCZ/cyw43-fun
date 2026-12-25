@@ -174,6 +174,7 @@ static int hear(void) {
     const uint8_t *b = (const uint8_t *)w, *f = b + HEAD;
     uint32_t s = REG16(MAC_RX_STATUS), t = cyw_time_us(), i = 0, bytes, c = ~0u;
     bool loaded = false;
+    int8_t dbm;
     if (!(s & SIGNAL))
         return NOTHING;
     while ((s & (SIGNAL | HEADER)) == SIGNAL)
@@ -204,6 +205,7 @@ static int hear(void) {
         } else if (!more)
             break;
     }
+    dbm = REG16(MAC_RX_RSSI);
     bool good = c == 0xdebb20e3;  // what is left when the checksum is included and right
     if (good && loaded)
         REG16(MAC_TX_CONTROL) = ANSWER;
@@ -231,7 +233,7 @@ static int hear(void) {
     }
     memcpy(last, now, 8);
     static wlan_frame_t m;
-    m.us = cyw_time_us(), m.rate = b[2];
+    m.us = cyw_time_us(), m.rate = b[2], m.dbm = dbm;
     memcpy(m.data, f, bytes);
     int k = loaded ? key_of(f + 10) : -1;
     bool hidden = f[1] & 0x40;

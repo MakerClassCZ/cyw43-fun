@@ -84,6 +84,9 @@
 #define MAC_RX_TO                0x18001402u
 #define MAC_RX_MOST              0x18001404u
 #define MAC_RX_QUEUE             0x18001408u
+#define MAC_RX_RSSI              0x18001414u
+#define   MAC_RX_RSSI_DBM_M            0xffu
+#define   MAC_RX_RSSI_DBM_S            0
 #define MAC_RX_BYTES             0x18001418u
 #define MAC_RX_STATUS            0x1800141au
 #define   MAC_RX_STATUS_HEADER_M       0x800u

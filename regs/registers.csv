@@ -85,6 +85,7 @@ MAC,0x3fe,PHY_DATA,,,its value,measured,PicoPad; rom 0x86bf78
 MAC,0x402,RX_TO,,,"where in the shared memory the next Wi-Fi frame goes, in 16-bit words. There lie 2 bytes nobody needs, the 6 of the PLCP header, and the frame",measured,PicoPad; Pico 2 W
 MAC,0x404,RX_MOST,,,"no more bytes than this",measured,PicoPad; Pico 2 W
 MAC,0x408,RX_QUEUE,,,"0x40 = take the frame that is coming. Right when HEADER is there or later, else it stops after 2 bytes. 0x14 = throw it away; done when bit 2 is 0 again",measured,PicoPad; Pico 2 W
+MAC,0x414,RX_RSSI,7:0,DBM,"strength of the frame that has just ended, signed. The Wi-Fi firmware reports the same",measured,Pico 2 W; PicoPad
 MAC,0x418,RX_BYTES,,,"bytes that are in so far, 6 of the PLCP header included",measured,PicoPad; Pico 2 W
 MAC,0x41a,RX_STATUS,11,HEADER,the PLCP header is read,measured,PicoPad; Pico 2 W
 MAC,0x41a,RX_STATUS,12,SIGNAL,a frame is on air,measured,PicoPad; Pico 2 W

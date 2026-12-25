@@ -8,7 +8,7 @@ typedef struct {
     uint32_t us;     // when it ended, cyw_time_us()
     uint16_t bytes;  // without the checksum
     uint8_t rate;    // first byte of the PLCP header: 10, 20, 55, 110 = 1 to 11 Mb/s, others OFDM
-    uint8_t unused;
+    int8_t dbm;      // strength
     uint8_t data[WLAN_MOST];  // from the frame control on
 } wlan_frame_t;
 
