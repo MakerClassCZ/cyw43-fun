@@ -5,6 +5,7 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd) board=$1 out=$(mktemp -d)
 python3 "$root/tools/gen_regs.py" --check
+python3 "$root/tests/psm.py"
 cmake -S "$root/examples" -B "$out/examples" -G Ninja -DPICO_BOARD=$board -DCYW_GUARD=1 ${OPENTHREAD_PATH:+-DOPENTHREAD_PATH="$OPENTHREAD_PATH"} \
   ${AVR_ZIGBEE_PATH:+-DAVR_ZIGBEE_PATH="$AVR_ZIGBEE_PATH"} \
   ${BEARSSL_PATH:+-DBEARSSL_PATH="$BEARSSL_PATH"} ${MICRO_ECC_PATH:+-DMICRO_ECC_PATH="$MICRO_ECC_PATH"}

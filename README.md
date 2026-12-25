@@ -279,6 +279,14 @@ cyw_add_program(chip SOURCES chip.c WIFI STACK 9000 LIBRARIES chip_lwip)
 - `cyw_radio_listen()` lets a ring of 205 us run at 40 MS/s without a break. Your program reads what it needs meanwhile, also at 160 MHz only a part of it.
 - `cyw_radio_play_...()` transmits your own samples at 40 MS/s, about -4 to 10 dBm (measured on one board). From pieces of 1 us the CPU can put together a signal of any length.
 
+**The PSM.** The MAC has a small processor of its own, and `PSM` runs your program there too:
+
+```cmake
+cyw_add_program(chip SOURCES chip.c RADIO PSM peak.psm)
+```
+
+It is a 16-bit one with its own assembler language, and it reads samples three times as fast as the CPU does. So it can look at the radio all the time while the CPU does something else, or change what is sent at an exact moment. [chip/cyw_psm.h](chip/cyw_psm.h) loads, starts, pauses and stops it, [docs/psm.md](docs/psm.md) describes the processor. `examples/psm` shows how strong the strongest moment of every 100 ms was, from about 4 million looks a second at 96 MHz.
+
 Good to know:
 
 - What you send, where, how strong and how long has to be allowed in your country, and that is up to you. The library only refuses a carrier outside 2400 to 2483 MHz. This is not a certified transmitter: the spectrum was only compared with an ESP32-C5 and looked at with another Pico W.
@@ -286,7 +294,7 @@ Good to know:
 - With the narrow filter the input always works at its full gain, the steps only change the numbers after it. A strong sender close by is too much for it at every step: 0 dBm from the next board on the table was.
 - `cyw_radio_start()` calls functions in the ROM of the chip. It checks a fingerprint of the ROM first and refuses another one. The channel table is cut out of the Wi-Fi firmware in your copy of pico-sdk during the build.
 
-Everything about a protocol is in the examples, not in the library. All but `espnow` run the Wi-Fi CPU at 160 MHz, which is overclocking:
+Everything about a protocol is in the examples, not in the library. All but `espnow` and `psm` run the Wi-Fi CPU at 160 MHz, which is overclocking:
 
 - **`examples/espnow`**: ESP-NOW, the short messages of ESP32 boards without a network, on a Pico W. It needs nothing of this library and no change of the chip: the normal Wi-Fi firmware of pico-sdk can send and receive these frames, and it acknowledges them by itself. It also works while the Pico is in a Wi-Fi network; then the ESP32 has to be on the channel of that network. Not encrypted, up to 250 bytes. For your own project take `espnow.c` and `espnow.h`, and the line with `--wrap` from `CMakeLists.txt`. The commands of the example are at the top of `main.c`; it starts on channel 1, as ESP32 boards do. Tested on a Pico 2 W against ESP-NOW of ESP-IDF on an ESP32-C6, channel 6: 120 of 120 messages arrived and were acknowledged in each direction, in a network and with a ping running at the same time. At -90 dBm some acknowledgements were lost. Messages to everybody are never repeated: 2 to 16 of 100 did not arrive. On a Pico W it was only built.
 - **`examples/ieee802154`**: the radio of Thread and Zigbee in the chip. It receives, answers frames for its own address after 192 us, waits for a free channel, sends and repeats. The program for the Pico shows what it hears on USB and sends text to another board; the commands are at the top of `main.c`. Take `radio.c` and `frame.h` for your own project. It has no encryption, that belongs to the layers above.
@@ -333,14 +341,16 @@ Build the examples: `cmake -S examples -B build -G Ninja -DPICO_BOARD=pico_w`, t
 
 | | |
 |---|---|
-| `examples/led`, `espnow`, `two_cpus`, `bluetooth`, `tls`, `monitor`, `ieee802154`, `sniffer`, `thread`, `zigbee`, `matter`, `sdr` | described above |
+| `examples/led`, `espnow`, `two_cpus`, `bluetooth`, `tls`, `monitor`, `psm`, `ieee802154`, `sniffer`, `thread`, `zigbee`, `matter`, `sdr` | described above |
 | `include/cyw/`, `host/` | the Pico side |
 | `chip/` | the chip side |
 | `docs/registers.md` | what is known about the registers, and how sure each entry is |
+| `docs/psm.md` | the processor inside the MAC and its language; the assembler is `tools/psm.py` |
 | `regs/` | the same as tables; `tools/gen_regs.py` makes the headers and the document |
 | `template/` | what `new_project.py` copies |
 | `tests/board.py` | checks a board that runs the monitor, about a minute |
 | `tests/air.py` | checks the radio with two boards that run the monitor: each sends short tones, the other one listens |
+| `tests/psm.py` | checks the assembler, and with a board that runs the monitor the PSM |
 | `tests/beside.py` | checks a program next to Wi-Fi, with `tests/beside` on the board |
 | `tests/api`, `tests/host_log` | checks everything between the two sides; `host_log` prints the result on USB |
 | `tests/bt.py` | connects from a Windows PC to `examples/bluetooth` or `tests/bt_echo` |

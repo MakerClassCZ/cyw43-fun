@@ -61,10 +61,15 @@
 #define SOCSRAM_PATCH_LINE       0x18004034u
 #define SOCSRAM_BANK_PDA         0x18004044u
 #define MAC_CONTROL              0x18001120u
+#define   MAC_CONTROL_RUN_M            0x2u
+#define   MAC_CONTROL_FROM_START_M     0x4u
+#define   MAC_CONTROL_SHARED_M         0x100u
 #define MAC_INTSTATUS            0x18001128u
 #define   MAC_INTSTATUS_SUSPENDED_M    0x1u
 #define MAC_SAMPLE_ADDR          0x18001130u
 #define MAC_SAMPLE_DATA          0x18001134u
+#define MAC_MEM_ADDR             0x18001160u
+#define MAC_MEM_DATA             0x18001164u
 #define MAC_CLOCK                0x180011e0u
 #define   MAC_CLOCK_REQ_M              0x2u
 #define   MAC_CLOCK_ON_M               0x20000u
@@ -82,6 +87,8 @@
 #define   MAC_CAPTURE_ONCE_M           0x20u
 #define   MAC_CAPTURE_PLAY_M           0x800u
 #define   MAC_CAPTURE_PLAY_ONCE_M      0x1000u
+#define MAC_PSM_REPORT           0x180014c4u
+#define MAC_PSM_ASK              0x180014c6u
 #define MAC_PHY_PLL              0x180014f0u
 #define   MAC_PHY_PLL_REQ_M            0x20u
 #define   MAC_PHY_PLL_CAPTURE_M        0x40u

@@ -131,9 +131,14 @@ Direct, after `cyw_radio_start()`. Before it the core is in reset and an access 
 | address | name | bits | field | meaning | known | source |
 |---|---|---|---|---|---|---|
 | 0x18001120 | `MAC_CONTROL` |  |  | MAC control; 0x04000400 after reset | code | rom 0x84d844 |
+| 0x18001120 | `MAC_CONTROL` | 1 | RUN | the PSM runs; see `cyw_psm.h` | measured | PicoPad |
+| 0x18001120 | `MAC_CONTROL` | 2 | FROM_START | the PSM goes to its first instruction; set it together with RUN, then only RUN | measured | PicoPad |
+| 0x18001120 | `MAC_CONTROL` | 8 | SHARED | switches the shared memory of the PSM on | measured | PicoPad |
 | 0x18001128 | `MAC_INTSTATUS` | 0 | SUSPENDED | the MAC microcode has stopped itself | code | rom 0x84ff44 |
 | 0x18001130 | `MAC_SAMPLE_ADDR` |  |  | byte address in the sample memory (8192 words, normally MAC templates and transmit queues). The capture and the player share it | measured | PicoPad |
 | 0x18001134 | `MAC_SAMPLE_DATA` |  |  | a read returns one word and moves the address on; 15.6 to 20 CPU cycles | measured | PicoPad |
+| 0x18001160 | `MAC_MEM_ADDR` |  |  | address in 32-bit words for MEM_DATA; bits 19:16: 0 = program of the PSM (16384 words), 1 = its shared memory (2048); bit 24 moves on with each write, bit 25 with each read. Read it back before using MEM_DATA | measured | PicoPad; bcm-v4 wiki |
+| 0x18001164 | `MAC_MEM_DATA` |  |  | the word there; in shared memory 16 bits alone work too, at 0x164 and 0x166 | measured | PicoPad; bcm-v4 wiki |
 | 0x180011e0 | `MAC_CLOCK` | 1 | REQ | ask for the fast clock | measured | PicoPad; rom 0x84d57c |
 | 0x180011e0 | `MAC_CLOCK` | 17 | ON | the MAC has the fast clock | measured | PicoPad; rom 0x84d57c |
 | 0x18001200 | `MAC_DMA0` |  |  | transmit queue 0, 64-bit descriptors. Control bit 2 = loopback, copies memory to memory without the CPU | measured | PicoPad |
@@ -147,6 +152,8 @@ Direct, after `cyw_radio_start()`. Before it the core is in reset and an access 
 | 0x18001492 | `MAC_CAPTURE` | 5 | ONCE | 1 = stop at the end; 0 = go round | measured | PicoPad |
 | 0x18001492 | `MAC_CAPTURE` | 11 | PLAY | with ON_A: the sample memory from PLAY_START to PLAY_END goes to the transmitter, round and round, once PHY_PLAY is on. Write 0 to the register before | measured | PicoPad, Pico 2 W; idea from nexmon and Schulz 2018 |
 | 0x18001492 | `MAC_CAPTURE` | 12 | PLAY_ONCE | with PLAY: play once | guess | nexmon for BCM4339, not tried |
+| 0x180014c4 | `MAC_PSM_REPORT` |  |  | register spr062 of the PSM, here REPORT: a plain word that both sides read and write | measured | PicoPad |
+| 0x180014c6 | `MAC_PSM_ASK` |  |  | register spr063 of the PSM, here ASK: the same | measured | PicoPad |
 | 0x180014f0 | `MAC_PHY_PLL` | 5 | REQ | PLL for the PHY on | measured | PicoPad; rom 0x84e600 |
 | 0x180014f0 | `MAC_PHY_PLL` | 6 | CAPTURE | set for a capture | measured | PicoPad |
 | 0x180014f0 | `MAC_PHY_PLL` | 13 | ON | the PLL runs | measured | PicoPad; rom 0x84e600 |

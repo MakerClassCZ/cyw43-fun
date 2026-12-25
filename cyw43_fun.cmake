@@ -5,12 +5,13 @@
 #   cyw_bluetooth   library: the Bluetooth firmware, cyw/bluetooth.h
 #   cyw_btstack     library: BTstack on top of it
 #
-#   cyw_add_program(name SOURCES a.c ... [BT] [WIFI [STACK bytes]] [RADIO] [OPTIONS -O3 ...] [INCLUDES dir ...]
+#   cyw_add_program(name SOURCES a.c ... [BT] [WIFI [STACK bytes]] [RADIO [PSM p.psm ...]] [OPTIONS -O3 ...] [INCLUDES dir ...]
 #                   [HEADERS types.h ...] [LIBRARIES lib ...])
 #       builds a program for the chip and makes it a library `name` with the header name.h
 #         BT       for the Bluetooth CPU instead of the Wi-Fi CPU
 #         WIFI     next to the Wi-Fi firmware, needs cyw_wifi; STACK is 4096 if you do not say
 #         RADIO    with the radio, cyw_radio.h
+#         PSM      programs for the controller of the MAC, cyw_psm.h; each gives a header p.psm.h
 #         OPTIONS  for the compiler
 #         INCLUDES folders with headers
 #         HEADERS  types that both sides use, for structures in CYW_CALL() and CYW_SHARED()
@@ -115,7 +116,7 @@ function(cyw_add_library NAME)
 endfunction()
 
 function(cyw_add_program NAME)
-  cmake_parse_arguments(A "RADIO;BT;WIFI" "STACK" "SOURCES;OPTIONS;INCLUDES;HEADERS;LIBRARIES" ${ARGN})
+  cmake_parse_arguments(A "RADIO;BT;WIFI" "STACK" "SOURCES;OPTIONS;INCLUDES;HEADERS;LIBRARIES;PSM" ${ARGN})
   if(NOT A_SOURCES OR A_UNPARSED_ARGUMENTS)
     message(FATAL_ERROR "cyw_add_program(${NAME} SOURCES a.c ... [BT] [RADIO] [OPTIONS ...]): ${A_UNPARSED_ARGUMENTS}")
   endif()
@@ -151,7 +152,12 @@ function(cyw_add_program NAME)
     get_filename_component(p ${s} ABSOLUTE)
     list(APPEND src ${p})
   endforeach()
-  file(GLOB own ${CYW_ROOT}/chip/* ${CYW_ROOT}/include/cyw/*.h ${CYW_ROOT}/tools/ch*.py)
+  foreach(s ${A_PSM})
+    get_filename_component(p ${s} ABSOLUTE)
+    list(APPEND args --psm ${p})
+    list(APPEND headers ${p})
+  endforeach()
+  file(GLOB own ${CYW_ROOT}/chip/* ${CYW_ROOT}/include/cyw/*.h ${CYW_ROOT}/tools/ch*.py ${CYW_ROOT}/tools/psm.py)
   if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.20)
     cmake_policy(SET CMP0116 NEW)
     set(depfile DEPFILE ${dir}/${NAME}.d)         # headers of the sources

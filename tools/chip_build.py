@@ -8,6 +8,7 @@ It needs arm-none-eabi-gcc in the PATH, or its path in --gcc.
 
 import argparse, json, os, pathlib, re, subprocess, sys, struct
 from concurrent.futures import ThreadPoolExecutor
+import psm
 
 SDK = pathlib.Path(__file__).resolve().parent.parent
 CFLAGS = """-mcpu=cortex-m3 -mthumb -std=gnu11 -O2 -g -gno-statement-frontiers -Wall -ffreestanding --param=min-pagesize=0
@@ -349,6 +350,9 @@ def main():
     p.add_argument(
         "--radio", metavar="PICO_SDK", help="with the radio; needs the path of pico-sdk"
     )
+    p.add_argument(
+        "--psm", action="append", default=[], metavar="FILE", help="program for the PSM, with --radio"
+    )
     p.add_argument("--option", action="append", default=[], help="for the compiler, --option=-O3")
     p.add_argument("--include", action="append", default=[], help="folder with headers")
     p.add_argument("--header", action="append", default=[], help="types that both sides use")
@@ -363,6 +367,8 @@ def main():
 
     if a.wifi and (a.bt or a.radio):
         p.error("WIFI does not go together with BT or RADIO: the firmware uses the radio itself")
+    if a.psm and not a.radio:
+        p.error("PSM needs RADIO")
     if a.wifi and not a.c and not a.make_library:
         p.error("--wifi needs --c")
 
@@ -393,12 +399,21 @@ def main():
         fw = pathlib.Path(a.radio) / "lib/cyw43-driver/firmware/w43439A0_7_95_49_00_combined.h"
         run([sys.executable, SDK / "tools/chan_tab.py", fw, table])
         files += [SDK / "chip/cyw_radio.c", table]
+    if a.psm:
+        files.append(SDK / "chip/cyw_psm.c")
+        flags += ["-I", out.resolve()]
+    for f in map(pathlib.Path, a.psm):
+        try:
+            size = psm.make_header(f, out / f"{f.stem}.psm.h")
+        except psm.Error as e:
+            sys.exit(str(e))
+        print(f"{f.name}: {size} instructions")
 
     calls, shared, buffers, needs = [], [], [], []
     for s in sources:
         dep = out / f"{s.stem}.d"
         text = run([a.gcc, *flags, "-E", "-DCYW_SCAN", "-MD", "-MF", dep, s])
-        needs += read_depfile(dep)
+        needs += [n for n in read_depfile(dep) if not str(n).endswith(".psm.h")]  # made here
         found = scan(text, s)
         calls += found[0]
         shared += found[1]

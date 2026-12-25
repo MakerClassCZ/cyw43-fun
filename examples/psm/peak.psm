@@ -1,0 +1,41 @@
+; Looks at the newest sample over and over. After 256 looks it leaves the largest |I| + |Q| in PEAK
+; and says so in REPORT. The CPU has nothing to do meanwhile.
+ZERO_I = [0]                    ; the zero of the receiver, chip.c writes it
+ZERO_Q = [1]
+PEAK   = [2]
+
+    mov 0, r7                   ; windows done
+window:
+    jne ASK, 0, rest            ; a good moment: it reads no sample now
+    mov 256, r1
+    mov 0, r6
+look:
+    orx 13, 2, NEWEST, 2, SAMPLE    ; 4 * place | 2 = read there
+    mov ZERO_I, r4              ; these are 4 cycles of waiting for the sample as well
+    mov ZERO_Q, r5
+    and r1, r1, r1
+    and r1, r1, r1
+    sl SAMPLE_LOW, 3, r2        ; 13 bits with a sign -> 16
+    sra r2, 3, r2
+    sl SAMPLE_HIGH, 3, r3
+    sra r3, 3, r3
+    sub r2, r4, r2
+    jges r2, 0, i_plus
+    sub 0, r2, r2
+i_plus:
+    sub r3, r5, r3
+    jges r3, 0, q_plus
+    sub 0, r3, r3
+q_plus:
+    add r2, r3, r2
+    jle r2, r6, smaller
+    mov r2, r6
+smaller:
+    sub r1, 1, r1
+    jne r1, 0, look
+    mov r6, PEAK
+    add r7, 1, r7
+    mov r7, REPORT              ; last, PEAK is there now
+    jmp window
+rest:
+    .rest window

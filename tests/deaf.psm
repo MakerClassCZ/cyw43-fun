@@ -1,0 +1,4 @@
+; Never rests: cyw_psm_pause() has to give up
+    mov 7, REPORT
+on:
+    jmp on

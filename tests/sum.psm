@@ -1,0 +1,34 @@
+; For tests/psm.c. Reads samples nearly all the time, the worst moment to be stopped
+IN    = [0]                     ; what it adds up
+COUNT = [1]                     ; how many, written last
+SUM   = [2]
+STARTS = [0xFFF]
+VALUES = [0x10]
+END   = 0x10                    ; the values begin here
+    add STARTS, 1, STARTS
+    mov 0, r7
+work:
+    jne ASK, 0, rest
+    orx 13, 2, NEWEST, 2, SAMPLE
+    and r1, r1, r1
+    and r1, r1, r1
+    and r1, r1, r1
+    mov SAMPLE_LOW, r5
+    add r5, SAMPLE_HIGH, r5
+    mov COUNT, r1
+    je r1, 0, work
+    mov 0, r2
+    mov END, r3
+more:
+    mov r3, spr060
+    add r2, [0,off0], r2
+    add r3, 1, r3
+    sub r1, 1, r1
+    jne r1, 0, more
+    add r2, IN, SUM
+    mov 0, COUNT
+    add r7, 1, r7
+    mov r7, REPORT
+    jmp work
+rest:
+    .rest work

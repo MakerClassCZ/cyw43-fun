@@ -1,0 +1,6 @@
+cyw_add_program(air SOURCES air.c HEADERS seen.h RADIO PSM peak.psm)
+add_executable(psm main.c ${CYW_GUARD_SRC})
+target_link_libraries(psm cyw_host air hardware_watchdog hardware_exception)
+pico_enable_stdio_usb(psm 1)
+pico_enable_stdio_uart(psm 0)
+pico_add_extra_outputs(psm)
