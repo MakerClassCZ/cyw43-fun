@@ -42,7 +42,7 @@ PMU,0x61c,MAX_RES,28,HT_START,needed for the fast clock,measured,PicoPad
 PMU,0x61c,MAX_RES,29,HT_AVAIL,needed for the fast clock,measured,PicoPad
 PMU,0x61c,MAX_RES,30,MACPHY_CLOCK,needed for the PHY clock,measured,PicoPad
 PMU,0x660,PLL_ADDR,,,selects one of the PLL control words,public,brcmsmac
-PMU,0x664,PLL_DATA,,,"words 4 and 5 hold the dividers of the 960 MHz oscillator, one byte each",measured,PicoPad
+PMU,0x664,PLL_DATA,,,"words 4 and 5 hold the dividers of the 960 MHz oscillator, one byte each. Word 4: bits 7:0 the Wi-Fi CPU, 15:8 the buses and the MAC. With all of them at 5 the receiver fails",measured,PicoPad; Pico 2 W
 CORE,0x000,CC_BASE,,,"chipcommon and PMU, wrapper at 0x18100000",public,cyw43-driver
 CORE,0x1000,MAC_BASE,,,"d11: MAC, and the way to PHY and radio, wrapper at 0x18101000",public,Nexmon
 CORE,0x2000,SDIO_BASE,,,"host interface, wrapper at 0x18102000",public,cyw43-driver

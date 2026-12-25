@@ -109,7 +109,7 @@ Direct.
 | 0x1800061c | `PMU_MAX_RES` | 29 | HT_AVAIL | needed for the fast clock | measured | PicoPad |
 | 0x1800061c | `PMU_MAX_RES` | 30 | MACPHY_CLOCK | needed for the PHY clock | measured | PicoPad |
 | 0x18000660 | `PMU_PLL_ADDR` |  |  | selects one of the PLL control words | public | brcmsmac |
-| 0x18000664 | `PMU_PLL_DATA` |  |  | words 4 and 5 hold the dividers of the 960 MHz oscillator, one byte each | measured | PicoPad |
+| 0x18000664 | `PMU_PLL_DATA` |  |  | words 4 and 5 hold the dividers of the 960 MHz oscillator, one byte each. Word 4: bits 7:0 the Wi-Fi CPU, 15:8 the buses and the MAC. With all of them at 5 the receiver fails | measured | PicoPad; Pico 2 W |
 
 ## Memory
 

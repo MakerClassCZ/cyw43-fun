@@ -160,7 +160,7 @@ The rest is in [include/cyw/host.h](include/cyw/host.h):
 | `cyw_up()`, `cyw_down()` | switches the chip off and on; switches it off |
 | `cyw_pin_out(CYW_LED, true)`, `cyw_pin_in(CYW_USB_POWER)` | the LED and the two other pins of the chip from the Pico, when the chip is on; not with `cyw_wifi` |
 
-The higher clocks are overclocking. 192 and 120 MHz worked on the two boards tested, at room temperature. The Bluetooth CPU can also change its clock while its program runs, but above 48 MHz `cyw_dma_start()` returns false; a new clock for the Wi-Fi CPU restarts the chip.
+The higher clocks are overclocking. 192 and 120 MHz worked on the two boards tested, at room temperature. The Bluetooth CPU can also change its clock while its program runs, but above 48 MHz `cyw_dma_start()` returns false; a new clock for the Wi-Fi CPU restarts the chip. Above 96 MHz the radio is a bit less clean, which only matters for fast Wi-Fi rates.
 
 ### If it goes wrong
 

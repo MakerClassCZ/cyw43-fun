@@ -195,6 +195,10 @@ def clocks(c):
             "up %.0f ms" % t,
             "radio ok",
         )
+        c.tune(2437)
+        c.gain(20)
+        q = min(abs(c.capture(0, 4096)).mean() for _ in range(8))
+        ok("quiet receiver at %d MHz" % m, 1 < q < 60, "%.0f" % q)
     try:
         c.up(200)
         ok("200 MHz refused", False)

@@ -73,6 +73,7 @@ void cyw_down(void);
 //
 // Wi-Fi CPU: 96 is normal, 120, 137, 160 and 192 worked. Possible are 960 / n, else it takes the next
 // higher one. If the chip is on, a new clock switches it off and on, and the programs are gone.
+// Above 96 the oscillator of the radio is less steady: 2.5 instead of 1.4 degrees within 3.2 us.
 int cyw_wifi_set_mhz(uint32_t mhz);
 // Bluetooth CPU: 48 is normal, 24 to 120 worked. Also while its program runs, but not
 // during a cyw_dma_start(), which refuses to work above 48. Not for the Bluetooth firmware, that has a

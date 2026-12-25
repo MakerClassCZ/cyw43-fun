@@ -301,9 +301,8 @@ static int bring_up(void) {
     cyw_w32(PMU_MAX_RES, 0x7fffffff);  // the PLL, the fast clock and the PHY clock may run
     if (div != 10) {
         cyw_w32(PMU_PLL_ADDR, 4);
-        cyw_w32(PMU_PLL_DATA, div * 0x01010101);
-        cyw_w32(PMU_PLL_ADDR, 5);
-        cyw_w32(PMU_PLL_DATA, div * 0x010101);
+        // the CPU, and the buses with the MAC; the others belong to the radio
+        cyw_w32(PMU_PLL_DATA, (cyw_r32(PMU_PLL_DATA) & 0xffff0000) | div << 8 | div);
         cyw_w32(PMU_CONTROL, cyw_r32(PMU_CONTROL) | 1 << 10);
     }
     reg_w(F1, 0x1000e, 0x10, 1);  // fast clock
