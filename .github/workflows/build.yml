@@ -9,9 +9,14 @@ jobs:
       matrix:
         board: [pico_w, pico2_w]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: sudo apt-get update && sudo apt-get install -y cmake ninja-build python3 gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
       - run: |
           git clone --depth 1 -b 2.3.1 https://github.com/raspberrypi/pico-sdk ../pico-sdk
           git -C ../pico-sdk submodule update --init --depth 1 lib/btstack lib/cyw43-driver lib/lwip lib/mbedtls lib/tinyusb
-      - run: PICO_SDK_PATH=$(realpath ../pico-sdk) bash tools/ci.sh ${{ matrix.board }}
+      - run: |
+          git init -q ../openthread
+          git -C ../openthread fetch -q --depth 1 https://github.com/openthread/openthread b678a4f63b6f9397d1a0fa8f31e5b8e0271a4d00
+          git -C ../openthread checkout -q FETCH_HEAD
+          git -C ../openthread submodule update --init --recursive --depth 1 third_party/mbedtls/repo
+      - run: PICO_SDK_PATH=$(realpath ../pico-sdk) OPENTHREAD_PATH=$(realpath ../openthread) bash tools/ci.sh ${{ matrix.board }}

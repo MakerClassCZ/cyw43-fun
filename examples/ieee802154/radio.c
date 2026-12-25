@@ -985,6 +985,14 @@ CYW_CALL(void, level_now, uint32_t both[2]) {  // power and noise
     both[0] /= 64, both[1] = noise;
 }
 
+// 32 samples as they are, 2 us apart: with nothing on air they are noise, for random numbers
+CYW_CALL(void, noise_now, uint32_t w[32]) {
+    cyw_wait_us(66);  // none of the last call
+    uint32_t at = newest();
+    for (int i = 0; i < 32; i++)
+        w[i] = sample(at - 80 * i);
+}
+
 void cyw_loop(void) {
     if (runs)
         for (int i = 0; i < 40 && !hear();

@@ -1,26 +1,31 @@
 // A Thread device: OpenThread runs in the Pico, the Wi-Fi chip is its 802.15.4 radio, see
 // ../ieee802154/radio.c. The console of OpenThread is on USB, with one command more: "chip" shows
-// the state of the radio. It joins a network that exists and is never a router. The network is kept
-// in RAM only, so it is forgotten at a reset.
+// the state of the radio. It joins a network that exists and is never a router.
 //
 // To join:   dataset set active HEX      (from the network, "dataset active -x")
 //            ifconfig up
 //            thread start
+//
+// The network is kept in the flash, with its key, and joined again after a reset or another
+// program. "factoryreset" forgets it.
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "hardware/watchdog.h"
-#include "pico/rand.h"
 #include "pico/stdlib.h"
 #include "pico/unique_id.h"
 #include <openthread/cli.h>
+#include <openthread/dataset.h>
 #include <openthread/instance.h>
+#include <openthread/ip6.h>
 #include <openthread/tasklet.h>
+#include <openthread/thread.h>
 #include <openthread/platform/alarm-milli.h>
 #include <openthread/platform/entropy.h>
 #include <openthread/platform/logging.h>
 #include <openthread/platform/misc.h>
 #include <openthread/platform/radio.h>
+#include "chance.h"
 #include "cyw/host.h"
 #include "thread_radio.h"  // made from radio.c
 
@@ -342,15 +347,8 @@ static void alarm_poll(void) {
     }
 }
 
-// The random numbers of pico-sdk, which are not made for cryptography. A product needs a better
-// source: Thread makes keys and challenges from them.
 otError otPlatEntropyGet(uint8_t *to, uint16_t n) {
-    while (n) {
-        uint64_t r = get_rand_64();
-        uint16_t k = n < 8 ? n : 8;
-        memcpy(to, &r, k);
-        to += k, n -= k;
-    }
+    chance_get(to, n);
     return OT_ERROR_NONE;
 }
 
@@ -429,9 +427,17 @@ int main(void) {
     stdio_init_all();
     cyw_check(cyw_wifi_set_mhz(160));
     restart(0);
+    while (!chance_start()) {
+        printf("no random numbers\n");
+        sleep_ms(500);
+    }
     ot = otInstanceInitSingle();
     otCliInit(ot, out, NULL);
     otCliSetUserCommands(COMMANDS, 1, NULL);
+    if (otDatasetIsCommissioned(ot)) {
+        otIp6SetEnabled(ot, true);
+        otThreadSetEnabled(ot, true);
+    }
     while (true) {
         otTaskletsProcess(ot);
         radio_poll();
