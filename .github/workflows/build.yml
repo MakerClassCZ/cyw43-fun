@@ -19,4 +19,8 @@ jobs:
           git -C ../openthread fetch -q --depth 1 https://github.com/openthread/openthread b678a4f63b6f9397d1a0fa8f31e5b8e0271a4d00
           git -C ../openthread checkout -q FETCH_HEAD
           git -C ../openthread submodule update --init --recursive --depth 1 third_party/mbedtls/repo
-      - run: PICO_SDK_PATH=$(realpath ../pico-sdk) OPENTHREAD_PATH=$(realpath ../openthread) bash tools/ci.sh ${{ matrix.board }}
+      - run: |
+          git init -q ../avr-zigbee
+          git -C ../avr-zigbee fetch -q --depth 1 https://github.com/dantudose/avr-zigbee c447804a65998e8cbaa916178a8f5f71536d24e6
+          git -C ../avr-zigbee checkout -q FETCH_HEAD
+      - run: PICO_SDK_PATH=$(realpath ../pico-sdk) OPENTHREAD_PATH=$(realpath ../openthread) AVR_ZIGBEE_PATH=$(realpath ../avr-zigbee) bash tools/ci.sh ${{ matrix.board }}

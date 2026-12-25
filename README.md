@@ -274,10 +274,11 @@ Good to know:
 - With the narrow filter the input always works at its full gain, the steps only change the numbers after it. A strong sender close by is too much for it at every step: 0 dBm from the next board on the table was.
 - `cyw_radio_start()` calls functions in the ROM of the chip. It checks a fingerprint of the ROM first and refuses another one. The channel table is cut out of the Wi-Fi firmware in your copy of pico-sdk during the build.
 
-Everything about a protocol is in the examples, not in the library. These three run the Wi-Fi CPU at 160 MHz, which is overclocking:
+Everything about a protocol is in the examples, not in the library. They all run the Wi-Fi CPU at 160 MHz, which is overclocking:
 
 - **`examples/ieee802154`**: the radio of Thread and Zigbee in the chip. It receives, answers frames for its own address after 192 us, waits for a free channel, sends and repeats. The program for the Pico shows what it hears on USB and sends text to another board; the commands are at the top of `main.c`. Take `radio.c` and `frame.h` for your own project. It has no encryption, that belongs to the layers above.
 - **`examples/thread`**: a Thread device with [OpenThread](https://github.com/openthread/openthread). OpenThread runs in the Pico and uses the radio above. It joins a network you already have, as Thread 1.1, is never a router, and comes back by itself after a reset. Encryption and keys are the work of OpenThread and its Mbed TLS, both unchanged. The example adds the radio, the storage in the flash and the random numbers, which are made from the noise of the receiver and the oscillator of the Pico with SHA-256. The network and its key stay in the flash as plain data, even when you flash another program, until you type `factoryreset`. Like the whole library it is meant for experiments and learning. It is only built if you say where OpenThread is: `-DOPENTHREAD_PATH=/path/to/openthread`. Tested with its commit b678a4f63 and the submodule `third_party/mbedtls/repo`.
+- **`examples/zigbee`**: a Zigbee light, the LED of the board, with [avr-zigbee](https://github.com/dantudose/avr-zigbee) on the same radio. It joins the coordinator you already have and can be switched from both sides. It is an end device that always listens, and comes back by itself after a reset. It stays on the channel where it joined. Encryption is the work of avr-zigbee. The network and its key stay in the flash as plain data until you type `l`. Tested with a coordinator on an ESP32-C6 (esp-zigbee-lib 1.6), not yet with Zigbee2MQTT or ZHA. It is only built if you say where avr-zigbee is: `-DAVR_ZIGBEE_PATH=/path/to/avr-zigbee`, commit c447804.
 - **`examples/sdr`**: a receiver for SDR programs, 250 000 samples a second without a gap. Start `python examples/sdr/rtl_tcp.py PORT`, and choose the source RTL-TCP at 127.0.0.1 in SDR++, GNU Radio or others. Two boards on one USB hub lose samples, as one takes half of what USB can carry.
 
 ## Look around from Python
@@ -312,7 +313,7 @@ Build the examples: `cmake -S examples -B build -G Ninja -DPICO_BOARD=pico_w`, t
 
 | | |
 |---|---|
-| `examples/led`, `two_cpus`, `bluetooth`, `monitor`, `ieee802154`, `thread`, `sdr` | described above |
+| `examples/led`, `two_cpus`, `bluetooth`, `monitor`, `ieee802154`, `thread`, `zigbee`, `sdr` | described above |
 | `include/cyw/`, `host/` | the Pico side |
 | `chip/` | the chip side |
 | `docs/registers.md` | what is known about the registers, and how sure each entry is |

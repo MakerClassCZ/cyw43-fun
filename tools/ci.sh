@@ -1,10 +1,11 @@
 #!/bin/bash
 # Builds everything from nothing: tools/ci.sh pico_w|pico2_w. Needs PICO_SDK_PATH. The
-# Thread example is built too if OPENTHREAD_PATH is set.
+# Thread example is built too if OPENTHREAD_PATH is set, the Zigbee one with AVR_ZIGBEE_PATH.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd) board=$1 out=$(mktemp -d)
 python3 "$root/tools/gen_regs.py" --check
-cmake -S "$root/examples" -B "$out/examples" -G Ninja -DPICO_BOARD=$board -DCYW_GUARD=1 ${OPENTHREAD_PATH:+-DOPENTHREAD_PATH="$OPENTHREAD_PATH"}
+cmake -S "$root/examples" -B "$out/examples" -G Ninja -DPICO_BOARD=$board -DCYW_GUARD=1 ${OPENTHREAD_PATH:+-DOPENTHREAD_PATH="$OPENTHREAD_PATH"} \
+  ${AVR_ZIGBEE_PATH:+-DAVR_ZIGBEE_PATH="$AVR_ZIGBEE_PATH"}
 cmake --build "$out/examples" --target all bluetooth bt_echo ${OPENTHREAD_PATH:+thread}
 python3 "$root/tools/new_project.py" "$out/blink" --board $board
 cmake -S "$out/blink" -B "$out/blink/build" -G Ninja
