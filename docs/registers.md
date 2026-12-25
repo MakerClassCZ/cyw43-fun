@@ -407,3 +407,4 @@ For `cyw_radio_capture(event, after)`. Times are from the start of a frame, meas
 | 0x80d6c4 | `ROM_AES_KEY_DECRYPT` | (schedule, key, bits) | the same for the other direction | measured |
 | 0x80d320 | `ROM_AES_ENCRYPT` | (schedule, rounds, from, to) | one block, 1190 cycles with 128 bits | measured |
 | 0x80cf98 | `ROM_AES_DECRYPT` | (schedule, rounds, from, to) | one block | measured |
+| 0x8738ac | `ROM_SENSE` | (phy, 1) | the temperature sensor, raw; changes PHY 0x4a4, 0x480 and 0x6da. With 2 another input: it follows the clock of the CPU at once, not understood | measured |

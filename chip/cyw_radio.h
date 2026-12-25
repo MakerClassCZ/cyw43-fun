@@ -33,6 +33,12 @@ void cyw_radio_gain_narrow(uint32_t step);
 // for the same frames (median of 491, 2 to 16 dB for most of them).
 int cyw_radio_dbm(uint32_t power);
 void cyw_radio_gain_auto(void);
+
+// Temperature of the chip in degrees Celsius, from its own sensor: after cyw_radio_start(), takes
+// 0.13 ms. The Wi-Fi firmware has the same number as "phy_tempsense": both gave 28 to 30 on a
+// Pico 2 W where the sensor of the RP2350 said 28. In the first seconds after the chip is switched
+// on it reads about 4 less and rises.
+int cyw_radio_temperature(void);
 // Strength of what it hears now: 16 * mean of I*I + Q*Q over count samples (up to 65535). 0 = less
 // than it can resolve: use more gain or more samples
 uint32_t cyw_radio_level(uint32_t count);

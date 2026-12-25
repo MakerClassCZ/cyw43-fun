@@ -273,6 +273,7 @@ cyw_add_program(chip SOURCES chip.c WIFI STACK 9000 LIBRARIES chip_lwip)
 
 `cyw_add_program(chip SOURCES chip.c RADIO)` adds [chip/cyw_radio.h](chip/cyw_radio.h), where every function is described:
 
+- `cyw_radio_temperature()`: the temperature of the chip from its own sensor, in degrees Celsius. With the Wi-Fi firmware of pico-sdk the same number is the variable `phy_tempsense`, read with `cyw43_ioctl()` while the radio is on.
 - Tuning from 2390 to 2500 MHz, gain by hand or automatic, a narrow filter for signals up to about 2 MHz wide, signal strength. With the narrow filter `cyw_radio_dbm()` turns it into dBm, from -100 to about -60. The zero of that scale comes from the noise of the receiver and not from a calibrated source, so it can be 5 dB off; differences were right within 1 dB.
 - `cyw_radio_capture()` records 410 us at 20 MS/s and can stop at an event such as the start of a Wi-Fi frame.
 - `cyw_radio_listen()` lets a ring of 205 us run at 40 MS/s without a break. Your program reads what it needs meanwhile, also at 160 MHz only a part of it.
@@ -307,6 +308,7 @@ from cyw import Chip                            # python/cyw.py
 c = Chip("COM5"); c.up(96)
 hex(c.r32("CC_CHIP_ID"))                        # registers by name or by address
 c.radio(); c.tune(2437); c.gain(24)
+c.temperature()                                 # of the chip, degrees Celsius
 iq = c.capture()                                # 8192 complex samples, 410 us
 c.capture(event=26)                             # stops at the start of a Wi-Fi frame
 c.get("PHY_GAIN_DIG.STEP")

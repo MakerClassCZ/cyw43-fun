@@ -47,3 +47,4 @@ addr,name,args,meaning,sure
 0x80d6c4,AES_KEY_DECRYPT,"(schedule, key, bits)",the same for the other direction,measured
 0x80d320,AES_ENCRYPT,"(schedule, rounds, from, to)","one block, 1190 cycles with 128 bits",measured
 0x80cf98,AES_DECRYPT,"(schedule, rounds, from, to)","one block",measured
+0x8738ac,SENSE,"(phy, 1)","the temperature sensor, raw; changes PHY 0x4a4, 0x480 and 0x6da. With 2 another input: it follows the clock of the CPU at once, not understood",measured

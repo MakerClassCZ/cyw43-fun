@@ -17,7 +17,8 @@ enum {
     MON_CAPTURE,
     MON_CALL,
     MON_PHY,
-    MON_HASH
+    MON_HASH,
+    MON_TEMPERATURE
 };
 
 enum {

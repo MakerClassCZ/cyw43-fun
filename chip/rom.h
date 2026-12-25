@@ -49,3 +49,4 @@
 #define ROM_AES_KEY_DECRYPT  0x80d6c4u  // (schedule, key, bits) the same for the other direction
 #define ROM_AES_ENCRYPT      0x80d320u  // (schedule, rounds, from, to) one block, 1190 cycles with 128 bits
 #define ROM_AES_DECRYPT      0x80cf98u  // (schedule, rounds, from, to) one block
+#define ROM_SENSE            0x8738acu  // (phy, 1) the temperature sensor, raw; changes PHY 0x4a4, 0x480 and 0x6da. With 2 another input: it follows the clock of the CPU at once, not understood

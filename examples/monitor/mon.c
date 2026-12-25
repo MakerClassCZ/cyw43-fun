@@ -122,6 +122,8 @@ uint32_t cyw_command(uint32_t cmd, const uint32_t a[4]) {
     }
     case MON_PHY:
         return (uint32_t)cyw_phy;
+    case MON_TEMPERATURE:
+        return cyw_radio_temperature();
     case MON_HASH:
         return cyw_rom_hash();
     }

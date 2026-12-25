@@ -235,6 +235,14 @@ void cyw_radio_gain_narrow(uint32_t g) {
     set_gain(0x05170 | narrow_step);
 }
 
+int cyw_radio_temperature(void) {
+    uint32_t a = phy_r(0x4a4), b = phy_r(0x480), c = phy_r(0x6da);  // the ROM leaves them changed
+    int raw = (int16_t)CYW_ROM(ROM_SENSE, (uint32_t)cyw_phy, 1);
+    phy_w(0x4a4, a), phy_w(0x480, b), phy_w(0x6da, c);
+    // Scale and zero are those of the firmware; here the reading comes with the other sign
+    return (26127 - 161 * raw + 128) >> 8;
+}
+
 int cyw_radio_dbm(uint32_t power) {
     if (!power)
         power = 1;

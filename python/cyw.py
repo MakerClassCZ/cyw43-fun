@@ -65,7 +65,7 @@ for _r in csv.DictReader(open(_here / "registers.csv", encoding="utf-8")):
 ROM = {
     r["name"]: int(r["addr"], 0) for r in csv.DictReader(open(_here / "rom.csv", encoding="utf-8"))
 }
-RUN, RADIO, TUNE, GAIN, POWER, CAPTURE, CALL, PHY, HASH = range(1, 10)
+RUN, RADIO, TUNE, GAIN, POWER, CAPTURE, CALL, PHY, HASH, TEMPERATURE = range(1, 11)
 R32, W32, R16, W16, PHY_R, PHY_W, PHY_M, RADIO_R, RADIO_W, US = range(10)
 
 
@@ -533,6 +533,9 @@ class Chip:
 
     def gain(c, step, narrow=False):  # None = automatic; narrow: step 0 to 7, see cyw_radio_gain_narrow()
         c._mon(GAIN, 99 if step is None else step + 100 * narrow)
+
+    def temperature(c):  # of the chip, degrees Celsius; after radio()
+        return c._mon(TEMPERATURE)
 
     def power(c, n=4096):
         return c._mon(POWER, n) / 16
