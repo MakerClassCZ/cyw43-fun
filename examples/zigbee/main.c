@@ -12,7 +12,6 @@
 #include "pico/stdlib.h"
 #include "pico/unique_id.h"
 #include "cyw/host.h"
-#include "cyw/regs.h"
 #include "port.h"
 #include "zb_nwk.h"
 #include "zb_platform.h"
@@ -23,16 +22,8 @@ enum { ON_OFF = 6 };  // the cluster of switches and lights
 
 static uint8_t on;
 
-static void led(uint32_t lit) {  // it hangs on pin 0 of the Wi-Fi chip
-    cyw_w32(CC_PIN_GROUP, 0);
-    cyw_w32(CC_PIN_FUNCTION, (cyw_r32(CC_PIN_FUNCTION) & ~0xfu) | 1);  // connect it to the GPIO registers
-    cyw_w32(CC_GPIO_CONTROL, cyw_r32(CC_GPIO_CONTROL) & ~1u);
-    cyw_w32(CC_GPIO_OUT, (cyw_r32(CC_GPIO_OUT) & ~1u) | lit);
-    cyw_w32(CC_GPIO_OE, cyw_r32(CC_GPIO_OE) | 1);
-}
-
 static void show(void) {
-    led(on);
+    cyw_pin_out(CYW_LED, on);
     printf("light %s\n", on ? "on" : "off");
 }
 
@@ -57,7 +48,7 @@ static void identify(uint16_t seconds) {
     identify_time = seconds;
     half_seconds = 2 * seconds;
     next_blink = time_us_32();
-    led(on);
+    cyw_pin_out(CYW_LED, on);
 }
 
 static void blink(void) {
@@ -66,7 +57,7 @@ static void blink(void) {
     next_blink += 500000;
     half_seconds--;
     identify_time = (half_seconds + 1) / 2;
-    led(half_seconds ? half_seconds & 1 : on);
+    cyw_pin_out(CYW_LED, half_seconds ? half_seconds & 1 : on);
 }
 
 static const uint16_t clusters[] = {ZCL_CLUSTER_BASIC, ZCL_CLUSTER_IDENTIFY, ON_OFF};

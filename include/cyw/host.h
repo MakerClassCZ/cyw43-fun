@@ -82,6 +82,17 @@ int cyw_bt_set_mhz(uint32_t mhz);
 // Read by cyw_up(): bits 15:0 = 43439, bits 19:16 = revision
 uint32_t cyw_chip_id(void);
 
+// The three pins of the chip. The LED of the board hangs on the chip, not on the Pico. They work
+// when the chip is on, with or without a program in it. A program has the same two functions in
+// cyw_chip.h: let only one side use a pin.
+enum {
+    CYW_LED = 0,        // output: the LED on the board
+    CYW_SMPS_MODE = 1,  // output: high = less ripple on 3.3 V, low = saves power
+    CYW_USB_POWER = 2,  // input: high = the board is powered from USB
+};
+void cyw_pin_out(uint32_t pin, bool high);
+bool cyw_pin_in(uint32_t pin);
+
 // ---- Only with cyw_wifi -------------------------------------------------------------------------
 
 uint32_t cyw_wifi_free(void);   // bytes the firmware has left, about 240 KB at first

@@ -19,7 +19,6 @@
 #include <time.h>
 #include "crypto/matter_crypto_mbedtls.h"
 #include "cyw/host.h"
-#include "cyw/regs.h"
 #include "hardware/watchdog.h"
 #include "matter_discovery.h"
 #include "identity.h"
@@ -278,14 +277,6 @@ static Matter_Result_T event_store(void *user, uint64_t high) {
     return matter_store_host_event_store(matter_runtime_store(runtime), high);
 }
 
-static void led(bool lit) {  // it hangs on pin 0 of the Wi-Fi chip
-    cyw_w32(CC_PIN_GROUP, 0);
-    cyw_w32(CC_PIN_FUNCTION, (cyw_r32(CC_PIN_FUNCTION) & ~0xfu) | 1);  // connect it to the GPIO registers
-    cyw_w32(CC_GPIO_CONTROL, cyw_r32(CC_GPIO_CONTROL) & ~1u);
-    cyw_w32(CC_GPIO_OUT, (cyw_r32(CC_GPIO_OUT) & ~1u) | lit);
-    cyw_w32(CC_GPIO_OE, cyw_r32(CC_GPIO_OE) | 1);
-}
-
 // OpenThread and Mbed TLS take their memory from the heap of the Pico, as matter-c does
 void *otPlatCAlloc(size_t n, size_t size) { return calloc(n, size); }
 void otPlatFree(void *p) { free(p); }
@@ -405,7 +396,7 @@ void app_poll(otInstance *ot) {
     if (matter_lab_rgb_pixels(light, rgb, &g) && g != shown) {
         shown = g;
         bool lit = rgb[0] | rgb[1] | rgb[2];
-        led(lit);
+        cyw_pin_out(CYW_LED, lit);
         printf("matter: light %s\n", lit ? "on" : "off");
         matter_runtime_changed(runtime);
     }

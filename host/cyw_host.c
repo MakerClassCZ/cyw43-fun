@@ -330,6 +330,23 @@ int cyw_wifi_set_mhz(uint32_t mhz) {
     return is_up && clock_mhz != was ? cyw_up() : CYW_OK;
 }
 
+static void pin_connect(uint32_t pin) {  // to the GPIO registers; after a reset it is not
+    cyw_w32(CC_PIN_GROUP, 0);
+    cyw_w32(CC_PIN_FUNCTION, (cyw_r32(CC_PIN_FUNCTION) & ~(0xfu << 4 * pin)) | 1u << 4 * pin);
+}
+
+void cyw_pin_out(uint32_t pin, bool high) {
+    pin_connect(pin);
+    cyw_w32(CC_GPIO_CONTROL, cyw_r32(CC_GPIO_CONTROL) & ~(1u << pin));  // the pin belongs to us
+    cyw_w32(CC_GPIO_OUT, (cyw_r32(CC_GPIO_OUT) & ~(1u << pin)) | (uint32_t)high << pin);
+    cyw_w32(CC_GPIO_OE, cyw_r32(CC_GPIO_OE) | 1u << pin);
+}
+
+bool cyw_pin_in(uint32_t pin) {
+    pin_connect(pin);
+    return cyw_r32(CC_GPIO_IN) >> pin & 1;
+}
+
 uint32_t cyw_chip_id(void) {
     return chip_id;
 }
