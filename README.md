@@ -20,6 +20,14 @@ The CYW43439 is a computer of its own: a Cortex-M3 at 96 MHz with 512 KB of RAM,
 
 **Experimental and unofficial.** Not made or supported by Infineon or Raspberry Pi. Much of what it knows about the chip comes from measuring and reverse engineering, and functions can still change. Tested on a Pico W module (PicoPad) and a Pico 2 W with pico-sdk 2.3.1 and Wi-Fi firmware 7.95.49.
 
+**What can run together:**
+
+| you build | Wi-Fi | Bluetooth | the radio yourself | memory for you |
+|---|---|---|---|---|
+| a program with `cyw_host` | no | yes, with the official firmware in the second processor | yes, takes turns with Bluetooth | up to 505 KB |
+| one more with `BT` | no | no | only the first program | 160 KB more |
+| a program with `WIFI` | yes | no | no | up to about 185 KB |
+
 ## What it looks like
 
 `chip.c` runs in the chip. It blinks the LED, which hangs on that chip:
@@ -122,7 +130,9 @@ The build reads `chip.c` and makes `chip.h` for the Pico, with a C function for 
   ```cmake
   cyw_add_program(chip SOURCES chip.c HEADERS types.h)
   ```
-- Reading a variable does not stop the program, so a structure can be half old and half new. A queue always gives whole items. `chip_pop_lines()` returns how many it took, 0 if there is nothing, or an error below 0. If the queue is full, `cyw_push()` returns false and the new item is lost.
+- Call the library from one core of the Pico and not from interrupts, it has no locks.
+- A call takes about 70 us and reading a small variable 12 us (Pico 2 W), next to Wi-Fi a call takes about 250 us. For many small results use a queue or an array.
+- Reading a variable does not stop the program, so a structure can be half old and half new. If its parts belong together, let a `CYW_CALL()` return it: `cyw_loop()` stands still meanwhile, only `cyw_timer()` does not. A queue always gives whole items. `chip_pop_lines()` returns how many it took, 0 if there is nothing, or an error below 0. If the queue is full, `cyw_push()` returns false and the new item is lost.
 - Every function also comes in two parts, so the Pico can work in between:
   ```c
   chip_get_start(&q);
@@ -233,7 +243,7 @@ So the chip can answer the network while the Pico is busy or stopped. `tests/bes
 - `cyw_wifi_on_packet()` and the handler of `cyw_timer()` run in an interrupt. Be quick there; a crash there takes Wi-Fi down as well.
 - `cyw_loop()` should end with `cyw_sleep()`. Packets, calls and the timer wake it.
 - A program that never comes back from a call cannot be stopped. `cyw_run()` then returns an error until you do `cyw43_arch_deinit()` and `cyw43_arch_init()`.
-- Start a large program right after joining. The firmware keeps 56 KB, with less `cyw_run()` says that the program is too big. `cyw_stack_left()` tells you how much of the stack was never used.
+- Start a large program early, before or right after joining, and leave it there: later the free memory can be in smaller pieces. The firmware keeps 56 KB, with less `cyw_run()` says that the program is too big. `cyw_stack_left()` tells you how much of the stack was never used.
 - During the build a small loader goes into a copy of the firmware from your pico-sdk. Only version 7.95.49 is supported, another one stops the build. Do not publish the build folder, the firmware has its own licence.
 - Not together with Bluetooth, the radio, `cyw_irq()` or `cyw_up()`.
 
@@ -264,7 +274,7 @@ Good to know:
 - With the narrow filter the input always works at its full gain, the steps only change the numbers after it. A strong sender close by is too much for it at every step: 0 dBm from the next board on the table was.
 - `cyw_radio_start()` calls functions in the ROM of the chip. It checks a fingerprint of the ROM first and refuses another one. The channel table is cut out of the Wi-Fi firmware in your copy of pico-sdk during the build.
 
-Everything about a protocol is in the examples, not in the library:
+Everything about a protocol is in the examples, not in the library. These three run the Wi-Fi CPU at 160 MHz, which is overclocking:
 
 - **`examples/ieee802154`**: the radio of Thread and Zigbee in the chip. It receives, answers frames for its own address after 192 us, waits for a free channel, sends and repeats. The program for the Pico shows what it hears on USB and sends text to another board; the commands are at the top of `main.c`. Take `radio.c` and `frame.h` for your own project. It has no encryption, that belongs to the layers above.
 - **`examples/thread`**: a Thread device with [OpenThread](https://github.com/openthread/openthread). OpenThread runs in the Pico and uses the radio above. It joins a network you already have, as Thread 1.1, is never a router, and comes back by itself after a reset. The network and its key stay in the flash, not encrypted, even when you flash another program, until you type `factoryreset`. It is an experiment without a security review, not for products. It is only built if you say where OpenThread is: `-DOPENTHREAD_PATH=/path/to/openthread`. Tested with its commit b678a4f63 and the submodule `third_party/mbedtls/repo`.

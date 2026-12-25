@@ -35,9 +35,9 @@ void cyw_check(int err);
 // Programs built with BT go to the Bluetooth CPU, once after each cyw_up(). One program of each kind
 // can run at the same time.
 //
-// With cyw_wifi: cyw_run() takes the memory from the Wi-Fi firmware. Best start the program before you
-// join a network. After a crash Wi-Fi goes on. If the program hangs, only cyw43_arch_deinit() and
-// cyw43_arch_init() help.
+// With cyw_wifi: cyw_run() takes the memory from the Wi-Fi firmware. Start a large program early,
+// before or right after you join a network. After a crash Wi-Fi goes on. If the program hangs, only
+// cyw43_arch_deinit() and cyw43_arch_init() help.
 typedef struct cyw_program cyw_program_t;
 int cyw_run(const cyw_program_t *program);
 
