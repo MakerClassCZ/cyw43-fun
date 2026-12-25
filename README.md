@@ -132,7 +132,7 @@ The build reads `chip.c` and makes `chip.h` for the Pico, with a C function for 
   ```
 - Call the library from one core of the Pico and not from interrupts, it has no locks.
 - A call takes about 70 us and reading a small variable 12 us (Pico 2 W), next to Wi-Fi a call takes about 250 us. For many small results use a queue or an array.
-- Reading a variable does not stop the program, so a structure can be half old and half new. If its parts belong together, let a `CYW_CALL()` return it: `cyw_loop()` stands still meanwhile, only `cyw_timer()` does not. A queue always gives whole items. `chip_pop_lines()` returns how many it took, 0 if there is nothing, or an error below 0. If the queue is full, `cyw_push()` returns false and the new item is lost.
+- Reading a variable does not stop the program, so a structure can be half old and half new. If its parts belong together, let a `CYW_CALL()` return it, as `cyw_loop()` stands still meanwhile. Interrupts go on: `cyw_timer()`, `cyw_irq()` and `cyw_wifi_on_packet()`. If one of them writes the structure, copy it between `cyw_lock()` and `cyw_unlock()`. A queue always gives whole items. `chip_pop_lines()` returns how many it took, 0 if there is nothing, or an error below 0. If the queue is full, `cyw_push()` returns false and the new item is lost.
 - Every function also comes in two parts, so the Pico can work in between:
   ```c
   chip_get_start(&q);
