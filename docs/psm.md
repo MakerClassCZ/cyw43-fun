@@ -43,7 +43,7 @@ cyw_psm_start();
 if (cyw_psm_report() != was) ...
 ```
 
-`examples/psm` is a complete one. If `PSM` gets a file that ends with `.py`, the build runs it, and what it prints is the program. That is the way to repeat pieces and to count cycles, there are no macros.
+`examples/psm` is a complete one. If `PSM` gets a file that ends with `.py`, the build runs it, and what it prints is the program. That is the way to repeat pieces and to count cycles, there are no macros. `examples/ieee802154/mac.py` does both: it looks for the start of frames in the ring of samples, and sends frames at a time to the cycle.
 
 ## Resting
 

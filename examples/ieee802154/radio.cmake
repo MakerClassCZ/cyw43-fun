@@ -1,0 +1,6 @@
+# For all examples with radio.c: include() this, then cyw_add_program(NAME ${RADIO_PROGRAM})
+option(RADIO_PSM "The PSM looks for the start of frames and sends them, see mac.py" OFF)
+set(RADIO_PROGRAM SOURCES ${CMAKE_CURRENT_LIST_DIR}/radio.c HEADERS ${CMAKE_CURRENT_LIST_DIR}/frame.h RADIO OPTIONS -O3)
+if(RADIO_PSM)
+  list(APPEND RADIO_PROGRAM -DRADIO_PSM PSM ${CMAKE_CURRENT_LIST_DIR}/mac.py)
+endif()

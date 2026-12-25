@@ -1,4 +1,5 @@
-cyw_add_program(sniffer_radio SOURCES ../ieee802154/radio.c HEADERS ../ieee802154/frame.h RADIO OPTIONS -O3)
+include(../ieee802154/radio.cmake)
+cyw_add_program(sniffer_radio ${RADIO_PROGRAM})
 add_executable(sniffer main.c ${CYW_GUARD_SRC})
 target_link_libraries(sniffer cyw_host sniffer_radio hardware_watchdog hardware_exception)
 pico_enable_stdio_usb(sniffer 1)

@@ -20,7 +20,8 @@ change(zb_zcl.c "    return ZCL_UNSUP_CLUSTER_CMD;\n}"
   "    return dev->on_command(ind->cluster, cmd, p, n);\n}")
 file(GLOB stack_sources ${stack}/*.c)
 
-cyw_add_program(zigbee_radio SOURCES ../ieee802154/radio.c HEADERS ../ieee802154/frame.h RADIO OPTIONS -O3)
+include(../ieee802154/radio.cmake)
+cyw_add_program(zigbee_radio ${RADIO_PROGRAM})
 add_executable(zigbee main.c port.c ${stack_sources} ${CYW_GUARD_SRC})
 target_include_directories(zigbee PRIVATE ${stack})
 target_link_libraries(zigbee cyw_host zigbee_radio hardware_flash pico_rand pico_unique_id hardware_watchdog hardware_exception)

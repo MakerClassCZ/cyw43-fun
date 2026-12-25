@@ -1,4 +1,5 @@
-cyw_add_program(radio SOURCES radio.c HEADERS frame.h RADIO OPTIONS -O3)
+include(radio.cmake)
+cyw_add_program(radio ${RADIO_PROGRAM})
 add_executable(ieee802154 main.c ${CYW_GUARD_SRC})
 target_link_libraries(ieee802154 cyw_host radio hardware_watchdog hardware_exception)
 pico_enable_stdio_usb(ieee802154 1)

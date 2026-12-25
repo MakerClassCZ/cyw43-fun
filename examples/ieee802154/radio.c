@@ -7,10 +7,17 @@
 // symbol is done again: coherently, and a strong narrow neighbour (Bluetooth) is measured and taken
 // away. That takes longer than the symbol lasts; the ring of 205 us makes up for it. Transmitter: a
 // frame is put together from 8 pieces of 1 us, see cyw_radio_play_next().
+//
+// Built with RADIO_PSM, the PSM looks for the start of frames, also while this CPU is busy, and
+// plays the pieces: mac.py.
 #include <math.h>
 #include <string.h>
 #include "cyw_radio.h"
 #include "frame.h"
+#ifdef RADIO_PSM
+#include "cyw_psm.h"
+#include "mac.psm.h"
+#endif
 
 enum {
     RING = CYW_RADIO_RING,
@@ -70,6 +77,9 @@ enum {
 
 static uint32_t wave[8 * PIECE];
 static uint8_t piece[2 * 133 * 16 + 1], of_symbol[2][16][16];
+#ifdef RADIO_PSM
+static uint16_t names[2 * 133 + 1];  // the symbols of the frame, for mac.py
+#endif
 
 static void make_wave(void) {
     for (int p = 0; p < 8; p++)
@@ -94,11 +104,17 @@ static uint32_t make_pieces(const uint8_t *f) {
     for (uint32_t b = 0; b < bytes; b++) {
         uint32_t v = b < 4 ? 0 : b == 4 ? 0xa7 : f[b - 5];
         for (int half = 0; half < 2; half++, v >>= 4) {
+#ifdef RADIO_PSM
+            names[c] = mac_ROWS + 16 * (v & 15);
+#endif
             memcpy(piece + 16 * c++, of_symbol[was][v & 15], 16);
             was = piece[16 * c - 1] >> 2;
         }
     }
     piece[16 * c] = was * 5 | 2;
+#ifdef RADIO_PSM
+    names[c] = mac_ROWS + 16 * 16;
+#endif
     return c;
 }
 
@@ -109,7 +125,57 @@ static void listen(void) {
 
 static uint32_t sent_at;  // cycles at the end of the last frame sent
 
+#ifdef RADIO_PSM
+enum {
+    PSM_WATCHES = 1,
+    PSM_SENDS = 2,
+    ORDER_TAKES = 140,  // cycles from the look at the clock to the air, with a delay of 0
+};
+
+static uint32_t psm_does = PSM_WATCHES | PSM_SENDS;
+
+static void transmit_psm(uint32_t symbols, uint32_t t) {
+    cyw_psm_write(mac_NAMES, symbols + 1, names);
+    if ((int32_t)(t - cyw_cycles()) < (LEAD_US + 2) * US)
+        t = cyw_cycles() + (LEAD_US + 2) * US;
+    while ((int32_t)(cyw_cycles() - (t - LEAD_US * US)) < 0) {
+    }
+    uint32_t was = cyw_lock();
+    sent_at = t + symbols * 16 * US;
+    cyw_radio_play_load(0, 8 * PIECE, wave);
+    uint32_t first = PIECE * piece[0];
+    if (cyw_radio_play_on(first, first + PIECE - 1) == CYW_OK) {
+        cyw_psm_put(mac_ORDER, symbols);
+        int32_t d = t - cyw_cycles() - ORDER_TAKES;
+        cyw_psm_put(mac_DELAY, d > 4 ? d / 4 : 1);
+        cyw_psm_resume();
+        cyw_unlock(was);
+        while ((int32_t)(cyw_cycles() - sent_at - US) < 0) {  // each look at the MAC delays the PSM
+        }
+        was = cyw_lock();
+        if (cyw_psm_get(mac_ORDER)) {  // it should be done
+            n.late++;
+            cyw_psm_put(mac_ORDER, 0);
+            cyw_psm_stop();
+            cyw_psm_start();
+        }
+        cyw_psm_pause();
+        cyw_radio_play_off();
+    }
+    listen();
+    cyw_psm_resume();
+    cyw_unlock(was);
+}
+#endif
+
 static void transmit(uint32_t symbols, uint32_t t) {  // on air at t, or as soon as it can
+#ifdef RADIO_PSM
+    cyw_psm_pause();
+    if (psm_does & PSM_SENDS) {
+        transmit_psm(symbols, t);
+        return;
+    }
+#endif
     if ((int32_t)(t - cyw_cycles()) < (LEAD_US + 2) * US)
         t = cyw_cycles() + (LEAD_US + 2) * US;
     while ((int32_t)(cyw_cycles() - (t - LEAD_US * US)) < 0) {
@@ -137,6 +203,9 @@ static void transmit(uint32_t symbols, uint32_t t) {  // on air at t, or as soon
         cyw_radio_play_off();
     }
     listen();
+#ifdef RADIO_PSM
+    cyw_psm_resume();
+#endif
     cyw_unlock(was);
 }
 
@@ -846,8 +915,71 @@ static uint32_t answer(void) {
     return ack;
 }
 
+#ifdef RADIO_PSM
+static uint32_t seen;  // the last report of the PSM
+
+static void give_zero(void) {
+    cyw_psm_put(mac_ZERO_I, dc_i >> 7);  // * 8
+    cyw_psm_put(mac_ZERO_Q, dc_q >> 7);
+}
+
+static bool caught_psm(void) {
+    static uint32_t looked, loud;
+    uint32_t c = cyw_psm_report();
+    if (c != seen) {
+        seen = c;
+        bool ok = frame((cyw_psm_get(mac_PLACE) - 690) % RING);
+        if (ok)
+            seen = cyw_psm_report();  // what it saw inside of the frame
+        return ok;
+    }
+    // The noise and the zero. If it was not quiet for 8 ms the zero has moved: all the time then
+    if (loud > 40 || cyw_cycles() - looked > 200 * US) {
+        looked = cyw_cycles();
+        loud = look() < noise * 2 ? 0 : loud + 1;
+        give_zero();
+    } else {
+        cyw_wait_us(2);
+    }
+    return false;
+}
+
+// what: PSM_WATCHES + PSM_SENDS, after start(). It does both unless you say so
+CYW_CALL(void, use_psm, uint32_t what) {
+    cyw_psm_pause();
+    psm_does = what;
+    cyw_psm_put(mac_WATCH, what & PSM_WATCHES);
+    give_zero();
+    cyw_psm_resume();
+    seen = cyw_psm_report();
+}
+
+static int start_psm(void) {
+    int e = cyw_psm_load(mac_psm, sizeof mac_psm);
+    if (e)
+        return e;
+    uint32_t reversed = 0;
+    for (int i = 0; i < 32; i++)
+        reversed |= (signs[0] >> i & 1) << (31 - i);
+    cyw_psm_put(mac_SYMBOL, reversed);
+    cyw_psm_put(mac_SYMBOL + 1, reversed >> 16);
+    cyw_psm_put(mac_LIMIT_32, 12);
+    cyw_psm_put(mac_LIMIT_128, 38);
+    for (uint32_t s = 0; s < 17; s++)
+        for (uint32_t k = 0; k < 16; k++)
+            cyw_psm_put(mac_ROWS + 16 * s + k, PIECE * (s < 16 ? of_symbol[0][s][k] : 2));
+    cyw_psm_start();
+    use_psm(psm_does);
+    return CYW_OK;
+}
+#endif
+
 static bool hear(void) {  // one look; true = a frame is in in[]
+#ifdef RADIO_PSM
+    if (psm_does & PSM_WATCHES ? !caught_psm() : look() < noise * LOUD || !frame(newest()))
+#else
     if (look() < noise * LOUD || !frame(newest()))
+#endif
         return false;
     heard_t h = {.ms = cyw_time_ms(), .level = strength, .noise = noise, .errors = errors};
     h.us = cyw_time_us() - (cyw_cycles() - frame_end) / US;
@@ -947,6 +1079,9 @@ static int tune_to(uint32_t channel) {  // 11 to 26
 
 // After cyw_wifi_set_mhz(160) and cyw_run()
 CYW_CALL(int, start, uint32_t channel, int dbm) {
+#ifdef RADIO_PSM
+    cyw_psm_stop();
+#endif
     int e = cyw_radio_start();
     if (e)
         return e;
@@ -968,12 +1103,23 @@ CYW_CALL(int, start, uint32_t channel, int dbm) {
     // the lowest gain that shows the noise: more only makes strong signals too strong
     while (!e && noise < 100 && gain < 7)
         gain++, e = tune_to(channel);
+#ifdef RADIO_PSM
+    if (!e)
+        e = start_psm();
+#endif
     runs = !e;
     return e;
 }
 
 CYW_CALL(int, tune, uint32_t channel) {
+#ifdef RADIO_PSM
+    cyw_psm_pause();
+    int e = tune_to(channel);
+    use_psm(psm_does);  // the zero is another one
+    return e;
+#else
     return tune_to(channel);
+#endif
 }
 
 CYW_CALL(void, set_power, int dbm) {  // -4 to 10

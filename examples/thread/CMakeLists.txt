@@ -10,7 +10,8 @@ endforeach()
 add_compile_options(-ffunction-sections -fdata-sections)
 add_subdirectory(${OPENTHREAD_PATH} openthread EXCLUDE_FROM_ALL)
 
-cyw_add_program(thread_radio SOURCES ../ieee802154/radio.c HEADERS ../ieee802154/frame.h RADIO OPTIONS -O3)
+include(../ieee802154/radio.cmake)
+cyw_add_program(thread_radio ${RADIO_PROGRAM})
 add_executable(thread main.c chance.c store.c ${CYW_GUARD_SRC})
 target_link_libraries(thread ot-config cyw_host thread_radio hardware_flash pico_unique_id hardware_watchdog hardware_exception
   openthread-cli-mtd openthread-mtd openthread-cli-mtd mbedcrypto)

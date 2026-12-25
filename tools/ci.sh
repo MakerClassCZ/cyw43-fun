@@ -14,6 +14,8 @@ if [ -n "${MATTER_C_PATH:-}" ]; then
   cmake -S "$root/examples/matter" -B "$out/matter" -G Ninja -DPICO_BOARD=$board -DOPENTHREAD_PATH="$OPENTHREAD_PATH" -DMATTER_C_PATH="$MATTER_C_PATH"
   cmake --build "$out/matter"
 fi
+cmake -S "$root/examples" -B "$out/psm" -G Ninja -DPICO_BOARD=$board -DRADIO_PSM=ON
+cmake --build "$out/psm" --target ieee802154 sniffer
 python3 "$root/tools/new_project.py" "$out/blink" --board $board
 cmake -S "$out/blink" -B "$out/blink/build" -G Ninja
 cmake --build "$out/blink/build"

@@ -51,7 +51,8 @@ target_compile_options(matterc PRIVATE -Os)
 target_link_libraries(matterc PRIVATE ot-config mbedcrypto mbedx509 pico_platform_headers)
 
 string(TIMESTAMP now "%s" UTC)
-cyw_add_program(thread_radio SOURCES ${radio}/radio.c HEADERS ${radio}/frame.h RADIO OPTIONS -O3)
+include(${radio}/radio.cmake)
+cyw_add_program(thread_radio ${RADIO_PROGRAM})
 add_executable(matter light.c network.c place.c ${thread}/main.c ${thread}/chance.c ${thread}/store.c)
 target_include_directories(matter PRIVATE ${thread})
 # The board has no clock, so the time of the build is its time. The stack: 2.7 KB were seen in use

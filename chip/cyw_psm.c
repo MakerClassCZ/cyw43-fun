@@ -84,6 +84,8 @@ void cyw_psm_resume(void) {
 }
 
 void cyw_psm_stop(void) {
+    if (!loaded)  // as above
+        return;
     cyw_psm_pause();
     REG32(MAC_CONTROL) = STOPPED;
     runs = false;
@@ -94,8 +96,8 @@ int cyw_psm_load(const uint32_t *program, uint32_t bytes) {
         return CYW_E_RADIO;
     if (bytes > MOST)
         return CYW_E_TOO_BIG;
-    cyw_psm_stop();
     loaded = true;
+    cyw_psm_stop();
     point(NEXT_WRITE | PROGRAM);
     for (uint32_t i = 0; i < bytes / 4; i++)
         REG32(MAC_MEM_DATA) = program[i];
