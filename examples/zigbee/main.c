@@ -96,7 +96,8 @@ static void join(uint32_t channel) {
     if (zb_stack_state() != ZB_ST_IDLE)
         zb_stack_leave();
     port_only(channel);
-    zb_mac_active_scan(1u << channel, 200, on_beacon, &best);
+    for (int i = 0; i < 3 && !best.found; i++)  // answers of two networks can collide
+        zb_mac_active_scan(1u << channel, 200, on_beacon, &best);
     if (best.found)
         zb_stack_join(&best.beacon);
     else
