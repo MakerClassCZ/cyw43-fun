@@ -27,7 +27,7 @@ out.write(struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 256, 283))  # pcap, IE
 
 board = serial.Serial(port, 115200, timeout=0.5)
 board.write(b"\nc %d\n" % channel)
-start, last, turns, frames = time.time(), None, 0, 0
+start, last, turns, frames = None, None, 0, 0
 try:
     while True:
         line = board.readline().decode("ascii", "replace").split()
@@ -37,16 +37,18 @@ try:
             if last is not None and us < last - (1 << 31):  # the counter of the chip is 32 bits
                 turns += 1
             last = us
-            t = int(start * 1e6) + us + (turns << 32)
+            if start is None:  # the clock of the chip began when the board started
+                start = int(time.time() * 1e6) - us
+            t = start + us + (turns << 32)
             # the checksum is there and 16 bits; the channel, page 0
             tap = struct.pack("<BBH HHI HHHBx", 0, 0, 20, 0, 1, 1, 3, 3, channel, 0)
             n = len(tap) + len(data)
             out.write(struct.pack("<IIII", t // 1000000, t % 1000000, n, n) + tap + data)
             out.flush()
             frames += 1
-        elif len(line) == 5 and line[0] == "N":
+        elif len(line) == 6 and line[0] == "N":
             print(f"\rchannel {line[1]}: {frames} frames, {line[3]} with a wrong checksum left out,"
-                  f" {line[4]} lost", end="", file=sys.stderr)
+                  f" {line[4]} given up as the chip was too slow, {line[5]} lost", end="", file=sys.stderr)
         elif line and line[0] not in "FN":
             print("\n" + " ".join(line), file=sys.stderr)
 except (KeyboardInterrupt, BrokenPipeError, OSError):

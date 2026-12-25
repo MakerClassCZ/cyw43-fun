@@ -4,8 +4,8 @@
 //
 // Lines from the PC: c 15 = channel, 11 to 26. To the PC:
 //   F channel microseconds level noise hex    a frame; the time is that of its end
-//   N channel good bad lost                   every second: bad = wrong checksum, lost = the PC
-//                                             was too slow
+//   N channel good bad late lost              every second: bad = wrong checksum, late = the chip
+//                                             was too slow for them, lost = the PC was
 #include <stdio.h>
 #include <stdlib.h>
 #include "pico/stdlib.h"
@@ -21,10 +21,10 @@ int main(void) {
     cyw_check(sniffer_radio_start(channel, 0, &result));
     cyw_check(result);
     cyw_check(sniffer_radio_write_all_too(1));  // acknowledgements too
-    char line[16];
+    char line[16] = "";
     absolute_time_t next = make_timeout_time_ms(1000);
+    static heard_t h[8];
     for (uint32_t n = 0;;) {
-        static heard_t h[8];
         int k = sniffer_radio_pop_frames(h, 8);
         if (k < 0)
             cyw_check(k);
@@ -39,7 +39,7 @@ int main(void) {
             count_t c;
             cyw_check(sniffer_radio_read_n(&c));
             cyw_check(sniffer_radio_lost_frames(&lost));
-            printf("N %lu %lu %lu %lu\n", channel, c.good, c.bad, lost);
+            printf("N %lu %lu %lu %lu %lu\n", channel, c.good, c.bad, c.behind, lost);
         }
         cyw_print_log();
         int c = getchar_timeout_us(0);
@@ -49,6 +49,8 @@ int main(void) {
             if (n && line[0] == 'c' && to >= 11 && to <= 26) {
                 cyw_check(sniffer_radio_tune(to, &result));
                 cyw_check(result);
+                while (sniffer_radio_pop_frames(h, 8) > 0) {  // heard on the old channel
+                }
                 channel = to;
             }
             n = 0;
