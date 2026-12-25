@@ -931,7 +931,7 @@ static void give_zero(void) {
 }
 
 static bool caught_psm(void) {
-    static uint32_t looked, loud;
+    static uint32_t looked, loud, left;
     uint32_t c = cyw_psm_report();
     if (c != seen) {
         seen = c;
@@ -940,9 +940,12 @@ static bool caught_psm(void) {
             seen = cyw_psm_report();  // what it saw inside of the frame
         return ok;
     }
-    // The noise and the zero. If it was not quiet for 8 ms the zero has moved: all the time then
-    if (loud > 40 || cyw_cycles() - looked > 200 * US) {
-        looked = cyw_cycles();
+    // The noise and the zero, 16 looks in a row: they fit between the bursts of a neighbour. If it
+    // was not quiet for 8 ms the zero has moved: all the time then
+    if (!left && (loud > 80 || cyw_cycles() - looked > 1600 * US))
+        left = 16, looked = cyw_cycles();
+    if (left) {
+        left--;
         loud = look() < noise * 2 ? 0 : loud + 1;
         give_zero();
     } else {
