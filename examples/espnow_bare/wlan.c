@@ -13,7 +13,7 @@
 
 enum {
     BUFFER = 0x100,  // in the shared memory, in 16-bit words
-    ROOM = 1600,     // bytes there
+    ROOM = 512,      // bytes there, the MAC puts no more. Longer frames count as broken
     HEAD = 8,        // 2 bytes nobody needs and the PLCP header
     ACK_AT = 0,      // in the sample memory, in bytes
     FRAME_AT = 64,
