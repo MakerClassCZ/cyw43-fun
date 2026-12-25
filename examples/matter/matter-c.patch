@@ -1,0 +1,802 @@
+diff --git a/cmake/sources.json b/cmake/sources.json
+index e59c7b6..3168e2d 100644
+--- a/cmake/sources.json
++++ b/cmake/sources.json
+@@ -225,6 +225,7 @@
+   ],
+   "private_headers": [
+     "matter_monotonic_time_internal.h",
++    "clusters/matter_diagnostics_thread_internal.h",
+     "codec/matter_ota_header_internal.h",
+     "crypto/matter_mbedtls_internal.h",
+     "model/matter_events_internal.h",
+diff --git a/main/apps/matter/clusters/matter_diagnostics.c b/main/apps/matter/clusters/matter_diagnostics.c
+index 1e4a270..1368b31 100644
+--- a/main/apps/matter/clusters/matter_diagnostics.c
++++ b/main/apps/matter/clusters/matter_diagnostics.c
+@@ -20,6 +20,12 @@ static const uint32_t general_attrs[] = {0,
+                                          MATTER_ATTR_ATTRIBUTE_LIST,
+                                          MATTER_ATTR_FEATURE_MAP,
+                                          MATTER_ATTR_CLUSTER_REVISION};
++#if MATTER_NETWORK_THREAD
++static const uint32_t wifi_attrs[] = {
++    0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 59, 60, 61, 62, MATTER_ATTR_GENERATED_COMMAND_LIST,
++    MATTER_ATTR_ACCEPTED_COMMAND_LIST, MATTER_ATTR_ATTRIBUTE_LIST, MATTER_ATTR_FEATURE_MAP,
++    MATTER_ATTR_CLUSTER_REVISION};
++#else
+ static const uint32_t wifi_attrs[] = {0,
+                                       1,
+                                       2,
+@@ -38,6 +44,7 @@ static const uint32_t wifi_attrs[] = {0,
+                                       MATTER_ATTR_ATTRIBUTE_LIST,
+                                       MATTER_ATTR_FEATURE_MAP,
+                                       MATTER_ATTR_CLUSTER_REVISION};
++#endif
+ typedef struct Matter_Diagnostics *Diagnostics;
+ static Matter_Result_T destroy(void *);
+ static Matter_Cluster_T interface_new(Diagnostics, bool);
+@@ -141,8 +148,13 @@ static bool valid(const Matter_Diagnostics_Snapshot_T *s) {
+             if (g->subscriptions[i].index && g->subscriptions[i].index == g->subscriptions[j].index)
+                 return false;
+     }
++#if MATTER_NETWORK_THREAD
++    return s->wifi.role <= 6 && s->wifi.name_size <= 16 && valid_utf8(s->wifi.name, s->wifi.name_size) &&
++           s->wifi.neighbor_count <= MATTER_DIAGNOSTICS_THREAD_NEIGHBORS;
++#else
+     return !s->wifi.online ||
+            (s->wifi.security <= 5 && s->wifi.version <= 6 && s->wifi.rssi >= -120 && s->wifi.rssi <= 0);
++#endif
+ }
+ Matter_Result_T matter_diagnostics_refresh(Matter_Diagnostics_T handle) {
+     Diagnostics m = matter_cluster_context(handle, destroy);
+@@ -356,7 +368,9 @@ Matter_Im_Command_Result_T matter_diagnostics_invoke(Matter_Diagnostics_T handle
+         if (!P(MATTER_TLV_STRUCTURE, -1, 0) || !U(0, g->system_ms) ||
+             !P(g->posix_valid ? MATTER_TLV_UNSIGNED : MATTER_TLV_NULL, 1, g->posix_ms) || !END())
+             r = MATTER_IM_FAILURE;
+-    } else {
++    }
++#if !MATTER_NETWORK_THREAD /* No counters there, so no command either. */
++    else {
+         m->busy = true;
+         Matter_Result_T result = m->port.reset_counts(m->port.user);
+         m->busy = false;
+@@ -369,6 +383,7 @@ Matter_Im_Command_Result_T matter_diagnostics_invoke(Matter_Diagnostics_T handle
+              * acquires all telemetry; ResetCounts does not reset OverrunCount. */
+         }
+     }
++#endif
+     return (Matter_Im_Command_Result_T){.status = r};
+ }
+ 
+@@ -600,6 +615,9 @@ static uint8_t general_10(void *u, const void *ref, const Matter_Cluster_Request
+     *v = (Matter_Im_Value_T){.type = MATTER_TLV_UNSIGNED, .data_version = m->general_version};
+     return encoded_value(m, ref, q, v, MATTER_TLV_STRUCTURE, 4, encode_load);
+ }
++#if MATTER_NETWORK_THREAD
++#include "matter_diagnostics_thread_internal.h"
++#else
+ static uint8_t wifi_0(void *u, const void *ref, const Matter_Cluster_Request_T *q, Matter_Im_Value_T *v) {
+     (void)ref;
+     (void)q;
+@@ -799,6 +817,7 @@ static uint8_t wifi_12(void *u, const void *ref, const Matter_Cluster_Request_T
+     return 0;
+ }
+ 
++#endif
+ typedef struct {
+     uint32_t cluster, command;
+ } Command;
+@@ -823,7 +842,7 @@ static Matter_Cluster_T interface_new(Diagnostics m, bool wifi) {
+     Matter_Cluster_Config_T cfg = {
+         .id = wifi ? MATTER_DIAGNOSTICS_WIFI : MATTER_DIAGNOSTICS_GENERAL,
+         .attributes = wifi ? MATTER_DIAGNOSTICS_WIFI_ATTRS : MATTER_DIAGNOSTICS_GENERAL_ATTRS,
+-        .commands = wifi ? 1 : 2,
++        .commands = wifi ? !MATTER_NETWORK_THREAD : 2,
+         .events = wifi ? 0 : 1,
+         .callbacks = {.ctx = m, .version = wifi ? wifi_version : general_version, .destroy = wifi ? NULL : destroy}};
+     Matter_Cluster_T c = matter_cluster_new(&cfg);
+@@ -843,10 +862,10 @@ static Matter_Cluster_T interface_new(Diagnostics m, bool wifi) {
+                                   {NULL, 0, 0, false},
+                                   {NULL, 0, 3, false}};
+     static const Metadata wm[] = {{NULL, 0, 0, true},
+-                                  {accepted, 1, 0, true},
++                                  {accepted, !MATTER_NETWORK_THREAD, 0, true},
+                                   {wifi_attrs, MATTER_DIAGNOSTICS_WIFI_ATTRS, 0, true},
+-                                  {NULL, 0, 3, true},
+-                                  {NULL, 0, 1, true}};
++                                  {NULL, 0, MATTER_NETWORK_THREAD ? 0 : 3, true},
++                                  {NULL, 0, MATTER_NETWORK_THREAD ? 3 : 1, true}};
+     static const Matter_Attribute_Def_T general_defs[] = {
+         {.id = 0, .read_access = {MATTER_IM_VIEW, false}, .read = general_0},
+         {.id = 1, .read_access = {MATTER_IM_VIEW, false}, .read = general_1},
+@@ -874,6 +893,25 @@ static Matter_Cluster_T interface_new(Diagnostics m, bool wifi) {
+          .ref = &gm[4]},
+     };
+     static const Matter_Attribute_Def_T wifi_defs[] = {
++#if MATTER_NETWORK_THREAD
++        {.id = 0, .read_access = {MATTER_IM_VIEW, false}, .read = thread_read, .ref = &wifi_attrs[0]},
++        {.id = 1, .read_access = {MATTER_IM_VIEW, false}, .read = thread_read, .ref = &wifi_attrs[1]},
++        {.id = 2, .read_access = {MATTER_IM_VIEW, false}, .read = thread_read, .ref = &wifi_attrs[2]},
++        {.id = 3, .read_access = {MATTER_IM_VIEW, false}, .read = thread_read, .ref = &wifi_attrs[3]},
++        {.id = 4, .read_access = {MATTER_IM_VIEW, false}, .read = thread_read, .ref = &wifi_attrs[4]},
++        {.id = 5, .read_access = {MATTER_IM_VIEW, false}, .read = thread_read, .ref = &wifi_attrs[5]},
++        {.id = 7, .read_access = {MATTER_IM_VIEW, false}, .read = thread_read, .ref = &wifi_attrs[6]},
++        {.id = 8, .read_access = {MATTER_IM_VIEW, false}, .read = thread_read, .ref = &wifi_attrs[7]},
++        {.id = 9, .read_access = {MATTER_IM_VIEW, false}, .read = thread_read, .ref = &wifi_attrs[8]},
++        {.id = 10, .read_access = {MATTER_IM_VIEW, false}, .read = thread_read, .ref = &wifi_attrs[9]},
++        {.id = 11, .read_access = {MATTER_IM_VIEW, false}, .read = thread_read, .ref = &wifi_attrs[10]},
++        {.id = 12, .read_access = {MATTER_IM_VIEW, false}, .read = thread_read, .ref = &wifi_attrs[11]},
++        {.id = 13, .read_access = {MATTER_IM_VIEW, false}, .read = thread_read, .ref = &wifi_attrs[12]},
++        {.id = 59, .read_access = {MATTER_IM_VIEW, false}, .read = thread_read, .ref = &wifi_attrs[13]},
++        {.id = 60, .read_access = {MATTER_IM_VIEW, false}, .read = thread_read, .ref = &wifi_attrs[14]},
++        {.id = 61, .read_access = {MATTER_IM_VIEW, false}, .read = thread_read, .ref = &wifi_attrs[15]},
++        {.id = 62, .read_access = {MATTER_IM_VIEW, false}, .read = thread_read, .ref = &wifi_attrs[16]},
++#else
+         {.id = 0, .read_access = {MATTER_IM_VIEW, false}, .read = wifi_0},
+         {.id = 1, .read_access = {MATTER_IM_VIEW, false}, .read = wifi_1},
+         {.id = 2, .read_access = {MATTER_IM_VIEW, false}, .read = wifi_2},
+@@ -887,6 +925,7 @@ static Matter_Cluster_T interface_new(Diagnostics m, bool wifi) {
+         {.id = 10, .read_access = {MATTER_IM_VIEW, false}, .read = wifi_10},
+         {.id = 11, .read_access = {MATTER_IM_VIEW, false}, .read = wifi_11},
+         {.id = 12, .read_access = {MATTER_IM_VIEW, false}, .read = wifi_12},
++#endif
+         {.id = MATTER_ATTR_GENERATED_COMMAND_LIST,
+          .read_access = {MATTER_IM_VIEW, false},
+          .read = read_ids,
+diff --git a/main/apps/matter/clusters/matter_diagnostics.h b/main/apps/matter/clusters/matter_diagnostics.h
+index 3d4e914..7028468 100644
+--- a/main/apps/matter/clusters/matter_diagnostics.h
++++ b/main/apps/matter/clusters/matter_diagnostics.h
+@@ -1,11 +1,20 @@
+ #ifndef MATTER_DIAGNOSTICS_H_INCLUDED
+ #define MATTER_DIAGNOSTICS_H_INCLUDED 1
+ #include "../model/matter_cluster.h"
++#include "matter_wifi.h" /* MATTER_NETWORK_THREAD */
++/* In a Thread build the sibling of General Diagnostics is Thread Network
++ * Diagnostics rev3/FeatureMap0; the names below keep "WIFI" for both. */
+ enum {
+     MATTER_DIAGNOSTICS_GENERAL = 0x33,
++#if MATTER_NETWORK_THREAD
++    MATTER_DIAGNOSTICS_WIFI = 0x35,
++    MATTER_DIAGNOSTICS_WIFI_ATTRS = 22,
++    MATTER_DIAGNOSTICS_THREAD_NEIGHBORS = 4,
++#else
+     MATTER_DIAGNOSTICS_WIFI = 0x36,
+-    MATTER_DIAGNOSTICS_GENERAL_ATTRS = 15,
+-    MATTER_DIAGNOSTICS_WIFI_ATTRS = 18
++    MATTER_DIAGNOSTICS_WIFI_ATTRS = 18,
++#endif
++    MATTER_DIAGNOSTICS_GENERAL_ATTRS = 15
+ };
+ typedef struct {
+     uint8_t name[32], name_size, hardware[8], ipv4[4][4], ipv6[8][16], ipv4_count, ipv6_count, type;
+@@ -36,6 +45,30 @@ typedef struct {
+     Matter_Diagnostics_Subscriptions_T subscriptions[5];
+     uint16_t unfabric_subscriptions; /* Active PASE subscriptions: total only, never an accessing fabric. */
+ } Matter_Diagnostics_General_T;
++#if MATTER_NETWORK_THREAD
++typedef struct {
++    uint64_t extended_address;
++    uint32_t age, link_frame_counter, mle_frame_counter;
++    uint16_t rloc16;
++    uint8_t lqi, frame_error_rate, message_error_rate; /* Rates in percent. */
++    int8_t average_rssi, last_rssi;                    /* 1=null */
++    bool rx_on_when_idle, full_thread_device, full_network_data, is_child;
++} Matter_Diagnostics_Thread_Neighbor_T;
++typedef struct {
++    uint64_t extended_pan_id;
++    uint32_t partition;
++    uint16_t channel, pan_id, rotation_time, security_flags;
++    uint16_t components; /* Bit n = field n of OperationalDatasetComponents. */
++    uint8_t role;        /* RoutingRoleEnum */
++    uint8_t name[16], name_size, mesh_local_prefix[8], channel_mask[4];
++    uint8_t weighting, data_version, stable_data_version, leader_router;
++    uint8_t neighbor_count;
++    Matter_Diagnostics_Thread_Neighbor_T neighbors[MATTER_DIAGNOSTICS_THREAD_NEIGHBORS];
++    bool online; /* false: all but the role and the lists read null */
++} Matter_Diagnostics_Wifi_T;
++typedef Matter_Diagnostics_Wifi_T Matter_Diagnostics_Link_T;
++#else
++typedef Matter_Wifi_Ap_T Matter_Diagnostics_Link_T;
+ typedef struct {
+     uint64_t max_rate, overruns;
+     uint32_t counts[6]; /* Lost beacon, RX beacon, multicast RX/TX, unicast RX/TX. */
+@@ -44,6 +77,7 @@ typedef struct {
+     int8_t rssi;
+     bool online;
+ } Matter_Diagnostics_Wifi_T;
++#endif
+ typedef struct {
+     Matter_Diagnostics_General_T general;
+     Matter_Diagnostics_Wifi_T wifi;
+diff --git a/main/apps/matter/clusters/matter_diagnostics_thread_internal.h b/main/apps/matter/clusters/matter_diagnostics_thread_internal.h
+new file mode 100644
+index 0000000..b6a7f63
+--- /dev/null
++++ b/main/apps/matter/clusters/matter_diagnostics_thread_internal.h
+@@ -0,0 +1,127 @@
++/* Attributes of Thread Network Diagnostics (Core 11.14, rev3, FeatureMap 0: no
++ * counters). Included once, by matter_diagnostics.c in a Thread build. */
++static bool encode_neighbors(Diagnostics m, const void *ref, const Matter_Cluster_Request_T *q,
++                             Matter_Tlv_Writer_T *w) {
++    (void)ref;
++    (void)q;
++    if (!P(MATTER_TLV_ARRAY, -1, 0))
++        return false;
++    for (unsigned i = 0; i < m->current.wifi.neighbor_count; ++i) {
++        const Matter_Diagnostics_Thread_Neighbor_T *n = &m->current.wifi.neighbors[i];
++        if (!P(MATTER_TLV_STRUCTURE, -1, 0) || !U(0, n->extended_address) || !U(1, n->age) || !U(2, n->rloc16) ||
++            !U(3, n->link_frame_counter) || !U(4, n->mle_frame_counter) || !U(5, n->lqi))
++            return false;
++        const int8_t rssi[] = {n->average_rssi, n->last_rssi};
++        for (unsigned j = 0; j < 2; ++j) {
++            m->e = (Matter_Tlv_Element_T){.type = rssi[j] > 0 ? MATTER_TLV_NULL : MATTER_TLV_SIGNED,
++                                          .tag = {.control = 1, .number = 6 + j},
++                                          .signed_value = rssi[j]};
++            if (matter_tlv_write(w, &m->e, 0) != MATTER_TLV_OK)
++                return false;
++        }
++        if (!U(8, n->frame_error_rate) || !U(9, n->message_error_rate) || !P(MATTER_TLV_BOOL, 10, n->rx_on_when_idle) ||
++            !P(MATTER_TLV_BOOL, 11, n->full_thread_device) || !P(MATTER_TLV_BOOL, 12, n->full_network_data) ||
++            !P(MATTER_TLV_BOOL, 13, n->is_child) || !END())
++            return false;
++    }
++    return END();
++}
++static bool encode_empty(Diagnostics m, const void *ref, const Matter_Cluster_Request_T *q, Matter_Tlv_Writer_T *w) {
++    (void)ref;
++    (void)q;
++    return P(MATTER_TLV_ARRAY, -1, 0) && END();
++}
++static bool encode_security(Diagnostics m, const void *ref, const Matter_Cluster_Request_T *q, Matter_Tlv_Writer_T *w) {
++    (void)ref;
++    (void)q;
++    const Matter_Diagnostics_Wifi_T *t = &m->current.wifi;
++    return P(MATTER_TLV_STRUCTURE, -1, 0) && U(0, t->rotation_time) && U(1, t->security_flags) && END();
++}
++static bool encode_components(Diagnostics m, const void *ref, const Matter_Cluster_Request_T *q,
++                              Matter_Tlv_Writer_T *w) {
++    (void)ref;
++    (void)q;
++    if (!P(MATTER_TLV_STRUCTURE, -1, 0))
++        return false;
++    for (int i = 0; i < 12; ++i)
++        if (!P(MATTER_TLV_BOOL, i, (m->current.wifi.components >> i) & 1))
++            return false;
++    return END();
++}
++static uint8_t thread_read(void *u, const void *ref, const Matter_Cluster_Request_T *q, Matter_Im_Value_T *v) {
++    Diagnostics m = u;
++    if (!read_begin(m))
++        return MATTER_IM_FAILURE;
++    const Matter_Diagnostics_Wifi_T *t = &m->current.wifi;
++    const uint32_t id = *(const uint32_t *)ref;
++    *v = (Matter_Im_Value_T){.type = MATTER_TLV_UNSIGNED, .data_version = m->wifi_version};
++    switch (id) { /* Independent of the connection. */
++    case 1:
++        v->unsigned_value = t->role;
++        return 0;
++    case 7:
++        return encoded_value(m, ref, q, v, MATTER_TLV_ARRAY, 4, encode_neighbors);
++    case 8: /* An end device has no routes. */
++    case 62:
++        return encoded_value(m, ref, q, v, MATTER_TLV_ARRAY, 1, encode_empty);
++    default:
++        break;
++    }
++    if (!t->online) {
++        v->type = MATTER_TLV_NULL;
++        return 0;
++    }
++    switch (id) {
++    case 0:
++        v->unsigned_value = t->channel;
++        return 0;
++    case 2:
++        v->type = MATTER_TLV_UTF8;
++        v->data = t->name;
++        v->size = t->name_size;
++        return 0;
++    case 3:
++        v->unsigned_value = t->pan_id;
++        return 0;
++    case 4:
++        v->unsigned_value = t->extended_pan_id;
++        return 0;
++    case 5: { /* ipv6pre: length in bits, then the prefix */
++        m->encoded = calloc(1, 9);
++        if (!m->encoded)
++            return MATTER_IM_RESOURCE_EXHAUSTED;
++        m->encoded[0] = 64;
++        memcpy(m->encoded + 1, t->mesh_local_prefix, 8);
++        v->type = MATTER_TLV_BYTES;
++        v->data = m->encoded;
++        v->size = 9;
++        return 0;
++    }
++    case 9:
++        v->unsigned_value = t->partition;
++        return 0;
++    case 10:
++        v->unsigned_value = t->weighting;
++        return 0;
++    case 11:
++        v->unsigned_value = t->data_version;
++        return 0;
++    case 12:
++        v->unsigned_value = t->stable_data_version;
++        return 0;
++    case 13:
++        v->unsigned_value = t->leader_router;
++        return 0;
++    case 59:
++        return encoded_value(m, ref, q, v, MATTER_TLV_STRUCTURE, 1, encode_security);
++    case 60:
++        v->type = MATTER_TLV_BYTES;
++        v->data = t->channel_mask;
++        v->size = 4;
++        return 0;
++    case 61:
++        return encoded_value(m, ref, q, v, MATTER_TLV_STRUCTURE, 1, encode_components);
++    default:
++        return MATTER_IM_FAILURE;
++    }
++}
+diff --git a/main/apps/matter/clusters/matter_wifi.c b/main/apps/matter/clusters/matter_wifi.c
+index a4e9393..29d2b98 100644
+--- a/main/apps/matter/clusters/matter_wifi.c
++++ b/main/apps/matter/clusters/matter_wifi.c
+@@ -12,7 +12,12 @@ const uint32_t matter_wifi_attributes[MATTER_WIFI_ATTRIBUTE_COUNT] = {0,
+                                                                       5,
+                                                                       6,
+                                                                       7,
++#if MATTER_NETWORK_THREAD
++                                                                      9,
++                                                                      10,
++#else
+                                                                       8,
++#endif
+                                                                       MATTER_ATTR_GENERATED_COMMAND_LIST,
+                                                                       MATTER_ATTR_ACCEPTED_COMMAND_LIST,
+                                                                       MATTER_ATTR_ATTRIBUTE_LIST,
+@@ -54,6 +59,30 @@ static int find(Wifi m, const Matter_Wifi_Id_T *id) {
+             return (int)i;
+     return -1;
+ }
++#if MATTER_NETWORK_THREAD
++/* Finds one TLV of a dataset. NULL: missing, or the dataset is malformed. */
++static const uint8_t *dataset_find(const uint8_t *data, size_t size, uint8_t type, uint8_t length) {
++    const uint8_t *found = NULL;
++    while (size) {
++        if (size < 2 || data[1] == 255 || size < 2u + data[1])
++            return NULL;
++        if (data[0] == type && data[1] == length)
++            found = data + 2;
++        size -= 2u + data[1];
++        data += 2u + data[1];
++    }
++    return found;
++}
++/* What a node needs to attach: channel, PAN ID, Extended PAN ID and network key. */
++static bool credentials_valid(const Matter_Wifi_Network_T *n) {
++    if (n->credential_size > MATTER_WIFI_CREDENTIAL_MAX || n->id.size != 8)
++        return false;
++    const uint8_t *id = dataset_find(n->credentials, n->credential_size, 2, 8);
++    return id && !memcmp(id, n->id.bytes, 8) && dataset_find(n->credentials, n->credential_size, 0, 3) &&
++           dataset_find(n->credentials, n->credential_size, 1, 2) &&
++           dataset_find(n->credentials, n->credential_size, 5, 16);
++}
++#else
+ static bool credentials_valid(const Matter_Wifi_Network_T *n) {
+     unsigned size = n->credential_size;
+     if (size == 0 || size == 5 || (size >= 8 && size <= 63))
+@@ -67,6 +96,7 @@ static bool credentials_valid(const Matter_Wifi_Network_T *n) {
+     }
+     return true;
+ }
++#endif
+ bool matter_wifi_settings_valid(const Matter_Wifi_Settings_T *settings, const Matter_Wifi_Id_T *connected,
+                                 unsigned maximum) {
+     if (!settings || !connected || !maximum || maximum > MATTER_WIFI_NETWORKS || settings->count > maximum ||
+@@ -84,8 +114,11 @@ bool matter_wifi_settings_valid(const Matter_Wifi_Settings_T *settings, const Ma
+ }
+ Matter_Cluster_T matter_wifi_new(const Matter_Wifi_Config_T *c, const Matter_Wifi_Port_T *p, uint64_t now) {
+     if (!c || !p || !p->load || !p->configure || !p->start || !p->cancel || !p->restore || !c->max_networks ||
+-        c->max_networks > MATTER_WIFI_NETWORKS || !c->scan_seconds || !c->connect_seconds || !c->bands ||
+-        (c->bands & ~63u) || c->token_seed == UINT64_MAX)
++        c->max_networks > MATTER_WIFI_NETWORKS || !c->scan_seconds || !c->connect_seconds ||
++#if !MATTER_NETWORK_THREAD
++        !c->bands || (c->bands & ~63u) ||
++#endif
++        c->token_seed == UINT64_MAX)
+         return NULL;
+     Wifi m = calloc(1, sizeof(*m));
+     if (!m)
+@@ -222,7 +255,7 @@ uint8_t matter_wifi_validate(Matter_Wifi_T handle, uint32_t c, const uint8_t *da
+     while (matter_tlv_next(&m->reader, &m->e) == MATTER_TLV_OK) {
+         Matter_Tlv_Element_T *e = &m->e;
+         if (e->type == MATTER_TLV_END) {
+-            unsigned required = c == 0 ? 0 : c == 2 || c == 8 ? 3 : 1;
++            unsigned required = c == 0 ? 0 : c == 2 || c == 8 ? 3 : 1; /* WI add: 2, TH add: 3 */
+             return (seen & required) == required && matter_tlv_next(&m->reader, e) == MATTER_TLV_DONE
+                        ? 0
+                        : MATTER_IM_INVALID_COMMAND;
+@@ -234,6 +267,12 @@ uint8_t matter_wifi_validate(Matter_Wifi_T handle, uint32_t c, const uint8_t *da
+                 return MATTER_IM_INVALID_COMMAND;
+             continue;
+         }
++        if (MATTER_NETWORK_THREAD && c == 0 && n == 0) { /* SSID, Wi-Fi only */
++            if ((e->type == MATTER_TLV_STRUCTURE || e->type == MATTER_TLV_ARRAY || e->type == MATTER_TLV_LIST) &&
++                matter_tlv_skip_container(&m->reader) != MATTER_TLV_OK)
++                return MATTER_IM_INVALID_COMMAND;
++            continue;
++        }
+         if (seen & (1u << n))
+             return MATTER_IM_INVALID_COMMAND;
+         seen |= 1u << n;
+@@ -247,7 +286,10 @@ uint8_t matter_wifi_validate(Matter_Wifi_T handle, uint32_t c, const uint8_t *da
+                 continue;
+             if (e->type != MATTER_TLV_BYTES)
+                 return MATTER_IM_INVALID_COMMAND;
+-            if (e->size > (n == 1 ? 64u : 32u) || (n == 0 && c != 2 && !e->size))
++            if (e->size > (n == 1   ? 64u
++                           : c == 3 ? (unsigned)MATTER_WIFI_CREDENTIAL_MAX
++                                    : 32u) ||
++                (n == 0 && c != 2 && !e->size))
+                 return MATTER_IM_CONSTRAINT_ERROR;
+         }
+     }
+@@ -262,6 +304,17 @@ static void parse(Wifi m, uint32_t c, const uint8_t *data, size_t size) {
+     while (matter_tlv_next(&m->reader, &m->e) == MATTER_TLV_OK && m->e.type != MATTER_TLV_END) {
+         Matter_Tlv_Element_T *e = &m->e;
+         unsigned n = e->tag.number;
++#if MATTER_NETWORK_THREAD
++        if (e->tag.control == 1 && n == 0 && c == 3) {
++            const uint8_t *id = dataset_find(e->data, e->size, 2, 8);
++            m->request.credential_size = (uint8_t)e->size;
++            memcpy(m->request.credentials, e->data, e->size);
++            if (id) {
++                m->request.id.size = 8;
++                memcpy(m->request.id.bytes, id, 8);
++            }
++        } else if (c != 0)
++#endif
+         if (e->tag.control == 1 && n == 0 && e->type == MATTER_TLV_BYTES) {
+             m->request.id.size = (uint8_t)e->size;
+             memcpy(m->request.id.bytes, e->data, e->size);
+@@ -305,16 +358,26 @@ static bool encode(Wifi m, Matter_Tlv_Writer_T *w, Matter_Wifi_Reply_T *reply) {
+                  (uint64_t)(int64_t)m->completion.error))
+             return false;
+     } else if (m->command == 0) {
+-        if (!PUT(MATTER_TLV_ARRAY, 2, 0))
++        if (!PUT(MATTER_TLV_ARRAY, MATTER_NETWORK_THREAD ? 3 : 2, 0))
+             return false;
+         if (!code)
+             for (unsigned i = 0; i < m->completion.count; ++i) {
+                 Matter_Wifi_Ap_T *a = &m->completion.aps[i];
++#if MATTER_NETWORK_THREAD
++                if (!PUT(MATTER_TLV_STRUCTURE, -1, 0) || !PUT(MATTER_TLV_UNSIGNED, 0, a->pan_id) ||
++                    !PUT(MATTER_TLV_UNSIGNED, 1, a->extended_pan_id) ||
++                    !put(m, w, MATTER_TLV_UTF8, 2, 0, a->name, a->name_size) ||
++                    !PUT(MATTER_TLV_UNSIGNED, 3, a->channel) || !PUT(MATTER_TLV_UNSIGNED, 4, a->version) ||
++                    !BYTES(5, a->extended_address, 8) || !PUT(MATTER_TLV_SIGNED, 6, (uint64_t)(int64_t)a->rssi) ||
++                    !PUT(MATTER_TLV_UNSIGNED, 7, a->lqi) || !PUT(MATTER_TLV_END, -1, 0))
++                    return false;
++#else
+                 if (!PUT(MATTER_TLV_STRUCTURE, -1, 0) || !PUT(MATTER_TLV_UNSIGNED, 0, a->security) ||
+                     !BYTES(1, a->ssid.bytes, a->ssid.size) || !BYTES(2, a->bssid, 6) ||
+                     !PUT(MATTER_TLV_UNSIGNED, 3, a->channel) || !PUT(MATTER_TLV_UNSIGNED, 4, a->band) ||
+                     !PUT(MATTER_TLV_SIGNED, 5, (uint64_t)(int64_t)a->rssi) || !PUT(MATTER_TLV_END, -1, 0))
+                     return false;
++#endif
+             }
+         if (!PUT(MATTER_TLV_END, -1, 0))
+             return false;
+@@ -352,9 +415,9 @@ Matter_Result_T matter_wifi_invoke(Matter_Wifi_T handle, uint32_t c, bool armed,
+     m->candidate = m->settings;
+     if (c != 0 && !m->request.id.size)
+         code = 1;
+-    else if (c == 2 && !credentials_valid(&m->request))
++    else if (c == MATTER_WIFI_ADD && !credentials_valid(&m->request))
+         code = 1;
+-    else if (c == 2) {
++    else if (c == MATTER_WIFI_ADD) {
+         if (at < 0 && m->settings.count == m->config.max_networks)
+             code = 2;
+         else {
+@@ -448,9 +511,14 @@ Matter_Result_T matter_wifi_complete(Matter_Wifi_T handle, uint64_t token, const
+         return MATTER_INVALID_ARGUMENT;
+     for (unsigned i = 0; i < result->count; ++i) {
+         const Matter_Wifi_Ap_T *a = &result->aps[i];
++#if MATTER_NETWORK_THREAD
++        if (!a->name_size || a->name_size > 16 || a->pan_id == 0xffff)
++            return MATTER_INVALID_ARGUMENT;
++#else
+         if (a->ssid.size > 32 || a->band > 5 || !(m->config.bands & (1u << a->band)) || (a->security & ~31u) ||
+             (m->request.id.size && m->command == 0 && !id_equal(&a->ssid, &m->request.id)))
+             return MATTER_INVALID_ARGUMENT;
++#endif
+     }
+     m->completion = *result;
+     m->active = false;
+@@ -713,7 +781,7 @@ static uint8_t read_0xfffc(void *u, const void *ref, const Matter_Cluster_Reques
+     if (m->busy)
+         return MATTER_IM_FAILURE;
+     *v = (Matter_Im_Value_T){.type = MATTER_TLV_UNSIGNED, .data_version = m->config.data_version};
+-    v->unsigned_value = 1;
++    v->unsigned_value = MATTER_NETWORK_THREAD ? 2 : 1;
+     return 0;
+ }
+ static uint8_t read_0xfffd(void *u, const void *ref, const Matter_Cluster_Request_T *q, Matter_Im_Value_T *v) {
+@@ -747,6 +815,18 @@ static uint8_t read_1(void *u, const void *ref, const Matter_Cluster_Request_T *
+     v->data = m->encoded;
+     return 0;
+ }
++#if MATTER_NETWORK_THREAD
++static uint8_t read_9(void *u, const void *ref, const Matter_Cluster_Request_T *q, Matter_Im_Value_T *v) {
++    uint8_t r = read_0(u, ref, q, v);
++    v->unsigned_value = ((Wifi)u)->config.thread_features;
++    return r;
++}
++static uint8_t read_10(void *u, const void *ref, const Matter_Cluster_Request_T *q, Matter_Im_Value_T *v) {
++    uint8_t r = read_0(u, ref, q, v);
++    v->unsigned_value = ((Wifi)u)->config.thread_version;
++    return r;
++}
++#else
+ static uint8_t read_8(void *u, const void *ref, const Matter_Cluster_Request_T *q, Matter_Im_Value_T *v) {
+     (void)ref;
+     (void)q;
+@@ -765,6 +845,7 @@ static uint8_t read_8(void *u, const void *ref, const Matter_Cluster_Request_T *
+     v->data = m->encoded;
+     return 0;
+ }
++#endif
+ static uint8_t read_0xfffb(void *u, const void *ref, const Matter_Cluster_Request_T *q, Matter_Im_Value_T *v) {
+     (void)ref;
+     (void)q;
+@@ -794,7 +875,7 @@ static uint8_t read_0xfff9(void *u, const void *ref, const Matter_Cluster_Reques
+     if (matter_tlv_writer_init(w, m->encoded, sizeof(m->encoded), 3) != MATTER_TLV_OK || !PUT(MATTER_TLV_ARRAY, -1, 0))
+         return MATTER_IM_FAILURE;
+     for (unsigned i = 0; i <= 8; i += 2)
+-        if (!PUT(MATTER_TLV_UNSIGNED, -1, i))
++        if (!PUT(MATTER_TLV_UNSIGNED, -1, i == 2 ? MATTER_WIFI_ADD : i))
+             return MATTER_IM_FAILURE;
+     if (!PUT(MATTER_TLV_END, -1, 0) || matter_tlv_writer_finish(w, &v->size) != MATTER_TLV_OK)
+         return MATTER_IM_FAILURE;
+@@ -904,7 +985,12 @@ static Matter_Cluster_T interface_new(Wifi m) {
+         {.id = 5, .read_access = {MATTER_IM_ADMINISTER, false}, .read = read_5},
+         {.id = 6, .read_access = {MATTER_IM_ADMINISTER, false}, .read = read_6},
+         {.id = 7, .read_access = {MATTER_IM_ADMINISTER, false}, .read = read_7},
++#if MATTER_NETWORK_THREAD
++        {.id = 9, .read_access = {MATTER_IM_VIEW, false}, .read = read_9},
++        {.id = 10, .read_access = {MATTER_IM_VIEW, false}, .read = read_10},
++#else
+         {.id = 8, .read_access = {MATTER_IM_VIEW, false}, .read = read_8},
++#endif
+         {.id = MATTER_ATTR_GENERATED_COMMAND_LIST, .read_access = {MATTER_IM_VIEW, false}, .read = read_0xfff8},
+         {.id = MATTER_ATTR_ACCEPTED_COMMAND_LIST, .read_access = {MATTER_IM_VIEW, false}, .read = read_0xfff9},
+         {.id = MATTER_ATTR_ATTRIBUTE_LIST, .read_access = {MATTER_IM_VIEW, false}, .read = read_0xfffb},
+@@ -916,7 +1002,7 @@ static Matter_Cluster_T interface_new(Wifi m) {
+             matter_cluster_abandon(c);
+             return NULL;
+         }
+-    static const uint32_t ids[] = {0, 2, 4, 6, 8};
++    static const uint32_t ids[] = {0, MATTER_WIFI_ADD, 4, 6, 8};
+     for (unsigned i = 0; i < 5; ++i) {
+         uint32_t id = ids[i];
+         Matter_Command_Def_T cmd = {.id = id,
+diff --git a/main/apps/matter/clusters/matter_wifi.h b/main/apps/matter/clusters/matter_wifi.h
+index 0a14c3e..4af110e 100644
+--- a/main/apps/matter/clusters/matter_wifi.h
++++ b/main/apps/matter/clusters/matter_wifi.h
+@@ -1,13 +1,26 @@
+ #ifndef MATTER_WIFI_H_INCLUDED
+ #define MATTER_WIFI_H_INCLUDED 1
+ #include "../model/matter_cluster.h"
+-/* Core 1.6.1 supplied PDF 11.9, rev2, WI only. Single concurrent-commissioning
+- * interface. Fixed bounds, binary SSIDs, no radio/OS/task in this module. */
++/* Core 1.6.1 supplied PDF 11.9, rev2, WI or TH. Single concurrent-commissioning
++ * interface. Fixed bounds, binary SSIDs, no radio/OS/task in this module.
++ * MATTER_NETWORK_THREAD=1 for the whole build makes the interface Thread: a
++ * network is an Operational Dataset, its id the Extended PAN ID (8 bytes, wire
++ * order). The names keep "Wifi" so that Wi-Fi applications need no change. */
++#ifndef MATTER_NETWORK_THREAD
++#define MATTER_NETWORK_THREAD 0
++#endif
+ enum {
++#if MATTER_NETWORK_THREAD
++    MATTER_WIFI_NETWORKS = 1,
++    MATTER_WIFI_CREDENTIAL_MAX = 254,
++    MATTER_WIFI_ATTRIBUTE_COUNT = 15,
++#else
+     MATTER_WIFI_NETWORKS = 4,
++    MATTER_WIFI_CREDENTIAL_MAX = 64,
++    MATTER_WIFI_ATTRIBUTE_COUNT = 14,
++#endif
+     MATTER_WIFI_SCAN_RESULTS = 8,
+     MATTER_WIFI_CLUSTER = 0x31,
+-    MATTER_WIFI_ATTRIBUTE_COUNT = 14,
+     MATTER_WIFI_BUSY = 0x9c,
+     MATTER_WIFI_FAILSAFE_REQUIRED = 0xca
+ };
+@@ -16,23 +29,35 @@ typedef struct {
+ } Matter_Wifi_Id_T;
+ typedef struct {
+     Matter_Wifi_Id_T id;
+-    uint8_t credential_size, credentials[64];
++    uint8_t credential_size, credentials[MATTER_WIFI_CREDENTIAL_MAX];
+ } Matter_Wifi_Network_T;
+ typedef struct {
+     uint8_t count;
+     bool enabled;
+     Matter_Wifi_Network_T networks[MATTER_WIFI_NETWORKS];
+ } Matter_Wifi_Settings_T;
++#if MATTER_NETWORK_THREAD
++typedef struct {
++    uint64_t extended_pan_id;
++    uint16_t pan_id, channel;
++    uint8_t name_size, name[16], version, extended_address[8], lqi;
++    int8_t rssi;
++} Matter_Wifi_Ap_T;
++#else
+ typedef struct {
+     Matter_Wifi_Id_T ssid;
+     uint8_t security, bssid[6], band;
+     uint16_t channel;
+     int8_t rssi;
+ } Matter_Wifi_Ap_T;
++#endif
+ typedef struct {
+     uint8_t max_networks, scan_seconds, connect_seconds, bands; /* bands bitmap bits 0..5, nonzero */
+     uint32_t data_version;
+     uint64_t token_seed; /* application-unique across replacement backend/context lifetimes */
++#if MATTER_NETWORK_THREAD
++    uint16_t thread_features, thread_version; /* ThreadCapabilitiesBitmap; version as in the TLV: 2 = 1.1. No bands. */
++#endif
+ } Matter_Wifi_Config_T;
+ typedef struct {
+     uint8_t status; /* Core NetworkCommissioningStatusEnum 0..12 */
+diff --git a/main/apps/matter/clusters/matter_wifi_internal.h b/main/apps/matter/clusters/matter_wifi_internal.h
+index 601e4da..b91da2c 100644
+--- a/main/apps/matter/clusters/matter_wifi_internal.h
++++ b/main/apps/matter/clusters/matter_wifi_internal.h
+@@ -2,5 +2,7 @@
+ #define MATTER_WIFI_INTERNAL_H_INCLUDED 1
+ #include "matter_wifi.h"
+ /* Shared construction/provisioning schema, no effects or port calls. */
++/* The command that adds or updates a network. */
++enum { MATTER_WIFI_ADD = MATTER_NETWORK_THREAD ? 3 : 2 };
+ bool matter_wifi_settings_valid(const Matter_Wifi_Settings_T *, const Matter_Wifi_Id_T *, unsigned maximum);
+ #endif
+diff --git a/main/apps/matter/runtime/matter_diagnostics_host.c b/main/apps/matter/runtime/matter_diagnostics_host.c
+index 568802e..d8cc5b2 100644
+--- a/main/apps/matter/runtime/matter_diagnostics_host.c
++++ b/main/apps/matter/runtime/matter_diagnostics_host.c
+@@ -3,12 +3,12 @@
+ #include <string.h>
+ struct Matter_Diagnostics_Host {
+     Matter_Diagnostics_Host_Image_T* image; Matter_Diagnostics_Radio_Port_T radio;
+-    Matter_Diagnostics_Snapshot_T state; Matter_Wifi_Ap_T ap;
++    Matter_Diagnostics_Snapshot_T state; Matter_Diagnostics_Link_T ap;
+     bool advertising,fail_snapshot,fail_reset;
+ };
+ Matter_Diagnostics_Host_T matter_diagnostics_host_new_port(Matter_Diagnostics_Host_Image_T* image,const Matter_Diagnostics_Radio_Port_T* radio,
+     const Matter_Diagnostics_Interface_T* iface,uint8_t reason,bool reboot,uint64_t now) {
+-    if(!image || image->attached || !radio || !radio->observe || !iface || reason>6 || iface->type!=1 || (!reboot && now<image->runtime.system_ms)) return NULL;
++    if(!image || image->attached || !radio || !radio->observe || !iface || reason>6 || iface->type!=(MATTER_NETWORK_THREAD?4:1) || (!reboot && now<image->runtime.system_ms)) return NULL;
+     Matter_Diagnostics_Host_T h=calloc(1,sizeof(*h)); if(!h) return NULL;
+     h->image=image; h->radio=*radio; h->state.general.interfaces[0]=*iface; h->state.general.interface_count=1;
+     h->state.general.boot_reason=reason;
+@@ -29,16 +29,22 @@ static Matter_Result_T snapshot(void* u,Matter_Diagnostics_Snapshot_T* out) {
+     h->state.general.total_subscriptions=h->image->runtime.total_subscriptions;
+     h->state.general.im_sent=h->image->runtime.im_sent; h->state.general.im_received=h->image->runtime.im_received;
+     memcpy(h->state.general.subscriptions,h->image->runtime.subscriptions,sizeof(h->state.general.subscriptions));
++#if MATTER_NETWORK_THREAD
++    h->state.wifi=h->ap; h->state.wifi.online=online; *out=h->state;
++#else
+     memcpy(h->state.wifi.counts,h->image->runtime.counts,sizeof(h->state.wifi.counts));
+     h->state.wifi.overruns=h->image->runtime.overruns;
+     *out=h->state; out->wifi.online=online;
++#endif
+     /* Keep link association distinct from operational Matter advertising. */
+     out->general.interfaces[0].operational=online && h->advertising;
++#if !MATTER_NETWORK_THREAD
+     if(online) {
+         memcpy(out->wifi.bssid,h->ap.bssid,6); out->wifi.channel=h->ap.channel; out->wifi.rssi=h->ap.rssi;
+         uint8_t bits=h->ap.security;
+         out->wifi.security=bits&16?5:bits&8?4:bits&4?3:bits&2?2:bits&1?1:0;
+     }
++#endif
+     return MATTER_OK;
+ }
+ static Matter_Result_T reset(void* u) {
+@@ -81,5 +87,7 @@ Matter_Result_T matter_diagnostics_host_faults(Matter_Diagnostics_Host_T h,uint1
+ }
+ void matter_diagnostics_host_packets(Matter_Diagnostics_Host_T h,unsigned counter,uint32_t delta) { if(h && counter<6) h->image->runtime.counts[counter]+=delta; }
+ void matter_diagnostics_host_overruns(Matter_Diagnostics_Host_T h,uint64_t delta) { if(h) h->image->runtime.overruns+=delta; }
++#if !MATTER_NETWORK_THREAD
+ void matter_diagnostics_host_radio(Matter_Diagnostics_Host_T h,uint8_t version,uint64_t rate) { if(h && version<=6) { h->state.wifi.version=version; h->state.wifi.max_rate=rate; } }
++#endif
+ void matter_diagnostics_host_control(Matter_Diagnostics_Host_T h,bool fail_snapshot,bool fail_reset) { if(h) { h->fail_snapshot=fail_snapshot; h->fail_reset=fail_reset; } }
+diff --git a/main/apps/matter/runtime/matter_diagnostics_host.h b/main/apps/matter/runtime/matter_diagnostics_host.h
+index 9bbf1f8..9a70c37 100644
+--- a/main/apps/matter/runtime/matter_diagnostics_host.h
++++ b/main/apps/matter/runtime/matter_diagnostics_host.h
+@@ -22,7 +22,7 @@ typedef struct Matter_Diagnostics_Host* Matter_Diagnostics_Host_T;
+  * or service recreation. now is the application's node System Time clock. */
+ typedef struct {
+     void* user;
+-    Matter_Result_T (*observe)(void*,Matter_Wifi_Ap_T*,bool* online);
++    Matter_Result_T (*observe)(void*,Matter_Diagnostics_Link_T*,bool* online);
+ } Matter_Diagnostics_Radio_Port_T;
+ Matter_Diagnostics_Host_T matter_diagnostics_host_new_port(Matter_Diagnostics_Host_Image_T*,const Matter_Diagnostics_Radio_Port_T*,
+     const Matter_Diagnostics_Interface_T*,uint8_t boot_reason,bool reboot,uint64_t now_ms);
+diff --git a/main/apps/matter/runtime/matter_fabric_host.c b/main/apps/matter/runtime/matter_fabric_host.c
+index df068b1..6da1d74 100644
+--- a/main/apps/matter/runtime/matter_fabric_host.c
++++ b/main/apps/matter/runtime/matter_fabric_host.c
+@@ -151,6 +151,10 @@ static Matter_Result_T rollback(void* u) {
+     Matter_Fabric_Host_T h=u; Matter_Fabric_Host_Image_T i=h->image; Matter_Fabric_View_T* v=&i->data.view;
+     if(h->busy) return MATTER_BUSY;
+     if(h->control.fail_rollback) return MATTER_PORT_ERROR;
++    /* Called again and again while the network is being restored: store once. */
++    if(!i->data.journal && !i->data.previous.index && !v->root_ready && !v->added && !v->pending_index && !v->pase_index && !v->pase_session) {
++        h->update_session=0; return MATTER_OK;
++    }
+     unsigned pending=5;
+     if(i->data.journal) for(unsigned j=0;j<5;++j)
+         if(v->pending_index && v->records[j].index==v->pending_index) pending=j;
+diff --git a/main/apps/matter/runtime/matter_runtime.h b/main/apps/matter/runtime/matter_runtime.h
+index f82b2fc..424a505 100644
+--- a/main/apps/matter/runtime/matter_runtime.h
++++ b/main/apps/matter/runtime/matter_runtime.h
+@@ -20,7 +20,7 @@ typedef struct {
+     Matter_Wifi_Port_T control;
+     Matter_Result_T (*initialize)(void*,const Matter_Wifi_Settings_T*,const Matter_Wifi_Id_T*);
+     Matter_Result_T (*process)(void*,Matter_Wifi_T,uint64_t now_ms);
+-    Matter_Result_T (*observe)(void*,Matter_Wifi_Ap_T*,bool* online);
++    Matter_Result_T (*observe)(void*,Matter_Diagnostics_Link_T*,bool* online);
+ } Matter_Runtime_Wifi_Port_T;
+ /* BDX bytes and artifact operations belong to the application. The sink and
+  * user outlive stop/drain/delete. signed_image binds metadata to the SAME
+diff --git a/main/apps/matter/storage/matter_store_tlv.c b/main/apps/matter/storage/matter_store_tlv.c
+index dbf5716..3546cfa 100644
+--- a/main/apps/matter/storage/matter_store_tlv.c
++++ b/main/apps/matter/storage/matter_store_tlv.c
+@@ -1,6 +1,7 @@
+ #include "matter_store_tlv.h"
+ #include "../matter_compat.h"
+ #include "matter_store_source_internal.h"
++#include "../clusters/matter_wifi_internal.h"
+ #include "../codec/matter_tlv_internal.h"
+ #include <stdlib.h>
+ #include <string.h>
+@@ -17,7 +18,7 @@ typedef struct Field { const char* name; Kind kind; size_t offset,count,stride;
+ #define LAST {NULL,U8,0,0,0,NULL}
+ static const Field id[]={F(Matter_Wifi_Id_T,size,U8),H(Matter_Wifi_Id_T,bytes),LAST};
+ static const Field network[]={O(Matter_Wifi_Network_T,id,id),F(Matter_Wifi_Network_T,credential_size,U8),H(Matter_Wifi_Network_T,credentials),LAST};
+-static const Field settings[]={F(Matter_Wifi_Settings_T,count,U8),F(Matter_Wifi_Settings_T,enabled,BOOL),OA(Matter_Wifi_Settings_T,networks,network,4),LAST};
++static const Field settings[]={F(Matter_Wifi_Settings_T,count,U8),F(Matter_Wifi_Settings_T,enabled,BOOL),OA(Matter_Wifi_Settings_T,networks,network,MATTER_WIFI_NETWORKS),LAST};
+ static const Field wifi[]={O(Matter_Store_Wifi_T,settings,settings),O(Matter_Store_Wifi_T,connected,id),F(Matter_Store_Wifi_T,pending,BOOL),LAST};
+ static const Field target[]={F(Matter_Acl_Target_T,cluster,U32),F(Matter_Acl_Target_T,device_type,U32),F(Matter_Acl_Target_T,endpoint,U16),F(Matter_Acl_Target_T,present,U8),LAST};
+ static const Field entry[]={A(Matter_Acl_Entry_T,subjects,U64,4),OA(Matter_Acl_Entry_T,targets,target,3),F(Matter_Acl_Entry_T,privilege,U8),F(Matter_Acl_Entry_T,auth_mode,U8),F(Matter_Acl_Entry_T,subject_count,U8),F(Matter_Acl_Entry_T,target_count,U8),F(Matter_Acl_Entry_T,subjects_null,BOOL),F(Matter_Acl_Entry_T,targets_null,BOOL),LAST};
+@@ -185,13 +186,17 @@ bool matter_store_source_valid(const Matter_Store_Source_T* d) {
+         (!e->initialized && (e->registers || e->generation || e->raw_mwh[0] || e->raw_mwh[1] || e->total_mwh[0] || e->total_mwh[1]))) return false;
+     for(unsigned i=0;i<2;++i) if(e->raw_mwh[i]<0 || e->raw_mwh[i]>MATTER_EEM_LIMIT || e->total_mwh[i]<0 || e->total_mwh[i]>MATTER_EEM_LIMIT || (e->registers && e->total_mwh[i]!=e->raw_mwh[i])) return false;
+     const Matter_Store_Wifi_T* w=d->wifi;
+-    if(w->settings.count>4 || w->connected.size>32) return false;
++    if(w->settings.count>MATTER_WIFI_NETWORKS || w->connected.size>32) return false;
++#if MATTER_NETWORK_THREAD
++    if(!matter_wifi_settings_valid(&w->settings,&w->connected,MATTER_WIFI_NETWORKS)) return false;
++#else
+     for(unsigned i=0;i<w->settings.count;++i) {
+         const Matter_Wifi_Network_T* n=&w->settings.networks[i]; unsigned z=n->credential_size;
+         if(!n->id.size || n->id.size>32 || !(z==0 || z==5 || (z>=8 && z<=64))) return false;
+         if(z==64) for(unsigned k=0;k<z;++k) if(!((n->credentials[k]>='0' && n->credentials[k]<='9') || (n->credentials[k]>='a' && n->credentials[k]<='f') || (n->credentials[k]>='A' && n->credentials[k]<='F'))) return false;
+         for(unsigned j=0;j<i;++j) if(n->id.size==w->settings.networks[j].id.size && !memcmp(n->id.bytes,w->settings.networks[j].id.bytes,n->id.size)) return false;
+     }
++#endif
+     const Matter_Store_Fabrics_T* f=d->fabrics; const Matter_Fabric_View_T* v=&f->view;
+     for(unsigned i=0;i<5;++i) {
+         const Matter_Ota_Provider_T* p=&d->ota[i];

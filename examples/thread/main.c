@@ -347,9 +347,14 @@ static void alarm_poll(void) {
     }
 }
 
+// ../matter is this program with more work in the loop
+__attribute__((weak)) void app_poll(otInstance *i) {}
+__attribute__((weak)) void app_forget(void) {}
+
 void otPlatReset(otInstance *i) {
     // "factoryreset" empties only one of the two sectors, and an old key may be in the other
     if (!otDatasetIsCommissioned(i)) {
+        app_forget();
         otPlatFlashErase(i, 0);
         otPlatFlashErase(i, 1);
     }
@@ -443,6 +448,7 @@ int main(void) {
         radio_poll();
         alarm_poll();
         console_poll();
+        app_poll(ot);
         cyw_print_log();
     }
 }

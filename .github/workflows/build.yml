@@ -30,6 +30,11 @@ jobs:
           git init -q ../micro-ecc
           git -C ../micro-ecc fetch -q --depth 1 https://github.com/kmackay/micro-ecc 13d27b5c093ff99246b87bad0b4e496afcd5fa41
           git -C ../micro-ecc checkout -q FETCH_HEAD
+      - run: |
+          git init -q ../matter-c
+          git -C ../matter-c fetch -q --depth 1 https://github.com/esp-dev/matter-c 02d521ec4846d6b89a8fae6771eb63d736fc1587
+          git -C ../matter-c checkout -q FETCH_HEAD
+          git -C ../matter-c apply "$PWD/examples/matter/matter-c.patch"
       - run: bash tools/ci.sh ${{ matrix.board }}
         env:
           PICO_SDK_PATH: ${{ github.workspace }}/../pico-sdk
@@ -37,3 +42,4 @@ jobs:
           AVR_ZIGBEE_PATH: ${{ github.workspace }}/../avr-zigbee
           BEARSSL_PATH: ${{ github.workspace }}/../BearSSL
           MICRO_ECC_PATH: ${{ github.workspace }}/../micro-ecc
+          MATTER_C_PATH: ${{ github.workspace }}/../matter-c
