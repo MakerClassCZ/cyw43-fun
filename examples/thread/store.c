@@ -5,10 +5,8 @@
 #include "hardware/sync.h"
 #include <openthread/platform/flash.h>
 
-#define IN_USE 0xbe5cc5eeu  // OpenThread's mark at the start of a sector
-
-// The last sector stays free: on the RP2350 a UF2 file may write there (RP2350-E10)
-#define PLACE(swap) (PICO_FLASH_SIZE_BYTES - (3 - (swap)) * FLASH_SECTOR_SIZE)
+// Below the three sectors that BTstack and the RP2350 (RP2350-E10) may use
+#define PLACE(swap) (PICO_FLASH_SIZE_BYTES - (5 - (swap)) * FLASH_SECTOR_SIZE)
 
 void otPlatFlashInit(otInstance *i) {}
 
@@ -41,11 +39,4 @@ void otPlatFlashWrite(otInstance *i, uint8_t swap, uint32_t at, const void *from
         restore_interrupts(was);
         data += k, at += k, n -= k;
     }
-    // "factoryreset" empties the first sector only, and an old key may be in the second. When
-    // OpenThread changes sectors, it fills the new one before this mark. So nothing after the mark
-    // means that all is to be forgotten
-    uint32_t start[2];
-    otPlatFlashRead(i, 0, 0, start, sizeof start);
-    if (swap == 0 && at == 4 && start[0] == IN_USE && start[1] == ~0u)
-        otPlatFlashErase(i, 1);
 }

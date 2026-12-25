@@ -21,7 +21,7 @@
 #include <openthread/tasklet.h>
 #include <openthread/thread.h>
 #include <openthread/platform/alarm-milli.h>
-#include <openthread/platform/entropy.h>
+#include <openthread/platform/flash.h>
 #include <openthread/platform/logging.h>
 #include <openthread/platform/misc.h>
 #include <openthread/platform/radio.h>
@@ -322,7 +322,7 @@ static void radio_poll(void) {
     otPlatRadioReceiveDone(ot, &f, OT_ERROR_NONE);
 }
 
-// ---- time, chance, reset, log ------------------------------------------------------------------
+// ---- time, reset, log ------------------------------------------------------------------
 
 static bool alarm_on;
 static uint32_t alarm_at;
@@ -347,12 +347,12 @@ static void alarm_poll(void) {
     }
 }
 
-otError otPlatEntropyGet(uint8_t *to, uint16_t n) {
-    chance_get(to, n);
-    return OT_ERROR_NONE;
-}
-
 void otPlatReset(otInstance *i) {
+    // "factoryreset" empties only one of the two sectors, and an old key may be in the other
+    if (!otDatasetIsCommissioned(i)) {
+        otPlatFlashErase(i, 0);
+        otPlatFlashErase(i, 1);
+    }
     watchdog_reboot(0, 0, 10);
     while (true)
         tight_loop_contents();
@@ -428,7 +428,7 @@ int main(void) {
     cyw_check(cyw_wifi_set_mhz(160));
     restart(0);
     while (!chance_start()) {
-        printf("no random numbers\n");
+        printf("random numbers: once more\n");
         sleep_ms(500);
     }
     ot = otInstanceInitSingle();
