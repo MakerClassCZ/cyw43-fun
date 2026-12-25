@@ -1,6 +1,7 @@
 // Wi-Fi frames with the modem of the CYW43439, without its firmware and without microcode. Receives
 // 1 to 54 Mb/s, acknowledges what is for us, sends at 1 Mb/s when the channel is free, and repeats
-// until it is acknowledged. There is no network here: no access point, no encryption.
+// until it is acknowledged. Encrypts with CCMP, the AES of WPA2, if a key was set for the other
+// side. There is no network here, no access point.
 //
 // The MAC puts a frame that comes in into the shared memory while it is still on air. The CPU reads
 // along, so at the end of the frame the checksum is known and the acknowledgement lies ready. The
@@ -8,6 +9,7 @@
 #include <string.h>
 #include "cyw_radio.h"
 #include "frame.h"
+#include "rom.h"
 
 enum {
     BUFFER = 0x100,  // in the shared memory, in 16-bit words
@@ -65,6 +67,76 @@ static bool on_air(uint32_t us) {  // false = it did not get there in this time
     }
     count.sent++;
     return true;
+}
+
+// ---- encryption --------------------------------------------------------------------------------
+// A frame that is encrypted: 24 bytes of header, 8 with its number, the content, 8 that prove it
+
+enum { MAC_HEAD = 24, NUMBER = 8, PROOF = 8 };
+
+static struct {
+    uint8_t address[6];
+    uint32_t schedule[60], rounds;
+    uint8_t number[6];  // of the last frame we sent, highest byte first
+} keys[WLAN_KEYS];
+
+static int key_of(const uint8_t *address) {  // -1 = none
+    for (int i = 0; i < WLAN_KEYS; i++)
+        if (keys[i].rounds && !memcmp(keys[i].address, address, 6))
+            return i;
+    return -1;
+}
+
+static void aes(int k, uint8_t *block) {
+    CYW_ROM(ROM_AES_ENCRYPT, (uint32_t)keys[k].schedule, keys[k].rounds, (uint32_t)block,
+            (uint32_t)block);
+}
+
+// f: header and number are there. Turns `n` bytes of content over, returns if the proof fits.
+// Encrypting writes the proof
+static bool ccm(int k, uint8_t *f, uint32_t n, bool encrypt) {
+    uint8_t mac[16] __attribute__((aligned(4))), a[32] __attribute__((aligned(4))) = {0, 22};
+    uint8_t nonce[13] = {0}, stream[16] __attribute__((aligned(4))), *p = f + MAC_HEAD + NUMBER;
+    memcpy(nonce + 1, f + 10, 6);
+    static const uint8_t order[6] = {7, 6, 5, 4, 1, 0};
+    for (int i = 0; i < 6; i++)
+        nonce[7 + i] = f[MAC_HEAD + order[i]];
+    mac[0] = 0x59, mac[14] = n >> 8, mac[15] = n;
+    memcpy(mac + 1, nonce, 13);
+    a[2] = f[0] & 0x8f, a[3] = f[1] & 0xc7;  // what must not change on the way
+    memcpy(a + 4, f + 4, 18);
+    a[22] = f[22] & 0x0f;
+    aes(k, mac);
+    for (int j = 0; j < 32; j++) {
+        mac[j & 15] ^= a[j];
+        if ((j & 15) == 15)
+            aes(k, mac);
+    }
+    for (uint32_t at = 0, i = 1; at < n; at += 16, i++) {
+        uint32_t m = n - at < 16 ? n - at : 16;
+        stream[0] = 1, stream[14] = i >> 8, stream[15] = i;
+        memcpy(stream + 1, nonce, 13);
+        aes(k, stream);
+        for (uint32_t j = 0; j < m; j++) {
+            uint8_t before = p[at + j];
+            p[at + j] ^= stream[j];
+            mac[j] ^= encrypt ? before : p[at + j];
+        }
+        aes(k, mac);
+    }
+    memset(stream, 0, 16);
+    stream[0] = 1;
+    memcpy(stream + 1, nonce, 13);
+    aes(k, stream);
+    uint8_t other = 0;
+    for (int j = 0; j < PROOF; j++) {
+        uint8_t v = mac[j] ^ stream[j];
+        if (encrypt)
+            p[n + j] = v;
+        else
+            other |= v ^ p[n + j];
+    }
+    return !other;
 }
 
 // ---- receiver ----------------------------------------------------------------------------------
@@ -146,9 +218,8 @@ static int hear(void) {
     if (f[0] == 0xd4)
         return !memcmp(f + 4, me, 6) ? ACK : HEARD;
 
-    // To the Pico go only "action frames" of a maker, 127, to us or to everybody: ESP-NOW
     bytes -= HEAD + 4;
-    if (f[0] != 0xd0 || bytes < 25 || f[24] != 127 || bytes > WLAN_MOST || !(loaded || f[4] & 1))
+    if (f[0] != 0xd0 || bytes < 25 || bytes > WLAN_MOST || !(loaded || f[4] & 1))
         return HEARD;
     static uint8_t last[8];
     uint8_t now[8];
@@ -160,9 +231,23 @@ static int hear(void) {
     }
     memcpy(last, now, 8);
     static wlan_frame_t m;
-    m.us = cyw_time_us(), m.bytes = bytes, m.rate = b[2];
+    m.us = cyw_time_us(), m.rate = b[2];
     memcpy(m.data, f, bytes);
-    cyw_push(frames, &m);
+    int k = loaded ? key_of(f + 10) : -1;
+    bool hidden = f[1] & 0x40;
+    if (hidden || k >= 0) {  // who has a key has to use it
+        if (!hidden || k < 0 || bytes < MAC_HEAD + NUMBER + PROOF + 1 ||
+            !ccm(k, m.data, bytes - MAC_HEAD - NUMBER - PROOF, false)) {
+            count.wrong_key++;
+            return HEARD;
+        }
+        bytes -= NUMBER + PROOF;
+        memmove(m.data + MAC_HEAD, m.data + MAC_HEAD + NUMBER, bytes - MAC_HEAD);
+    }
+    // To the Pico go only "action frames" of a maker, 127, to us or to everybody: ESP-NOW
+    m.bytes = bytes;
+    if (m.data[MAC_HEAD] == 127)
+        cyw_push(frames, &m);
     return HEARD;
 }
 
@@ -196,13 +281,45 @@ CYW_CALL(int, start, const uint8_t address[6], uint32_t channel, int dbm) {
     return e;
 }
 
-// f: from the frame control on, without the checksum. Returns how many times it was on air until it
-// was acknowledged, 0 = never. A frame to everybody goes once and returns 1
+CYW_CALL(void, key, const wlan_key_t *k, uint32_t place) {
+    static const uint8_t none[6];
+    if (place >= WLAN_KEYS)
+        return;
+    memcpy(keys[place].address, k->address, 6);
+    memcpy(keys[place].number, k->first, 6);
+    keys[place].rounds = 0;
+    if (memcmp(k->address, none, 6))
+        keys[place].rounds =
+            CYW_ROM(ROM_AES_KEY_ENCRYPT, (uint32_t)keys[place].schedule, (uint32_t)k->key, 128);
+}
+
+// one block, to make keys out of keys
+CYW_CALL(void, block, const uint8_t key[16], const uint8_t from[16], uint8_t to[16]) {
+    static uint32_t schedule[60];
+    uint32_t rounds = CYW_ROM(ROM_AES_KEY_ENCRYPT, (uint32_t)schedule, (uint32_t)key, 128);
+    CYW_ROM(ROM_AES_ENCRYPT, (uint32_t)schedule, rounds, (uint32_t)from, (uint32_t)to);
+}
+
+// f: from the frame control on, without the checksum. Encrypted if there is a key for the
+// receiver, at most WLAN_MOST - 16 bytes then. Returns how many times it was on air until it was
+// acknowledged, 0 = never. A frame to everybody goes once and returns 1
 CYW_CALL(int, send, const uint8_t f[WLAN_MOST], uint32_t bytes, uint32_t tries) {
     static uint32_t w[(WLAN_MOST + 6) / 4 + 1];
     uint8_t *p = (uint8_t *)w;
-    header(p, bytes + 4);
     memcpy(p + 6, f, bytes);
+    int key = key_of(f + 4);
+    if (key >= 0) {
+        uint8_t *h = p + 6, *u = keys[key].number;
+        for (int i = 5; i >= 0 && !++u[i]; i--) {
+        }
+        memmove(h + MAC_HEAD + NUMBER, h + MAC_HEAD, bytes - MAC_HEAD);
+        h[1] |= 0x40;
+        const uint8_t number[NUMBER] = {u[5], u[4], 0, 0xe0, u[3], u[2], u[1], u[0]};
+        memcpy(h + MAC_HEAD, number, NUMBER);
+        ccm(key, h, bytes - MAC_HEAD, true);
+        bytes += NUMBER + PROOF;
+    }
+    header(p, bytes + 4);
     for (uint32_t k = 1; k <= tries; k++) {
         if (k == 2)
             p[7] |= 8;  // "again"

@@ -3,6 +3,8 @@
 //   a hello                 sends this to everybody
 //   t aabbccddeeff hello    to one board, and says if it was acknowledged
 //   c 6                     channel, 1 to 13
+//   k aabbccddeeff PMK LMK  encrypts what goes to this board and comes from it; two keys of 16
+//                           characters, the same there. Without keys: not any more
 //   s                       my address, and what was on air
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,8 +13,7 @@
 #include "cyw/host.h"
 #include "espnow.h"
 #include "wlan.h"  // made from wlan.c
-
-void espnow_address(uint8_t a[6]);
+#include "bare.h"
 
 static void state(void) {
     uint8_t m[6];
@@ -20,8 +21,9 @@ static void state(void) {
     espnow_address(m);
     cyw_check(wlan_read_count(&c));
     printf("I am %02x%02x%02x%02x%02x%02x, heard %lu frames and %lu broken ones, acknowledged %lu, "
-           "%lu came again, %lu lost\n",
-           m[0], m[1], m[2], m[3], m[4], m[5], c.good, c.bad, c.acknowledged, c.again, espnow_lost);
+           "%lu came again, %lu with a wrong key, %lu lost\n",
+           m[0], m[1], m[2], m[3], m[4], m[5], c.good, c.bad, c.acknowledged, c.again, c.wrong_key,
+           espnow_lost);
 }
 
 static void send(const uint8_t to[6], const char *text) {
@@ -36,6 +38,13 @@ static void send(const uint8_t to[6], const char *text) {
            t);
 }
 
+static bool address(const char *s, uint8_t to[6]) {
+    unsigned long long v = strtoull(s, NULL, 16);
+    for (int i = 0; i < 6; i++)
+        to[i] = v >> (40 - 8 * i);
+    return strcspn(s, " ") == 12;
+}
+
 static void command(char *line) {
     char *rest = line[0] && line[1] ? line + 2 : "";
     switch (line[0]) {
@@ -44,13 +53,19 @@ static void command(char *line) {
         return;
     case 't': {
         uint8_t to[6];
-        char *text = strchr(rest, ' ');
-        unsigned long long v = strtoull(rest, NULL, 16);
-        if (!text || text - rest != 12)
+        if (!address(rest, to) || !rest[12])
             break;
-        for (int i = 0; i < 6; i++)
-            to[i] = v >> (40 - 8 * i);
-        send(to, text + 1);
+        send(to, rest + 13);
+        return;
+    }
+    case 'k': {
+        uint8_t to[6];
+        uint32_t n = strlen(rest);
+        if (!address(rest, to) || (n != 12 && n != 12 + 1 + 16 + 1 + 16))
+            break;
+        const uint8_t *keys = n > 12 ? (const uint8_t *)rest + 13 : NULL;
+        printf(espnow_key(to, keys, keys ? keys + 17 : NULL) ? "%s\n" : "no place left\n",
+               keys ? "encrypted" : "not encrypted");
         return;
     }
     case 'c': {
@@ -64,7 +79,7 @@ static void command(char *line) {
         state();
         return;
     }
-    printf("a TEXT, t ADDRESS TEXT, c CHANNEL, s\n");
+    printf("a TEXT, t ADDRESS TEXT, c CHANNEL, k ADDRESS PMK LMK, s\n");
 }
 
 int main(void) {

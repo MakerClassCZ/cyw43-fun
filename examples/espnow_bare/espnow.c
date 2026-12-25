@@ -6,6 +6,7 @@
 #include "pico/unique_id.h"
 #include "cyw/host.h"
 #include "wlan.h"  // made from wlan.c
+#include "bare.h"
 
 enum { HEAD = 24 + 15, TRIES = 8, DBM = 4 };
 
@@ -19,6 +20,31 @@ void espnow_address(uint8_t a[6]) {  // made from the number of the flash, not o
     pico_get_unique_board_id(&u);
     memcpy(a, u.id + 2, 6);
     a[0] = (a[0] & 0xfc) | 2;
+}
+
+bool espnow_key(const uint8_t to[6], const uint8_t pmk[16], const uint8_t lmk[16]) {
+    static uint8_t used[WLAN_KEYS][6];
+    static const uint8_t none[6];
+    int at = -1;
+    for (int i = WLAN_KEYS - 1; i >= 0; i--)  // its own place, else a free one
+        if (!memcmp(used[i], none, 6) && (at < 0 || memcmp(used[at], to, 6)))
+            at = i;
+        else if (!memcmp(used[i], to, 6))
+            at = i;
+    if (at < 0)
+        return false;
+    wlan_key_t k = {0};
+    if (lmk) {
+        cyw_check(wlan_block(pmk, lmk, k.key));
+        memcpy(k.address, to, 6);
+        // Random after every start: a number must not come twice with the same key
+        uint64_t first = get_rand_64();
+        memcpy(k.first, &first, 6);
+        k.first[0] &= 0x7f;  // far from the end
+    }
+    memcpy(used[at], k.address, 6);
+    cyw_check(wlan_key(&k, at));
+    return true;
 }
 
 uint32_t espnow_start(uint32_t channel) {
