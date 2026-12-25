@@ -342,6 +342,8 @@ static void alarm_poll(void) {
     }
 }
 
+// The random numbers of pico-sdk, which are not made for cryptography. A product needs a better
+// source: Thread makes keys and challenges from them.
 otError otPlatEntropyGet(uint8_t *to, uint16_t n) {
     while (n) {
         uint64_t r = get_rand_64();

@@ -1,5 +1,5 @@
-// For tests/board.py: the parts of cyw_radio.h that the monitor does not use. Plays without
-// cyw_radio_power(), so nothing worth mentioning leaves the antenna.
+// For tests/board.py and tests/air.py: the parts of cyw_radio.h that the monitor does not use.
+// Only on_air() sets the power; without it nothing worth mentioning leaves the antenna.
 #include <math.h>
 #include "cyw_radio.h"
 CYW_SHARED(uint32_t, seen[8192]);

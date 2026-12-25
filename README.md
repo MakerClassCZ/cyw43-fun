@@ -255,7 +255,7 @@ lwIP, BearSSL and micro-ecc were built like this for an HTTPS client that runs i
 - Tuning from 2390 to 2500 MHz, gain by hand or automatic, a narrow filter for signals up to about 2 MHz wide, signal strength.
 - `cyw_radio_capture()` records 410 us at 20 MS/s and can stop at an event such as the start of a Wi-Fi frame.
 - `cyw_radio_listen()` lets a ring of 205 us run at 40 MS/s without a break. Your program reads what it needs meanwhile, also at 160 MHz only a part of it.
-- `cyw_radio_play_...()` transmits your own samples at 40 MS/s, about -4 to 10 dBm. From pieces of 1 us the CPU can put together a signal of any length.
+- `cyw_radio_play_...()` transmits your own samples at 40 MS/s, about -4 to 10 dBm (measured on one board). From pieces of 1 us the CPU can put together a signal of any length.
 
 Good to know:
 
@@ -267,7 +267,7 @@ Good to know:
 Everything about a protocol is in the examples, not in the library:
 
 - **`examples/ieee802154`**: the radio of Thread and Zigbee in the chip. It receives, answers frames for its own address after 192 us, waits for a free channel, sends and repeats. The program for the Pico shows what it hears on USB and sends text to another board; the commands are at the top of `main.c`. Take `radio.c` and `frame.h` for your own project. It has no encryption, that belongs to the layers above.
-- **`examples/thread`**: a Thread device with [OpenThread](https://github.com/openthread/openthread). OpenThread runs in the Pico and uses the radio above. It joins a network you already have, as Thread 1.1, is never a router, and forgets the network at a reset. It is only built if you say where OpenThread is: `-DOPENTHREAD_PATH=/path/to/openthread`. Tested with its commit b678a4f63.
+- **`examples/thread`**: a Thread device with [OpenThread](https://github.com/openthread/openthread). OpenThread runs in the Pico and uses the radio above. It joins a network you already have, as Thread 1.1, is never a router, and forgets the network at a reset. Its random numbers come from pico-sdk and are not made for cryptography, so it is for experiments, not for a product. It is only built if you say where OpenThread is: `-DOPENTHREAD_PATH=/path/to/openthread`. Tested with its commit b678a4f63.
 - **`examples/sdr`**: a receiver for SDR programs, 250 000 samples a second without a gap. Start `python examples/sdr/rtl_tcp.py PORT`, and choose the source RTL-TCP at 127.0.0.1 in SDR++, GNU Radio or others. Two boards on one USB hub lose samples, as one takes half of what USB can carry.
 
 ## Look around from Python
