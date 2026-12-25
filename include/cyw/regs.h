@@ -9,6 +9,8 @@
 #define CC_GPIO_OUT              0x18000064u
 #define CC_GPIO_OE               0x18000068u
 #define CC_GPIO_CONTROL          0x1800006cu
+#define CC_PIN_GROUP             0x18000c40u
+#define CC_PIN_FUNCTION          0x18000e00u
 #define CC_BT_CTRL               0x18000c7cu
 #define   CC_BT_CTRL_AWAKE_M           0x100u
 #define   CC_BT_CTRL_FW_READY_M        0x1000000u

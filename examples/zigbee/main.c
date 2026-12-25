@@ -24,6 +24,8 @@ enum { ON_OFF = 6 };  // the cluster of switches and lights
 static uint8_t on;
 
 static void led(uint32_t lit) {  // it hangs on pin 0 of the Wi-Fi chip
+    cyw_w32(CC_PIN_GROUP, 0);
+    cyw_w32(CC_PIN_FUNCTION, (cyw_r32(CC_PIN_FUNCTION) & ~0xfu) | 1);  // connect it to the GPIO registers
     cyw_w32(CC_GPIO_CONTROL, cyw_r32(CC_GPIO_CONTROL) & ~1u);
     cyw_w32(CC_GPIO_OUT, (cyw_r32(CC_GPIO_OUT) & ~1u) | lit);
     cyw_w32(CC_GPIO_OE, cyw_r32(CC_GPIO_OE) | 1);

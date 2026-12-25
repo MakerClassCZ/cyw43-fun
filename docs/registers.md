@@ -83,6 +83,8 @@ Direct: `cyw_r32()` on the host, `REG32()` in the chip.
 | 0x18000064 | `CC_GPIO_OUT` |  |  | output level | measured | PicoPad; brcmsmac |
 | 0x18000068 | `CC_GPIO_OE` |  |  | output enable | measured | PicoPad; brcmsmac |
 | 0x1800006c | `CC_GPIO_CONTROL` |  |  | who drives the pin; 0 = the two registers above | public | brcmsmac |
+| 0x18000c40 | `CC_PIN_GROUP` |  |  | which 8 pins CC_PIN_FUNCTION is about: 0 = pins 0 to 7, 1 = the next ones | measured | Pico 2 W; bcmdhd (gci_indirect_addr) |
+| 0x18000e00 | `CC_PIN_FUNCTION` |  |  | what the pins are connected to, 4 bits per pin; 1 = the GPIO registers. After a reset it is 0 and the LED stays dark, whatever the GPIO registers say | measured | Pico 2 W; bcmdhd (gci_chipctrl) |
 | 0x18000c7c | `CC_BT_CTRL` | 8 | AWAKE | the Bluetooth firmware is awake | public | cybt_shared_bus of pico-sdk; PicoPad |
 | 0x18000c7c | `CC_BT_CTRL` | 24 | FW_READY | the Bluetooth firmware runs, about 0.29 s after its start | public | cybt_shared_bus of pico-sdk; PicoPad |
 | 0x18000d68 | `CC_BT_BUFFER` |  |  | address of the packet buffer in the Wi-Fi RAM; write it before the Bluetooth firmware starts | public | cybt_shared_bus of pico-sdk; PicoPad |

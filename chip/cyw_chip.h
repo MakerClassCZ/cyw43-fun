@@ -210,13 +210,20 @@ enum {
     CYW_USB_POWER = 2,  // input: high = the board is powered from USB
 };
 
+static inline void cyw_pin_connect(uint32_t pin) {  // to the GPIO registers; after a reset it is not
+    REG32(CC_PIN_GROUP) = 0;
+    REG32(CC_PIN_FUNCTION) = (REG32(CC_PIN_FUNCTION) & ~(0xfu << 4 * pin)) | 1u << 4 * pin;
+}
+
 static inline void cyw_pin_out(uint32_t pin, bool high) {
+    cyw_pin_connect(pin);
     REG32(CC_GPIO_CONTROL) &= ~(1u << pin);  // the pin belongs to the program
     REG32(CC_GPIO_OUT) = (REG32(CC_GPIO_OUT) & ~(1u << pin)) | (uint32_t)high << pin;
     REG32(CC_GPIO_OE) |= 1u << pin;
 }
 
 static inline bool cyw_pin_in(uint32_t pin) {
+    cyw_pin_connect(pin);
     return REG32(CC_GPIO_IN) >> pin & 1;
 }
 #endif
