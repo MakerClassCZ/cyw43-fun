@@ -347,7 +347,7 @@ def main():
     p.add_argument("--wifi", action="store_true", help="next to the Wi-Fi firmware")
     p.add_argument("--stack", type=int, default=4096, help="bytes, only with --wifi")
     p.add_argument(
-        "--radio", metavar="PICO_SDK", help="with the receiver; needs the path of pico-sdk"
+        "--radio", metavar="PICO_SDK", help="with the radio; needs the path of pico-sdk"
     )
     p.add_argument("--option", action="append", default=[], help="for the compiler, --option=-O3")
     p.add_argument("--include", action="append", default=[], help="folder with headers")
@@ -359,7 +359,7 @@ def main():
     p.add_argument("--c", action="store_true", help="also write NAME.c and NAME.h for the host")
     a = p.parse_args()
     if a.bt and a.radio:
-        p.error("the receiver belongs to the Wi-Fi CPU, not to a program for the Bluetooth CPU")
+        p.error("the radio belongs to the Wi-Fi CPU, not to a program for the Bluetooth CPU")
 
     if a.wifi and (a.bt or a.radio):
         p.error("WIFI does not go together with BT or RADIO: the firmware uses the radio itself")

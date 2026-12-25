@@ -17,9 +17,10 @@ typedef enum {
     CYW_E_NOT_RUNNING = -13,  // cyw_run() was not called for this program, or it was stopped
     CYW_E_BUSY = -14,         // the program still works on the call before
     CYW_E_RANGE = -15,        // outside of the array
-    CYW_E_ROM = -16,          // a chip with another ROM, the receiver is not known there
-    CYW_E_RADIO = -17,        // the receiver did not start; cyw_print_log() says at which step
+    CYW_E_ROM = -16,          // a chip with another ROM, the radio is not known there
+    CYW_E_RADIO = -17,        // the radio did not start; cyw_print_log() says at which step
     CYW_E_TUNE = -18,         // the oscillator did not lock on this frequency
     CYW_E_NOT_STARTED = -19,  // _wait without the _start of the same function
     CYW_E_BUS = -20,          // no data came over the bus; cyw_up() cures it
+    CYW_E_BAND = -21,         // no transmitting here: the carrier has to be from 2400 to 2483 MHz
 } cyw_err_t;

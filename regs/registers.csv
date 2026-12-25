@@ -65,7 +65,7 @@ SOCSRAM,0x034,PATCH_LINE,,,content of the line,code,firmware 0x16ff4
 SOCSRAM,0x044,BANK_PDA,,,power-down of the selected bank; 0 = keeps running,public,cyw43-driver
 MAC,0x120,CONTROL,,,MAC control; 0x04000400 after reset,code,rom 0x84d844
 MAC,0x128,INTSTATUS,0,SUSPENDED,the MAC microcode has stopped itself,code,rom 0x84ff44
-MAC,0x130,SAMPLE_ADDR,,,"byte address in the sample memory (32 KB, normally MAC templates and transmit queues)",measured,PicoPad
+MAC,0x130,SAMPLE_ADDR,,,"byte address in the sample memory (8192 words, normally MAC templates and transmit queues). The capture and the player share it",measured,PicoPad
 MAC,0x134,SAMPLE_DATA,,,"a read returns one word and moves the address on; 15.6 to 20 CPU cycles",measured,PicoPad
 MAC,0x1e0,CLOCK,1,REQ,ask for the fast clock,measured,PicoPad; rom 0x84d57c
 MAC,0x1e0,CLOCK,17,ON,the MAC has the fast clock,measured,PicoPad; rom 0x84d57c
@@ -78,13 +78,16 @@ MAC,0x3fe,PHY_DATA,,,its value,measured,PicoPad; rom 0x86bf78
 MAC,0x492,CAPTURE,1,ON_A,"capture into the sample memory, set with ON_B",measured,PicoPad
 MAC,0x492,CAPTURE,4,ON_B,"capture into the sample memory, set with ON_A",measured,PicoPad
 MAC,0x492,CAPTURE,5,ONCE,1 = stop at the end; 0 = go round,measured,PicoPad
-MAC,0x492,CAPTURE,12:11,PLAY,plays the memory back = TRANSMITS. Keep 0,guess,not tried
+MAC,0x492,CAPTURE,11,PLAY,"with ON_A: the sample memory from PLAY_START to PLAY_END goes to the transmitter, round and round, once PHY_PLAY is on. Write 0 to the register before",measured,"PicoPad, Pico 2 W; idea from nexmon and Schulz 2018"
+MAC,0x492,CAPTURE,12,PLAY_ONCE,"with PLAY: play once",guess,"nexmon for BCM4339, not tried"
 MAC,0x4f0,PHY_PLL,5,REQ,PLL for the PHY on,measured,PicoPad; rom 0x84e600
 MAC,0x4f0,PHY_PLL,6,CAPTURE,set for a capture,measured,PicoPad
 MAC,0x4f0,PHY_PLL,13,ON,the PLL runs,measured,PicoPad; rom 0x84e600
 MAC,0x552,CAPTURE_START,,,first word of the capture,measured,PicoPad
 MAC,0x554,CAPTURE_END,,,last word,measured,PicoPad
 MAC,0x556,CAPTURE_POS,,,word written last; the oldest sample is the one after it,measured,PicoPad
+MAC,0x55a,PLAY_START,,,"first word to play; used when the player jumps back",measured,"PicoPad; name from nexmon"
+MAC,0x55c,PLAY_END,,,"last word to play; compared all the time. For a jump write this one first, then PLAY_START",measured,"PicoPad; name from nexmon"
 MAC,0x690,IFS_STATUS,8,TX_BUSY,a transmission runs,code,rom 0x86d194
 MAC,0x6b4,ANT_A,1:0,WIFI,"with ANT_B: the antenna shared with Bluetooth goes to Wi-Fi. Without it signals are 23 dB weaker",measured,PicoPad
 MAC,0x6b8,ANT_B,7:6,WIFI,see ANT_A,measured,PicoPad
@@ -102,27 +105,46 @@ PHY,0x486,POWER_II_LO,,,sum of I*I; a result,measured,PicoPad; rom 0x872e5c
 PHY,0x487,POWER_II_HI,,,sum of I*I; a result,measured,PicoPad; rom 0x872e5c
 PHY,0x488,POWER_QQ_LO,,,sum of Q*Q; a result,measured,PicoPad; rom 0x872e5c
 PHY,0xa9a,POWER_QQ_HI,,,sum of Q*Q; a result,measured,PicoPad; rom 0x872e5c
+PHY,0x439,TX_DAC,10:7,GAIN,transmit gain of the converter; 7,measured,"Pico 2 W; rom 0x873514"
+PHY,0x43a,TX_MANUAL,6,DAC,use TX_DAC,code,rom 0x873514
+PHY,0x49c,PLAYER,0,ON,"1 while samples are played; the transmitter stays on until it is 0. The write only works with the next access to the PHY",measured,"PicoPad, Pico 2 W; rom 0x86ea6c, list 0x89dc12"
 PHY,0x4b0,MANUAL_A,12,SWITCH,use GAIN_FRONT SWITCH,measured,PicoPad; rom 0x872534
+PHY,0x4b0,MANUAL_A,7,TX,"use TX_GAIN_A and TX_GAIN_B",code,rom 0x873514
 PHY,0x4b0,MANUAL_A,10,LNA2,use GAIN_FRONT LNA2,measured,PicoPad; rom 0x872534
 PHY,0x4b0,MANUAL_A,2:0,DC,use the manual DC offset,code,rom 0x87000c
 PHY,0x4b1,GAIN_FRONT,15,SWITCH,input switch,measured,PicoPad; rom 0x872484
 PHY,0x4b1,GAIN_FRONT,13:11,LNA2,6 dB a step,measured,PicoPad; rom 0x872484
+PHY,0x4b5,TX_GAIN_A,7:0,GM,transmit gain; 0x7f,measured,"Pico 2 W; rom 0x873514"
+PHY,0x4b5,TX_GAIN_A,15:8,PGA,transmit gain; 0x7f,measured,"Pico 2 W; rom 0x873514"
 PHY,0x4f9,MANUAL_B,7,LNA1,use GAIN_LNA1,measured,PicoPad; rom 0x872534
 PHY,0x4fa,GAIN_LNA1,11:8,STEP,6 dB a step,measured,PicoPad; rom 0x872484
+PHY,0x4fb,TX_GAIN_B,7:0,PAD,transmit gain; 0xff,measured,"Pico 2 W; rom 0x873514"
+PHY,0x4fb,TX_GAIN_B,15:8,PA,transmit gain; 0x20. More distorts the signal,measured,"Pico 2 W; rom 0x873514"
 PHY,0x53c,GAIN_MID,3:0,GM,"mixer stage, 6 dB: 0, 1, 3",measured,PicoPad; rom 0x872484
 PHY,0x53c,GAIN_MID,12:9,TIA,"3 dB a step, 0 to 11",measured,PicoPad; rom 0x872484
 PHY,0x53d,MANUAL_C,0,GM,use GAIN_MID GM,measured,PicoPad; rom 0x872534
 PHY,0x53d,MANUAL_C,3,TIA,use GAIN_MID TIA,measured,PicoPad; rom 0x872534
+PHY,0x547,PLAY,0,ON,"1 = the player of the MAC sends its samples, 40 MS/s. Bit 1 is always 1",measured,"PicoPad, Pico 2 W"
 PHY,0x631,DIG_FILTER,,,"bits 2 and 4: digital high-pass, possibly",guess,rom 0x872a24
+PHY,0x63f,TONE,0,START,"start of the PHY's own player: up to 256 samples from table 0x15",measured,"PicoPad; rom 0x872334, 0x86ea6c"
+PHY,0x63f,TONE,1,STOP,stop of it,measured,"PicoPad; rom 0x86eb6c"
+PHY,0x63f,TONE,2,DOUBLE,plays with 80 MS/s,measured,Pico W
+PHY,0x640,TONE_LOOPS,,,loops minus 1; 0xffff = endless,code,"rom 0x872334; name from brcmsmac"
+PHY,0x641,TONE_WAIT,,,wait between the loops,code,"rom 0x872334; name from brcmsmac"
+PHY,0x642,TONE_COUNT,7:0,LAST,samples minus 1,code,"rom 0x872334; name from brcmsmac"
 PHY,0x657,SFO_A,11:0,RATIO,0.8 f / 2 rounded; f in MHz,measured,PicoPad channels 1-11; rom 0x8733d4
 PHY,0x658,SFO_B,,,0x500000 / f / 2 rounded,measured,PicoPad channels 1-11; rom 0x8733d4
+PHY,0x6d6,PLAY_SOURCE,1:0,WHAT,0 while samples are played; 1 when stopped,code,"rom 0x86ea6c, 0x86eb6c"
 PHY,0x6da,CLOCKS,13,CAPTURE,clock of the capture,measured,PicoPad
 PHY,0x6da,CLOCKS,8,POWER_A,clock of the power measurement,code,rom 0x871060
 PHY,0x6da,CLOCKS,5,POWER_B,clock of the power measurement,code,rom 0x871060
+PHY,0x6da,CLOCKS,3,PLAY_A,clock of the player,code,"rom 0x86ea6c, list 0x89dc12"
+PHY,0x6da,CLOCKS,7,PLAY_B,"clock of the player, set with bit 15",code,"rom 0x872334, list 0x89dc12"
+PHY,0x6da,CLOCKS,15,PLAY_C,see PLAY_B,code,"rom 0x872334, list 0x89dc12"
 PHY,0x7d0,CAP_CONTROL,0,ON,capture block on,measured,PicoPad
 PHY,0x7d0,CAP_CONTROL,1,CLEAR,pulse: clears its state,measured,PicoPad
-PHY,0x7d1,CAP_SOURCE,5:0,WHAT,"8 = I in the low half, Q in the high half, 13 bits signed each. 1 and 2 = other signals, unknown",measured,PicoPad
-PHY,0x7d1,CAP_SOURCE,13:12,RATE,"0 and 3 = 20 MS/s; 1 and 2 = 80 and 40, but only repeats samples",measured,PicoPad
+PHY,0x7d1,CAP_SOURCE,5:0,WHAT,"8 = 20 MS/s, I in bits 12:0, Q in 28:16, less within 0.5 MHz of the middle. 1 = 40 MS/s, I in 12:0, Q in 25:13, no gap in the middle. 37 = what goes to the transmitter, 80 MS/s, Q in 12:0, I in 25:13",measured,"PicoPad, Pico W"
+PHY,0x7d1,CAP_SOURCE,13:12,RATE,"0 = that of the source, 1 = 80, 2 = 40, 3 = 20 MS/s. Samples are repeated or left out, not averaged",measured,"PicoPad, Pico W"
 PHY,0x7d4,CAP_EVENTS,4:0,START,event that starts the capture; 0x12 = at once,measured,PicoPad
 PHY,0x7d4,CAP_EVENTS,9:5,STOP,"event that stops it, 0 = none; list below",measured,PicoPad
 PHY,0x7d4,CAP_EVENTS,15,ONE,always 1,code,read only
@@ -146,6 +168,7 @@ PHY,0x984,RESAMPLE_B_HI,,,same value again,measured,PicoPad channels 1-11; rom 0
 PHY,0x985,RESAMPLE_B_LO,,,same value again,measured,PicoPad channels 1-11; rom 0x873ce0
 PHY,0x986,RATIO_F,,,"f / gcd(f, 1920)",measured,PicoPad channels 1-11; rom 0x873ce0
 PHY,0x987,RATIO_2,,,2,code,rom 0x873ce0
+PHY,0x9a5,TABLE_ACCESS,1,ON,"set around reads and writes of PHY tables. If it stays set, the transmitter often does not start and capture source 1 runs twice as fast",measured,"PicoPad; rom 0x8721cc, 0x874960"
 PHY,0x9ac,GAIN_DIG,0,MANUAL,use STEP,measured,PicoPad; rom 0x872534
 PHY,0x9ac,GAIN_DIG,9:6,STEP,digital gain; 3 dB a step,measured,PicoPad; rom 0x872484
 PHY,0x9ad,RATE_FRACTION,,,"fraction of f / 5, 16 bits",measured,PicoPad; rom 0x8723e0
@@ -162,14 +185,19 @@ RADIO,0x4f,LO_LO,,,bits 15:0,measured,PicoPad; rom 0x8714e4
 RADIO,0x51,VCO_RESET,0,RUN,0 then 1 before the calibration,measured,PicoPad; rom 0x8720a4
 RADIO,0x55,LO_MHZ,,,frequency in MHz,measured,PicoPad
 RADIO,0x65,LO_STATUS,0,LOCKED,the oscillator is locked,measured,PicoPad; rom 0x8714e4
-RADIO,0x72,LOWPASS,,,"analog low-pass, 0x72 to 0x77. By its name in the ROM for transmitting",code,rom 0x8719a8
+RADIO,0x72,LOWPASS,,,"analog low-pass of the transmitter, 0x72 to 0x77. No effect on what is received",measured,"PicoPad; rom 0x8719a8"
 RADIO,0x8a,VCO_CAL,8,ON,oscillator calibration,measured,PicoPad; rom 0x8720a4
 RADIO,0x91,RC_CAL,0,DONE,RC calibration finished,code,rom 0x871b28
 RADIO,0xa0,VCO_CAL_B,9:8,ON,oscillator calibration,measured,PicoPad; rom 0x8720a4
-RADIO,0xa9,TIA_TABLE_A,,,"0xa9 to 0xdc: feedback of the TIA for each gain, possibly",guess,rom 0x871fe0
-RADIO,0xdd,TIA_TABLE_B,,,0xdd to 0x114: the same,guess,rom 0x871fe0
+RADIO,0xa9,TIA_C_A,,,"0xa9 to 0xb5: capacitor of the TIA for GAIN_MID TIA 0 to 12. 0xb6 and 0xc3 start two more rows like it",code,rom 0x871fe0
+RADIO,0xca,TIA_C_7,,,"the one for TIA 7 in the third row; 0x20, with 0x70 the filter is narrow",measured,"PicoPad, Pico W"
+RADIO,0xd7,TIA_2_7,,,"second stage of the TIA for TIA 7, row 0xd0 to 0xdc; 0x40, narrow 0x20. 0 = no signal",measured,"PicoPad, Pico W"
+RADIO,0xdd,TIA_R,,,"0xdd to 0xe9: resistor of the TIA for each step",code,rom 0x871fe0
+RADIO,0xe4,TIA_R_7,,,"the one for TIA 7; 0x5a, narrow 0x1a. 0 = no signal",measured,"PicoPad, Pico W"
 PHYTAB,0x0d,TAB_GAIN,,,"76 words: [21] switch, [20:17] LNA1, [16:14] LNA2, [13:7] line of TAB_GAIN2",code,rom 0x8902b0
 PHYTAB,0x12,TAB_GAIN2,,,"96 words: [3:0] GM, [10:7] TIA, [22:19] digital",code,rom 0x8903e0
+PHYTAB,0x15,TAB_TONE,,,"256 words for the player of the PHY: I in bits 19:10, Q in 9:0",measured,"PicoPad; rom 0x86ea6c"
+PHYTAB,0x00,TAB_TX,,,"16 bits each; 0x63 and 0x73 = digital transmit gain, 200 = the most that is useful",measured,"Pico 2 W; rom 0x873514"
 BT,0x204164,HOOK,,,"RAM: function pointer, called by the ROM in its idle loop when not 0; starts firmware and programs",measured,cybt_shared_bus of pico-sdk; PicoPad
 BT,0x320000,CLOCK,3:0,DIV,"CPU clock: 0 = 48 MHz, 1 = 32, 2 = 24, 3 = 16, 4 = 12, 5 = 6, 6 = 4, 7 = 1; 8 to 15 = 24",measured,PicoPad
 BT,0x320004,CLOCK_SOURCE,0,PLL,"1 = PLL, 0 = crystal",code,ROM

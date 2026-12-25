@@ -10,7 +10,7 @@
 #       builds a program for the chip and makes it a library `name` with the header name.h
 #         BT       for the Bluetooth CPU instead of the Wi-Fi CPU
 #         WIFI     next to the Wi-Fi firmware, needs cyw_wifi; STACK is 4096 if you do not say
-#         RADIO    with the receiver, cyw_radio.h
+#         RADIO    with the radio, cyw_radio.h
 #         OPTIONS  for the compiler
 #         INCLUDES folders with headers
 #         HEADERS  types that both sides use, for structures in CYW_CALL() and CYW_SHARED()

@@ -1,6 +1,6 @@
-// The 2.4 GHz receiver of the CYW43439 without the Wi-Fi firmware: starts it with the code in the
-// chip's ROM, tunes, sets the gain and records raw samples. Receive only, nothing here transmits.
-// Add RADIO to cyw_add_program().
+// The 2.4 GHz radio of the CYW43439 without the Wi-Fi firmware: starts it with the code in the
+// chip's ROM, tunes, sets the gain, records raw samples and sends samples of your own.
+// Nothing is transmitted before cyw_radio_play_on(). Add RADIO to cyw_add_program().
 #pragma once
 #include "cyw_chip.h"
 #include "rom.h"
@@ -8,7 +8,8 @@ extern uint32_t cyw_phy[];  // first argument of the ROM functions named "phy"
 
 // Is this the ROM the addresses in rom.h were read from? Also turns the ROM patches off.
 bool cyw_rom_ok(void);
-// CYW_OK, CYW_E_ROM or CYW_E_RADIO. Leaves the receiver on channel 6 with automatic gain. About 10 ms.
+// CYW_OK, CYW_E_ROM or CYW_E_RADIO. Leaves the receiver on channel 6 with automatic gain. About 10
+// ms.
 int cyw_radio_start(void);
 
 // us until the oscillator locked, or CYW_E_TUNE. Reception was checked from 2390 to 2500
@@ -17,9 +18,14 @@ int cyw_radio_tune(uint32_t mhz);
 enum { CYW_RADIO_GAIN_MAX = 32 };  // 3 dB a step, about -8 to 88 dB
 
 void cyw_radio_gain(uint32_t step);
+// The same with a narrow filter, for signals up to about 2 MHz wide: it takes away 12 dB more than
+// the normal one at 3 MHz from the middle, 16 at 5, 20 at 9. Step 0 to 7, 3 dB each.
+// The input stays at its full gain in all of them, so very strong signals are distorted.
+// cyw_radio_gain() and cyw_radio_gain_auto() switch it off.
+void cyw_radio_gain_narrow(uint32_t step);
 void cyw_radio_gain_auto(void);
-// Strength of what it hears now: 16 * mean of I*I + Q*Q over count samples (up to 65535). 0 = less than
-// it can resolve: use more gain or more samples
+// Strength of what it hears now: 16 * mean of I*I + Q*Q over count samples (up to 65535). 0 = less
+// than it can resolve: use more gain or more samples
 uint32_t cyw_radio_level(uint32_t count);
 
 // The antenna is shared. While Wi-Fi has it (after cyw_radio_start()), the Bluetooth firmware hears
@@ -37,8 +43,8 @@ enum { CYW_RADIO_RING = 8192, CYW_RADIO_NO_EVENT = 0 };
 // Records round and round; stops `after` samples after the event. Events: docs/registers.md
 void cyw_radio_capture(uint32_t event, uint32_t after);
 bool cyw_radio_capture_busy(void);
-void cyw_radio_capture_stop(void);        // the samples may only be read after this
-uint32_t cyw_radio_capture_oldest(void);  // position in the ring, 0 to 8191
+void cyw_radio_capture_stop(void);
+uint32_t cyw_radio_capture_oldest(void);                        // position in the ring, 0 to 8191
 void cyw_radio_samples(uint32_t at, uint32_t n, uint32_t *to);  // about 17 cycles a sample; wraps
 
 static inline int cyw_radio_i(uint32_t w) {
@@ -48,3 +54,67 @@ static inline int cyw_radio_i(uint32_t w) {
 static inline int cyw_radio_q(uint32_t w) {
     return (int32_t)(w << 3) >> 19;
 }
+
+// ---- Listening without a break -----------------------------------------------------------------
+// The ring can be read while it goes on. cyw_radio_listen() lets it run at 40 MS/s, 205 us long,
+// and these samples have no gap in the middle. Q sits elsewhere in the word: use cyw_radio_i40()
+// and cyw_radio_q40(). The CPU cannot read all of it: a sample from any place takes about 30
+// cycles, the next one after it 15, and 160 MHz are 4 cycles a sample. So pick those you need.
+// About half of the 30 cycles is waiting. It is free for your work between writing the address of
+// the next sample to MAC_SAMPLE_ADDR (4 * place) and reading MAC_SAMPLE_DATA.
+void cyw_radio_listen(void);
+
+static inline uint32_t cyw_radio_newest(void) {  // where the last one was written, 0 to 8191
+    return REG16(MAC_CAPTURE_POS);
+}
+
+static inline uint32_t cyw_radio_sample(uint32_t at) {
+    REG32(MAC_SAMPLE_ADDR) = at % CYW_RADIO_RING * 4;
+    return REG32(MAC_SAMPLE_DATA);
+}
+
+static inline int cyw_radio_i40(uint32_t w) {
+    return (int32_t)(w << 19) >> 19;
+}
+
+static inline int cyw_radio_q40(uint32_t w) {
+    return (int32_t)(w << 6) >> 19;
+}
+
+// ---- Transmitting ------------------------------------------------------------------------------
+// Plays samples, 40 MS/s, from the same memory that the ring uses, so not both at once:
+//     cyw_radio_power(0);                          // after cyw_radio_start()
+//     cyw_radio_play_load(0, 40, samples);         // also ends a capture
+//     cyw_radio_play_on(0, 39);                    // CYW_OK or CYW_E_BAND
+//     cyw_radio_play_start();                      // on air
+//     cyw_wait_us(100);                            // round and round
+//     cyw_radio_play_off();                        // then cyw_radio_listen() again
+// What you send, how strong, how long and where has to be allowed in your country. The only check
+// here is that the carrier lies between 2400 and 2483 MHz.
+
+// About -4 to 10 dBm for samples of CYW_RADIO_FULL. Compared with an ESP32-C5 beside it, on one
+// board
+void cyw_radio_power(int dbm);
+
+enum { CYW_RADIO_FULL = 950 };  // length of the vector I, Q
+
+static inline uint32_t cyw_radio_word(int i, int q) {  // a sample to play
+    return (uint32_t)i << 16 | (q & 0xffff);
+}
+
+void cyw_radio_play_load(uint32_t at, uint32_t n, const uint32_t *samples);
+// Transmitter on, about 11 us. It will play the words first to last
+int cyw_radio_play_on(uint32_t first, uint32_t last);
+
+static inline void cyw_radio_play_start(void) {
+    phy_w(PHY_PLAY, 3);
+}
+
+// Goes on at `first` after the word `last`, without a gap. `last` belongs to what plays now, so
+// call it while that plays: from pieces of 1 us the CPU can put together a signal of any length
+static inline void cyw_radio_play_next(uint32_t last, uint32_t first) {
+    REG16(MAC_PLAY_END) = last;
+    REG16(MAC_PLAY_START) = first;
+}
+
+void cyw_radio_play_off(void);

@@ -130,7 +130,7 @@ Direct, after `cyw_radio_start()`. Before it the core is in reset and an access 
 |---|---|---|---|---|---|---|
 | 0x18001120 | `MAC_CONTROL` |  |  | MAC control; 0x04000400 after reset | code | rom 0x84d844 |
 | 0x18001128 | `MAC_INTSTATUS` | 0 | SUSPENDED | the MAC microcode has stopped itself | code | rom 0x84ff44 |
-| 0x18001130 | `MAC_SAMPLE_ADDR` |  |  | byte address in the sample memory (32 KB, normally MAC templates and transmit queues) | measured | PicoPad |
+| 0x18001130 | `MAC_SAMPLE_ADDR` |  |  | byte address in the sample memory (8192 words, normally MAC templates and transmit queues). The capture and the player share it | measured | PicoPad |
 | 0x18001134 | `MAC_SAMPLE_DATA` |  |  | a read returns one word and moves the address on; 15.6 to 20 CPU cycles | measured | PicoPad |
 | 0x180011e0 | `MAC_CLOCK` | 1 | REQ | ask for the fast clock | measured | PicoPad; rom 0x84d57c |
 | 0x180011e0 | `MAC_CLOCK` | 17 | ON | the MAC has the fast clock | measured | PicoPad; rom 0x84d57c |
@@ -143,13 +143,16 @@ Direct, after `cyw_radio_start()`. Before it the core is in reset and an access 
 | 0x18001492 | `MAC_CAPTURE` | 1 | ON_A | capture into the sample memory, set with ON_B | measured | PicoPad |
 | 0x18001492 | `MAC_CAPTURE` | 4 | ON_B | capture into the sample memory, set with ON_A | measured | PicoPad |
 | 0x18001492 | `MAC_CAPTURE` | 5 | ONCE | 1 = stop at the end; 0 = go round | measured | PicoPad |
-| 0x18001492 | `MAC_CAPTURE` | 12:11 | PLAY | plays the memory back = TRANSMITS. Keep 0 | guess | not tried |
+| 0x18001492 | `MAC_CAPTURE` | 11 | PLAY | with ON_A: the sample memory from PLAY_START to PLAY_END goes to the transmitter, round and round, once PHY_PLAY is on. Write 0 to the register before | measured | PicoPad, Pico 2 W; idea from nexmon and Schulz 2018 |
+| 0x18001492 | `MAC_CAPTURE` | 12 | PLAY_ONCE | with PLAY: play once | guess | nexmon for BCM4339, not tried |
 | 0x180014f0 | `MAC_PHY_PLL` | 5 | REQ | PLL for the PHY on | measured | PicoPad; rom 0x84e600 |
 | 0x180014f0 | `MAC_PHY_PLL` | 6 | CAPTURE | set for a capture | measured | PicoPad |
 | 0x180014f0 | `MAC_PHY_PLL` | 13 | ON | the PLL runs | measured | PicoPad; rom 0x84e600 |
 | 0x18001552 | `MAC_CAPTURE_START` |  |  | first word of the capture | measured | PicoPad |
 | 0x18001554 | `MAC_CAPTURE_END` |  |  | last word | measured | PicoPad |
 | 0x18001556 | `MAC_CAPTURE_POS` |  |  | word written last; the oldest sample is the one after it | measured | PicoPad |
+| 0x1800155a | `MAC_PLAY_START` |  |  | first word to play; used when the player jumps back | measured | PicoPad; name from nexmon |
+| 0x1800155c | `MAC_PLAY_END` |  |  | last word to play; compared all the time. For a jump write this one first, then PLAY_START | measured | PicoPad; name from nexmon |
 | 0x18001690 | `MAC_IFS_STATUS` | 8 | TX_BUSY | a transmission runs | code | rom 0x86d194 |
 | 0x180016b4 | `MAC_ANT_A` | 1:0 | WIFI | with ANT_B: the antenna shared with Bluetooth goes to Wi-Fi. Without it signals are 23 dB weaker | measured | PicoPad |
 | 0x180016b8 | `MAC_ANT_B` | 7:6 | WIFI | see ANT_A | measured | PicoPad |
@@ -174,27 +177,46 @@ Direct, after `cyw_radio_start()`. Before it the core is in reset and an access 
 | 0x487 | `PHY_POWER_II_HI` |  |  | sum of I*I; a result | measured | PicoPad; rom 0x872e5c |
 | 0x488 | `PHY_POWER_QQ_LO` |  |  | sum of Q*Q; a result | measured | PicoPad; rom 0x872e5c |
 | 0xa9a | `PHY_POWER_QQ_HI` |  |  | sum of Q*Q; a result | measured | PicoPad; rom 0x872e5c |
+| 0x439 | `PHY_TX_DAC` | 10:7 | GAIN | transmit gain of the converter; 7 | measured | Pico 2 W; rom 0x873514 |
+| 0x43a | `PHY_TX_MANUAL` | 6 | DAC | use TX_DAC | code | rom 0x873514 |
+| 0x49c | `PHY_PLAYER` | 0 | ON | 1 while samples are played; the transmitter stays on until it is 0. The write only works with the next access to the PHY | measured | PicoPad, Pico 2 W; rom 0x86ea6c, list 0x89dc12 |
 | 0x4b0 | `PHY_MANUAL_A` | 12 | SWITCH | use GAIN_FRONT SWITCH | measured | PicoPad; rom 0x872534 |
+| 0x4b0 | `PHY_MANUAL_A` | 7 | TX | use TX_GAIN_A and TX_GAIN_B | code | rom 0x873514 |
 | 0x4b0 | `PHY_MANUAL_A` | 10 | LNA2 | use GAIN_FRONT LNA2 | measured | PicoPad; rom 0x872534 |
 | 0x4b0 | `PHY_MANUAL_A` | 2:0 | DC | use the manual DC offset | code | rom 0x87000c |
 | 0x4b1 | `PHY_GAIN_FRONT` | 15 | SWITCH | input switch | measured | PicoPad; rom 0x872484 |
 | 0x4b1 | `PHY_GAIN_FRONT` | 13:11 | LNA2 | 6 dB a step | measured | PicoPad; rom 0x872484 |
+| 0x4b5 | `PHY_TX_GAIN_A` | 7:0 | GM | transmit gain; 0x7f | measured | Pico 2 W; rom 0x873514 |
+| 0x4b5 | `PHY_TX_GAIN_A` | 15:8 | PGA | transmit gain; 0x7f | measured | Pico 2 W; rom 0x873514 |
 | 0x4f9 | `PHY_MANUAL_B` | 7 | LNA1 | use GAIN_LNA1 | measured | PicoPad; rom 0x872534 |
 | 0x4fa | `PHY_GAIN_LNA1` | 11:8 | STEP | 6 dB a step | measured | PicoPad; rom 0x872484 |
+| 0x4fb | `PHY_TX_GAIN_B` | 7:0 | PAD | transmit gain; 0xff | measured | Pico 2 W; rom 0x873514 |
+| 0x4fb | `PHY_TX_GAIN_B` | 15:8 | PA | transmit gain; 0x20. More distorts the signal | measured | Pico 2 W; rom 0x873514 |
 | 0x53c | `PHY_GAIN_MID` | 3:0 | GM | mixer stage, 6 dB: 0, 1, 3 | measured | PicoPad; rom 0x872484 |
 | 0x53c | `PHY_GAIN_MID` | 12:9 | TIA | 3 dB a step, 0 to 11 | measured | PicoPad; rom 0x872484 |
 | 0x53d | `PHY_MANUAL_C` | 0 | GM | use GAIN_MID GM | measured | PicoPad; rom 0x872534 |
 | 0x53d | `PHY_MANUAL_C` | 3 | TIA | use GAIN_MID TIA | measured | PicoPad; rom 0x872534 |
+| 0x547 | `PHY_PLAY` | 0 | ON | 1 = the player of the MAC sends its samples, 40 MS/s. Bit 1 is always 1 | measured | PicoPad, Pico 2 W |
 | 0x631 | `PHY_DIG_FILTER` |  |  | bits 2 and 4: digital high-pass, possibly | guess | rom 0x872a24 |
+| 0x63f | `PHY_TONE` | 0 | START | start of the PHY's own player: up to 256 samples from table 0x15 | measured | PicoPad; rom 0x872334, 0x86ea6c |
+| 0x63f | `PHY_TONE` | 1 | STOP | stop of it | measured | PicoPad; rom 0x86eb6c |
+| 0x63f | `PHY_TONE` | 2 | DOUBLE | plays with 80 MS/s | measured | Pico W |
+| 0x640 | `PHY_TONE_LOOPS` |  |  | loops minus 1; 0xffff = endless | code | rom 0x872334; name from brcmsmac |
+| 0x641 | `PHY_TONE_WAIT` |  |  | wait between the loops | code | rom 0x872334; name from brcmsmac |
+| 0x642 | `PHY_TONE_COUNT` | 7:0 | LAST | samples minus 1 | code | rom 0x872334; name from brcmsmac |
 | 0x657 | `PHY_SFO_A` | 11:0 | RATIO | 0.8 f / 2 rounded; f in MHz | measured | PicoPad channels 1-11; rom 0x8733d4 |
 | 0x658 | `PHY_SFO_B` |  |  | 0x500000 / f / 2 rounded | measured | PicoPad channels 1-11; rom 0x8733d4 |
+| 0x6d6 | `PHY_PLAY_SOURCE` | 1:0 | WHAT | 0 while samples are played; 1 when stopped | code | rom 0x86ea6c, 0x86eb6c |
 | 0x6da | `PHY_CLOCKS` | 13 | CAPTURE | clock of the capture | measured | PicoPad |
 | 0x6da | `PHY_CLOCKS` | 8 | POWER_A | clock of the power measurement | code | rom 0x871060 |
 | 0x6da | `PHY_CLOCKS` | 5 | POWER_B | clock of the power measurement | code | rom 0x871060 |
+| 0x6da | `PHY_CLOCKS` | 3 | PLAY_A | clock of the player | code | rom 0x86ea6c, list 0x89dc12 |
+| 0x6da | `PHY_CLOCKS` | 7 | PLAY_B | clock of the player, set with bit 15 | code | rom 0x872334, list 0x89dc12 |
+| 0x6da | `PHY_CLOCKS` | 15 | PLAY_C | see PLAY_B | code | rom 0x872334, list 0x89dc12 |
 | 0x7d0 | `PHY_CAP_CONTROL` | 0 | ON | capture block on | measured | PicoPad |
 | 0x7d0 | `PHY_CAP_CONTROL` | 1 | CLEAR | pulse: clears its state | measured | PicoPad |
-| 0x7d1 | `PHY_CAP_SOURCE` | 5:0 | WHAT | 8 = I in the low half, Q in the high half, 13 bits signed each. 1 and 2 = other signals, unknown | measured | PicoPad |
-| 0x7d1 | `PHY_CAP_SOURCE` | 13:12 | RATE | 0 and 3 = 20 MS/s; 1 and 2 = 80 and 40, but only repeats samples | measured | PicoPad |
+| 0x7d1 | `PHY_CAP_SOURCE` | 5:0 | WHAT | 8 = 20 MS/s, I in bits 12:0, Q in 28:16, less within 0.5 MHz of the middle. 1 = 40 MS/s, I in 12:0, Q in 25:13, no gap in the middle. 37 = what goes to the transmitter, 80 MS/s, Q in 12:0, I in 25:13 | measured | PicoPad, Pico W |
+| 0x7d1 | `PHY_CAP_SOURCE` | 13:12 | RATE | 0 = that of the source, 1 = 80, 2 = 40, 3 = 20 MS/s. Samples are repeated or left out, not averaged | measured | PicoPad, Pico W |
 | 0x7d4 | `PHY_CAP_EVENTS` | 4:0 | START | event that starts the capture; 0x12 = at once | measured | PicoPad |
 | 0x7d4 | `PHY_CAP_EVENTS` | 9:5 | STOP | event that stops it, 0 = none; list below | measured | PicoPad |
 | 0x7d4 | `PHY_CAP_EVENTS` | 15 | ONE | always 1 | code | read only |
@@ -218,6 +240,7 @@ Direct, after `cyw_radio_start()`. Before it the core is in reset and an access 
 | 0x985 | `PHY_RESAMPLE_B_LO` |  |  | same value again | measured | PicoPad channels 1-11; rom 0x873ce0 |
 | 0x986 | `PHY_RATIO_F` |  |  | f / gcd(f, 1920) | measured | PicoPad channels 1-11; rom 0x873ce0 |
 | 0x987 | `PHY_RATIO_2` |  |  | 2 | code | rom 0x873ce0 |
+| 0x9a5 | `PHY_TABLE_ACCESS` | 1 | ON | set around reads and writes of PHY tables. If it stays set, the transmitter often does not start and capture source 1 runs twice as fast | measured | PicoPad; rom 0x8721cc, 0x874960 |
 | 0x9ac | `PHY_GAIN_DIG` | 0 | MANUAL | use STEP | measured | PicoPad; rom 0x872534 |
 | 0x9ac | `PHY_GAIN_DIG` | 9:6 | STEP | digital gain; 3 dB a step | measured | PicoPad; rom 0x872484 |
 | 0x9ad | `PHY_RATE_FRACTION` |  |  | fraction of f / 5, 16 bits | measured | PicoPad; rom 0x8723e0 |
@@ -241,12 +264,15 @@ Direct, after `cyw_radio_start()`. Before it the core is in reset and an access 
 | 0x51 | `RADIO_VCO_RESET` | 0 | RUN | 0 then 1 before the calibration | measured | PicoPad; rom 0x8720a4 |
 | 0x55 | `RADIO_LO_MHZ` |  |  | frequency in MHz | measured | PicoPad |
 | 0x65 | `RADIO_LO_STATUS` | 0 | LOCKED | the oscillator is locked | measured | PicoPad; rom 0x8714e4 |
-| 0x72 | `RADIO_LOWPASS` |  |  | analog low-pass, 0x72 to 0x77. By its name in the ROM for transmitting | code | rom 0x8719a8 |
+| 0x72 | `RADIO_LOWPASS` |  |  | analog low-pass of the transmitter, 0x72 to 0x77. No effect on what is received | measured | PicoPad; rom 0x8719a8 |
 | 0x8a | `RADIO_VCO_CAL` | 8 | ON | oscillator calibration | measured | PicoPad; rom 0x8720a4 |
 | 0x91 | `RADIO_RC_CAL` | 0 | DONE | RC calibration finished | code | rom 0x871b28 |
 | 0xa0 | `RADIO_VCO_CAL_B` | 9:8 | ON | oscillator calibration | measured | PicoPad; rom 0x8720a4 |
-| 0xa9 | `RADIO_TIA_TABLE_A` |  |  | 0xa9 to 0xdc: feedback of the TIA for each gain, possibly | guess | rom 0x871fe0 |
-| 0xdd | `RADIO_TIA_TABLE_B` |  |  | 0xdd to 0x114: the same | guess | rom 0x871fe0 |
+| 0xa9 | `RADIO_TIA_C_A` |  |  | 0xa9 to 0xb5: capacitor of the TIA for GAIN_MID TIA 0 to 12. 0xb6 and 0xc3 start two more rows like it | code | rom 0x871fe0 |
+| 0xca | `RADIO_TIA_C_7` |  |  | the one for TIA 7 in the third row; 0x20, with 0x70 the filter is narrow | measured | PicoPad, Pico W |
+| 0xd7 | `RADIO_TIA_2_7` |  |  | second stage of the TIA for TIA 7, row 0xd0 to 0xdc; 0x40, narrow 0x20. 0 = no signal | measured | PicoPad, Pico W |
+| 0xdd | `RADIO_TIA_R` |  |  | 0xdd to 0xe9: resistor of the TIA for each step | code | rom 0x871fe0 |
+| 0xe4 | `RADIO_TIA_R_7` |  |  | the one for TIA 7; 0x5a, narrow 0x1a. 0 = no signal | measured | PicoPad, Pico W |
 
 ## Bluetooth CPU
 
@@ -300,6 +326,8 @@ Through the ROM functions TABLE_READ and TABLE_WRITE.
 |---|---|---|---|---|---|---|
 | 0xd | `PHY_TAB_GAIN` |  |  | 76 words: [21] switch, [20:17] LNA1, [16:14] LNA2, [13:7] line of TAB_GAIN2 | code | rom 0x8902b0 |
 | 0x12 | `PHY_TAB_GAIN2` |  |  | 96 words: [3:0] GM, [10:7] TIA, [22:19] digital | code | rom 0x8903e0 |
+| 0x15 | `PHY_TAB_TONE` |  |  | 256 words for the player of the PHY: I in bits 19:10, Q in 9:0 | measured | PicoPad; rom 0x86ea6c |
+| 0x0 | `PHY_TAB_TX` |  |  | 16 bits each; 0x63 and 0x73 = digital transmit gain, 200 = the most that is useful | measured | Pico 2 W; rom 0x873514 |
 
 ## PHY registers that can stop the bus
 
@@ -352,13 +380,15 @@ For `cyw_radio_capture(event, after)`. Times are from the start of a frame, meas
 | 0x8720a4 | `ROM_VCO_CAL` | (phy) |  | code |
 | 0x873d6c | `ROM_CHANNEL_PHY` | (phy, channel) | PHY registers that depend on the channel | measured |
 | 0x8725a8 | `ROM_CHANNEL_MORE` | (phy, channel) |  | measured |
-| 0x8719a8 | `ROM_LOWPASS` | (phy, 2, 2, 2, 1) | analog filter | measured |
+| 0x8719a8 | `ROM_LOWPASS` | (phy, 2, 2, 2, 1) | analog filter of the transmitter | measured |
 | 0x86fdd4 | `ROM_DC_CAL` | (phy, 3, 10) | DC offset calibration | measured |
 | 0x8723e0 | `ROM_CHANNEL_RATIOS` |  | 0x9ad, 0x9ae, 0x9b1 | code |
 | 0x8733d4 | `ROM_SFO` |  | 0x657, 0x658 | code |
 | 0x873ce0 | `ROM_RESAMPLER` |  | 0x980 to 0x987 | code |
 | 0x872484 | `ROM_GAIN_SET` |  | receive gain, all stages | code |
 | 0x872534 | `ROM_GAIN_MANUAL` |  | manual gain on | code |
+| 0x874478 | `ROM_TX_ON` | (phy, 1 = on / 0 = off, the same) | transmitter | measured |
+| 0x873514 | `ROM_TX_GAIN` |  | transmit gain, all stages | code |
 | 0x872e5c | `ROM_POWER_MEASURE` |  | sums of I*I, Q*Q, I*Q | code |
 | 0x807dfc | `ROM_CRC32` | (data, bytes, crc) | start with ~0, invert the result; 13 cycles a byte | measured |
 | 0x80c2d8 | `ROM_MD5_INIT` | (context) | context: 104 bytes | measured |

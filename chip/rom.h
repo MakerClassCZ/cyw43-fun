@@ -24,13 +24,15 @@
 #define ROM_VCO_CAL          0x8720a4u  // (phy)
 #define ROM_CHANNEL_PHY      0x873d6cu  // (phy, channel) PHY registers that depend on the channel
 #define ROM_CHANNEL_MORE     0x8725a8u  // (phy, channel)
-#define ROM_LOWPASS          0x8719a8u  // (phy, 2, 2, 2, 1) analog filter
+#define ROM_LOWPASS          0x8719a8u  // (phy, 2, 2, 2, 1) analog filter of the transmitter
 #define ROM_DC_CAL           0x86fdd4u  // (phy, 3, 10) DC offset calibration
 #define ROM_CHANNEL_RATIOS   0x8723e0u  // 0x9ad, 0x9ae, 0x9b1
 #define ROM_SFO              0x8733d4u  // 0x657, 0x658
 #define ROM_RESAMPLER        0x873ce0u  // 0x980 to 0x987
 #define ROM_GAIN_SET         0x872484u  // receive gain, all stages
 #define ROM_GAIN_MANUAL      0x872534u  // manual gain on
+#define ROM_TX_ON            0x874478u  // (phy, 1 = on / 0 = off, the same) transmitter
+#define ROM_TX_GAIN          0x873514u  // transmit gain, all stages
 #define ROM_POWER_MEASURE    0x872e5cu  // sums of I*I, Q*Q, I*Q
 #define ROM_CRC32            0x807dfcu  // (data, bytes, crc) start with ~0, invert the result; 13 cycles a byte
 #define ROM_MD5_INIT         0x80c2d8u  // (context) context: 104 bytes

@@ -1,7 +1,8 @@
-"""Checks a board that runs examples/monitor: python tests/board.py PORT [part ...]   parts: bus run radio clocks cycles hang bt btclock hci program
+"""Checks a board that runs examples/monitor: python tests/board.py PORT [part ...]   parts: bus run radio play clocks cycles hang bt btclock hci program
 bt and program need tests/check.c: python tools/chip_build.py --out build tests/check.c
                                    python tools/chip_build.py --out build --name check_bt --bt tests/check.c
-                                   python tools/chip_build.py --out build tests/big.c"""
+                                   python tools/chip_build.py --out build tests/big.c
+play needs tests/radio.c: python tools/chip_build.py --out build --radio PICO_SDK_PATH tests/radio.c"""
 
 import os, struct, sys, time
 
@@ -127,6 +128,54 @@ def radio(c):
             m[0] > 1.5 * m[1],
             "%d frames, 20 samples %.2f, 30 samples %.2f" % (len(r), *m),
         )
+
+
+def play(c):
+    import numpy as np
+
+    c.up(160)
+    p = c.load(os.path.join(HERE, "../build/radio.bin"))
+    ok("start", p.setup(2440, timeout=2) > 0)
+    n = p.moves()
+    ok("ring at 40 MS/s", 195 < n < 215, "%d samples in 5 us" % n)
+
+    def seen(n):
+        w = np.frombuffer(p.read("seen"), "<u4")[:n]
+        s = lambda v: ((v & 0x1FFF).astype(np.int32) ^ 0x1000) - 0x1000
+        return s(w) + 1j * s(w >> 13)
+
+    def spectrum(narrow, step):  # dB at 0.5 to 1, 5 and 9 MHz from the middle, the quietest of some
+        r = []
+        for _ in range(30):
+            p.ring(narrow, step)
+            x = seen(8192).reshape(-1, 256)
+            y = (abs(np.fft.fft((x - x.mean()) * np.hanning(256))) ** 2).mean(0)
+            f = abs(np.fft.fftfreq(256, 1 / 40))
+            r.append([y[(f > a) & (f < b)].mean() for a, b in ((0.5, 1), (4.7, 5.3), (8.7, 9.3))])
+        q = 10 * np.log10(np.min(r, 0))
+        return q[1:] - q[0]
+
+    a, b, d = spectrum(False, 28), spectrum(True, 5), spectrum(False, 28)
+    ok("narrow filter", all(b - a < (-10, -14)), a.round(1), b.round(1))
+    ok("and off again", all(abs(d - a) < 3), d.round(1))
+    for t in ((2, 6), (-3, 5), (4, -4)):
+        e = p.tones(*t)
+        x = seen(4096)
+        m = []
+        for part in (x[200:1200], x[-1000:]):
+            y = abs(np.fft.fft(part * np.hanning(1000)))
+            k = int(np.argmax(y))
+            m.append(
+                (-np.fft.fftfreq(1000, 1 / 80)[k], (y[k - 2 : k + 3] ** 2).sum() / (y**2).sum())
+            )
+        ok(
+            "two tones, %g and %g MHz" % (t[0] / 1.6, t[1] / 1.6),
+            e == 0 and all(abs(m[i][0] - t[i] / 1.6) < 0.1 and m[i][1] > 0.95 for i in (0, 1)),
+            [(round(float(f), 2), round(float(q), 3)) for f, q in m],
+        )
+    p.setup(2390, timeout=2)
+    ok("not outside the band", p.tones(1, 2) == -21)
+    c.up(96)
 
 
 def clocks(c):
@@ -360,7 +409,9 @@ def program(c):
             "0x00001234 005 " + "0" * 63 + "1\n"
         )
         ok(cpu + " formats", t == want, "" if t == want else t)
-        n = [p.count_ticks(us, ms, timeout=3) for us, ms in ((100, 100), (1000, 200), (250000, 1100))]
+        n = [
+            p.count_ticks(us, ms, timeout=3) for us, ms in ((100, 100), (1000, 200), (250000, 1100))
+        ]
         ok(cpu + " timer", abs(n[0] - 1000) < 4 and abs(n[1] - 200) < 2 and n[2] == 4, n)
         p.sleep_in_loop(1000)
         a = p.tenths()
@@ -435,7 +486,7 @@ def program(c):
 
 if __name__ == "__main__":
     c = Chip(sys.argv[1])
-    for p in sys.argv[2:] or "bus run radio clocks cycles hang bt btclock hci program".split():
+    for p in sys.argv[2:] or "bus run radio play clocks cycles hang bt btclock hci program".split():
         print("--", p, flush=True)
         globals()[p](c)
     print("ALL OK" if not bad else "%d FAILED" % bad)

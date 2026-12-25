@@ -311,11 +311,12 @@ const char *cyw_strerror(int e) {
                                     "this program does not run, call cyw_run() first",
                                     "the program still works on the call before",
                                     "outside of the array",
-                                    "a chip with another ROM, the receiver is not known there",
-                                    "the receiver did not start, cyw_print_log() says more",
-                                    "the receiver cannot tune to this frequency",
+                                    "a chip with another ROM, the radio is not known there",
+                                    "the radio did not start, cyw_print_log() says more",
+                                    "the radio cannot tune to this frequency",
                                     "wait for a function that was not started, or that was collected",
                                     "the chip does not answer on the bus any more, what was read is wrong; "
-                                    "cyw_up() cures it"};
-    return e <= 0 && e >= CYW_E_BUS ? s[-e] : "unknown";
+                                    "cyw_up() cures it",
+                                    "no transmitting on this frequency, only from 2400 to 2483 MHz"};
+    return e <= 0 && e >= CYW_E_BAND ? s[-e] : "unknown";
 }

@@ -8,6 +8,11 @@ static uint32_t lcn[0x400] __attribute__((aligned(16))), shared[0x80] __attribut
 #define P32(p, o) (*(uint32_t *)((uint8_t *)(p) + (o)))
 #define PH        ((uint32_t)cyw_phy)
 
+static bool narrow;     // the filter of cyw_radio_gain_narrow() is set
+static uint32_t tuned;  // MHz
+
+static void filter(bool on);
+
 static uint32_t mix(uint32_t h, uint32_t a, uint32_t end) {
     for (; a < end; a += 4)
         h = (h ^ REG32(a)) * 16777619u;
@@ -39,7 +44,7 @@ static bool wait(volatile uint32_t *a, uint32_t m) {
 #define NEED(step, ok)                                                                             \
     do {                                                                                           \
         if (!(ok)) {                                                                               \
-            printf("the receiver did not start, step %d\\n", step);                                \
+            printf("the radio did not start, step %d\n", step);                                    \
             return CYW_E_RADIO;                                                                    \
         }                                                                                          \
     } while (0)
@@ -50,6 +55,7 @@ int cyw_radio_start(void) {
     memset((void *)0x100, 0, 0x300);  // where the ROM looks for functions and variables in RAM
     REG32(0x124) = (uint32_t)rom_timer;
     REG32(0x3b4) = CYW_BOX->mhz;  // [0x3d0] = 0: no messages
+    tuned = 2437;
     memset(cyw_phy, 0, sizeof cyw_phy);
     memset(lcn, 0, sizeof lcn);
     memset(shared, 0, sizeof shared);
@@ -115,11 +121,14 @@ int cyw_radio_start(void) {
     phy_m(0x304, 1, 1);
     phy_m(0x315, 0xf, 10);
     phy_m(0x327, 0xfff, 0xfff);
+    narrow = true;  // perhaps, from the program before
+    filter(false);
     cyw_radio_antenna(true);
     return 0;
 }
 
 int cyw_radio_tune(uint32_t f) {
+    tuned = f;
     // radio register of each column of the table, from column 2 on
     static const uint8_t col[31] = {0x62, 0x53, 0x54, 0x57, 0x58, 0x64, 0x51, 0x5c,
                                     0x5d, 0x5a, 0x5b, 0x63, 0x56, 0x59, 0x61, 0x55,
@@ -188,8 +197,18 @@ static const uint32_t gains[33] = {
     0x55161,  0x05151,  0x05161,  0x05351,  0x05361,  0x05362,  0x05363,  0x05364,  0x05374,
     0x05384,  0x05394,  0x053a4,  0x053a5,  0x053a6,  0x053a7};
 
-void cyw_radio_gain(uint32_t g) {
-    uint32_t v = gains[g > CYW_RADIO_GAIN_MAX ? CYW_RADIO_GAIN_MAX : g];
+// The middle amplifier (TIA) has a filter of its own in each step. Those of step 7 are changed, and
+// the narrow gains use only that step
+static void filter(bool on) {
+    if (on == narrow)
+        return;
+    radio_w(RADIO_TIA_C_7, on ? 0x70 : 0x20);
+    radio_w(RADIO_TIA_R_7, on ? 0x1a : 0x5a);
+    radio_w(RADIO_TIA_2_7, on ? 0x20 : 0x40);
+    narrow = on;
+}
+
+static void set_gain(uint32_t v) {
     phy_m(PHY_CLOCKS, 0x120, 0x120);
     phy_w(PHY_IQ_FIX_A, 0);
     phy_w(PHY_IQ_FIX_B, 0);
@@ -204,7 +223,18 @@ void cyw_radio_gain(uint32_t g) {
     cyw_wait_us(20);
 }
 
+void cyw_radio_gain(uint32_t g) {
+    filter(false);
+    set_gain(gains[g > CYW_RADIO_GAIN_MAX ? CYW_RADIO_GAIN_MAX : g]);
+}
+
+void cyw_radio_gain_narrow(uint32_t g) {
+    filter(true);
+    set_gain(0x05170 | (g > 7 ? 7 : g));
+}
+
 void cyw_radio_gain_auto(void) {
+    filter(false);
     phy_m(PHY_MANUAL_A, 0x1400, 0);
     phy_m(PHY_MANUAL_B, 0x80, 0);
     phy_m(PHY_MANUAL_C, 9, 0);
@@ -232,14 +262,18 @@ uint32_t cyw_radio_level(uint32_t count) {
     return ((uint64_t)a + b) * 16 / count;
 }
 
-void cyw_radio_capture(uint32_t ev, uint32_t after) {
+static void memory_on(void) {  // the memory of the samples gets its clocks
     REG16(MAC_PHY_PLL) |= MAC_PHY_PLL_CAPTURE_M;
+    phy_m(PHY_CLOCKS, PHY_CLOCKS_CAPTURE_M, PHY_CLOCKS_CAPTURE_M);
+}
+
+void cyw_radio_capture(uint32_t ev, uint32_t after) {
+    memory_on();
     for (uint32_t r = 0x7d0; r < 0x7ee; r++)
         if (r != 0x7df && r != 0x7e7)
             phy_w(r, 0);
     REG16(MAC_CAPTURE_START) = 0;
     REG16(MAC_CAPTURE_END) = CYW_RADIO_RING - 1;
-    phy_m(PHY_CLOCKS, PHY_CLOCKS_CAPTURE_M, PHY_CLOCKS_CAPTURE_M);
     phy_w(PHY_CAP_SOURCE, 8);
     REG16(MAC_CAPTURE) = (REG16(MAC_CAPTURE) & ~0x32) | 0x12;
     phy_w(PHY_CAP_EVENTS, 0x8012 | ev << 5);
@@ -270,8 +304,8 @@ uint32_t cyw_radio_capture_oldest(void) {
 }
 
 void cyw_radio_samples(uint32_t at, uint32_t n,
-                 uint32_t *to) {  // eight loads and one store: 16.6 cycles a word, a plain loop
-                                  // takes 20, the bus alone 15.6
+                       uint32_t *to) {  // eight loads and one store: 16.6 cycles a word, a plain
+                                        // loop takes 20, the bus alone 15.6
     while (n) {
         uint32_t k = CYW_RADIO_RING - at < n ? CYW_RADIO_RING - at : n, b = k >> 3, r = k & 7;
         REG32(MAC_SAMPLE_ADDR) = at * 4;
@@ -287,4 +321,73 @@ void cyw_radio_samples(uint32_t at, uint32_t n,
         n -= k;
         at = 0;
     }
+}
+
+void cyw_radio_listen(void) {
+    cyw_radio_capture(CYW_RADIO_NO_EVENT, 0);
+    phy_m(PHY_CAP_SOURCE, PHY_CAP_SOURCE_WHAT_M, 1);
+}
+
+static void table(uint32_t id, uint32_t at, const void *from, uint32_t count, uint32_t bits) {
+    uint32_t d[5] = {(uint32_t)from, count, id, at, bits};
+    CYW_ROM(ROM_TABLE_WRITE, PH, d);
+}
+
+void cyw_radio_power(int dbm) {
+    static const uint8_t digital[] = {31, 34, 38, 42,  48,  54,  59, 65,
+                                      72, 80, 90, 104, 124, 152, 200};
+    static const uint32_t silence;
+    uint32_t v = digital[dbm < -4 ? 0 : dbm > 10 ? 14 : dbm + 4];
+    phy_w(PHY_TX_GAIN_A, 0x7f7f);
+    phy_w(PHY_TX_GAIN_B, 0x20ff);
+    phy_m(PHY_TX_DAC, PHY_TX_DAC_GAIN_M, 7 << PHY_TX_DAC_GAIN_S);
+    phy_m(PHY_MANUAL_A, PHY_MANUAL_A_TX_M, PHY_MANUAL_A_TX_M);
+    phy_m(PHY_TX_MANUAL, PHY_TX_MANUAL_DAC_M, PHY_TX_MANUAL_DAC_M);
+    table(PHY_TAB_TX, 0x63, &v, 1, 16);
+    table(PHY_TAB_TX, 0x73, &v, 1, 16);
+    table(PHY_TAB_TONE, 0, &silence, 1, 32);  // the PHY's own player starts for a moment below
+}
+
+void cyw_radio_play_load(uint32_t at, uint32_t n, const uint32_t *samples) {
+    memory_on();
+    cyw_radio_capture_stop();  // else it writes over them
+    REG32(MAC_SAMPLE_ADDR) = at * 4;
+    while (n--)
+        REG32(MAC_SAMPLE_DATA) = *samples++;
+}
+
+int cyw_radio_play_on(uint32_t first, uint32_t last) {
+    enum { CLOCKS = PHY_CLOCKS_PLAY_A_M | PHY_CLOCKS_PLAY_B_M | PHY_CLOCKS_PLAY_C_M };
+
+    if (tuned < 2400 || tuned > 2483)
+        return CYW_E_BAND;
+    phy_m(PHY_TABLE_ACCESS, PHY_TABLE_ACCESS_ON_M, 0);  // else half of the starts are silent
+    phy_m(PHY_PLAYER, PHY_PLAYER_ON_M, PHY_PLAYER_ON_M);
+    phy_m(PHY_RX_ENABLE, PHY_RX_ENABLE_ON_M, 0);
+    phy_m(PHY_PLAY_SOURCE, PHY_PLAY_SOURCE_WHAT_M, 0);
+    phy_m(PHY_CLOCKS, CLOCKS, CLOCKS);
+    phy_m(PHY_TONE_COUNT, PHY_TONE_COUNT_LAST_M, 0);
+    phy_w(PHY_TONE_LOOPS, 0xffff);
+    phy_w(PHY_TONE_WAIT, 0);
+    phy_m(PHY_TONE, PHY_TONE_START_M, PHY_TONE_START_M);
+    cyw_wait_us(2);
+    CYW_ROM(ROM_TX_ON, PH, 1, 1);
+    phy_m(PHY_TONE, PHY_TONE_STOP_M, PHY_TONE_STOP_M);
+    cyw_radio_play_next(last, first);
+    uint32_t was = REG16(MAC_CAPTURE) & ~0x1832;
+    REG16(MAC_CAPTURE) = 0;  // else now and then only the carrier goes out (Schulz 2018, 6.2.11)
+    REG16(MAC_CAPTURE) = was | MAC_CAPTURE_PLAY_M | MAC_CAPTURE_ON_A_M;
+    return CYW_OK;
+}
+
+void cyw_radio_play_off(void) {
+    phy_w(PHY_PLAY, 2);
+    REG16(MAC_CAPTURE) &= ~0x832;
+    CYW_ROM(ROM_TX_ON, PH, 0, 0);
+    phy_m(PHY_TONE, PHY_TONE_STOP_M, PHY_TONE_STOP_M);
+    cyw_wait_us(2);
+    CYW_ROM(ROM_PHY_WRITE_LIST, PH, 0x89dc12, 0xb);  // back to receiving
+    phy_m(PHY_RX_ENABLE, PHY_RX_ENABLE_ON_M, PHY_RX_ENABLE_ON_M);
+    phy_m(PHY_PLAYER, PHY_PLAYER_ON_M, 0);
+    phy_r(PHY_PLAYER);  // that write waits for the next access, and a carrier would stay on air
 }

@@ -22,13 +22,15 @@ addr,name,args,meaning,sure
 0x8720a4,VCO_CAL,(phy),,code
 0x873d6c,CHANNEL_PHY,"(phy, channel)","PHY registers that depend on the channel",measured
 0x8725a8,CHANNEL_MORE,"(phy, channel)",,measured
-0x8719a8,LOWPASS,"(phy, 2, 2, 2, 1)","analog filter",measured
+0x8719a8,LOWPASS,"(phy, 2, 2, 2, 1)","analog filter of the transmitter",measured
 0x86fdd4,DC_CAL,"(phy, 3, 10)","DC offset calibration",measured
 0x8723e0,CHANNEL_RATIOS,,"0x9ad, 0x9ae, 0x9b1",code
 0x8733d4,SFO,,"0x657, 0x658",code
 0x873ce0,RESAMPLER,,"0x980 to 0x987",code
 0x872484,GAIN_SET,,"receive gain, all stages",code
 0x872534,GAIN_MANUAL,,"manual gain on",code
+0x874478,TX_ON,"(phy, 1 = on / 0 = off, the same)",transmitter,measured
+0x873514,TX_GAIN,,"transmit gain, all stages",code
 0x872e5c,POWER_MEASURE,,"sums of I*I, Q*Q, I*Q",code
 0x807dfc,CRC32,"(data, bytes, crc)","start with ~0, invert the result; 13 cycles a byte",measured
 0x80c2d8,MD5_INIT,(context),"context: 104 bytes",measured

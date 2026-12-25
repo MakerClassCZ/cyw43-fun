@@ -33,11 +33,12 @@ ERR = [
     "the program does not run",
     "the program is still busy with the call before",
     "outside of the array",
-    "a chip with another ROM, the receiver is not known there",
-    "the receiver did not start",
-    "the receiver cannot tune to this frequency",
+    "a chip with another ROM, the radio is not known there",
+    "the radio did not start",
+    "the radio cannot tune to this frequency",
     "wait for a function that was not started, or that was collected",
     "the chip does not answer on the bus any more, what was read is wrong; up() cures it",
+    "no transmitting on this frequency, only from 2400 to 2483 MHz",
 ]
 BASE = {
     "CORE": 0x18000000,
