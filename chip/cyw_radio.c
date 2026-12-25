@@ -50,6 +50,13 @@ static bool wait(volatile uint32_t *a, uint32_t m) {
         }                                                                                          \
     } while (0)
 
+// Finds the zero of the receiver, 0.1 to 0.4 ms
+static void dc_calibration(void) {
+    CYW_ROM(ROM_RX_OFF, PH, 1);
+    CYW_ROM(ROM_DC_CAL, PH, 3, 10);
+    CYW_ROM(ROM_RX_OFF, PH, 0);
+}
+
 int cyw_radio_start(void) {
     if (!cyw_rom_ok())
         return CYW_E_ROM;
@@ -125,6 +132,7 @@ int cyw_radio_start(void) {
     narrow = true;  // perhaps, from the program before
     filter(false);
     cyw_radio_antenna(true);
+    dc_calibration();  // the one above often ends wrong: then no Wi-Fi frame of 1 to 11 Mb/s is read
     return 0;
 }
 
