@@ -139,6 +139,7 @@ Direct, after `cyw_radio_start()`. Before it the core is in reset and an access 
 | 0x18001134 | `MAC_SAMPLE_DATA` |  |  | a read returns one word and moves the address on; 15.6 to 20 CPU cycles | measured | PicoPad |
 | 0x18001160 | `MAC_MEM_ADDR` |  |  | address in 32-bit words for MEM_DATA; bits 19:16: 0 = program of the PSM (16384 words), 1 = its shared memory (2048); bit 24 moves on with each write, bit 25 with each read. Read it back before using MEM_DATA | measured | PicoPad; bcm-v4 wiki |
 | 0x18001164 | `MAC_MEM_DATA` |  |  | the word there; in shared memory 16 bits alone work too, at 0x164 and 0x166 | measured | PicoPad; bcm-v4 wiki |
+| 0x18001180 | `MAC_TIME_LO` |  |  | microseconds, once TIME_CONTROL is on and TIME_STEP is right. The Wi-Fi standard calls it TSF | measured | Pico 2 W |
 | 0x180011e0 | `MAC_CLOCK` | 1 | REQ | ask for the fast clock | measured | PicoPad; rom 0x84d57c |
 | 0x180011e0 | `MAC_CLOCK` | 17 | ON | the MAC has the fast clock | measured | PicoPad; rom 0x84d57c |
 | 0x18001200 | `MAC_DMA0` |  |  | transmit queue 0, 64-bit descriptors. Control bit 2 = loopback, copies memory to memory without the CPU | measured | PicoPad |
@@ -180,10 +181,16 @@ Direct, after `cyw_radio_start()`. Before it the core is in reset and an access 
 | 0x1800155c | `MAC_PLAY_END` |  |  | last word to play; compared all the time. For a jump write this one first, then PLAY_START | measured | PicoPad; name from nexmon |
 | 0x18001568 | `MAC_TX_MOVE` |  |  | 0, then 0x826 = the frame from there to the transmitter. CAPTURE.ON_A has to be 1, cyw_radio_capture_stop() clears it | measured | PicoPad; Pico 2 W |
 | 0x1800156a | `MAC_TX_BYTES` |  |  | its length, the PLCP header included | measured | PicoPad; Pico 2 W |
+| 0x18001600 | `MAC_TIME_CONTROL` | 15 | ON | TIME_LO counts | measured | Pico 2 W |
+| 0x1800162e | `MAC_TIME_STEP_LO` |  |  | 2^26 / clock of the Wi-Fi CPU in MHz, lower 16 bits. It is right for 88 MHz after our start | measured | Pico 2 W |
+| 0x18001630 | `MAC_TIME_STEP_HI` |  |  | upper bits | measured | Pico 2 W |
+| 0x18001684 | `MAC_SLOT` |  |  | 510 + length of a slot in us; 20 after our start | measured | Pico 2 W |
 | 0x18001688 | `MAC_IFS_CONTROL` |  |  | 0x0f07 = the MAC keeps the pauses between frames and counts IFS_IDLE. 0 after our start | measured | PicoPad |
-| 0x1800168c | `MAC_IFS_IDLE` | 14:0 | SLOTS | slots of 20 us (probably) in which nobody was on air | measured | PicoPad |
+| 0x1800168a | `MAC_BACKOFF` |  |  | counts down to 0, one for each slot in which nobody is on air. TX_CONTROL.START with LISTEN waits for the 0, without LISTEN it does not. Needs IFS_CONTROL and BACKOFF_CONTROL | measured | Pico 2 W |
+| 0x1800168c | `MAC_IFS_IDLE` | 14:0 | SLOTS | slots in which nobody was on air | measured | PicoPad |
 | 0x1800168c | `MAC_IFS_IDLE` | 15 | BUSY | somebody is on air | measured | PicoPad |
 | 0x18001690 | `MAC_IFS_STATUS` | 8 | TX_BUSY | a transmission runs | code | rom 0x86d194 |
+| 0x1800169c | `MAC_BACKOFF_CONTROL` | 0 | ON | BACKOFF counts | measured | Pico 2 W |
 | 0x180016b4 | `MAC_ANT_A` | 1:0 | WIFI | with ANT_B: the antenna shared with Bluetooth goes to Wi-Fi. Without it signals are 23 dB weaker | measured | PicoPad |
 | 0x180016b8 | `MAC_ANT_B` | 7:6 | WIFI | see ANT_A | measured | PicoPad |
 | 0x180017c0 | `MAC_CRYPTO` |  |  | WEP, TKIP and AES of 802.11 frames, up to 0x7d6. Works only on data on the way to or from the radio, not from memory to memory; for your data use ROM_AES_ENCRYPT | measured | brcmsmac; PicoPad |
