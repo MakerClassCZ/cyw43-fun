@@ -76,10 +76,17 @@ enum {
 };  // samples; making the transmitter ready takes a bit less than this
 
 static uint32_t wave[8 * PIECE];
-static uint8_t piece[2 * 133 * 16 + 1], of_symbol[2][16][16];
+static uint8_t of_symbol[2][16][16];
+
+typedef struct {  // a frame, ready to be sent
+    uint32_t symbols;
+    uint8_t piece[2 * 133 * 16 + 1];
 #ifdef RADIO_PSM
-static uint16_t names[2 * 133 + 1];  // the symbols of the frame, for mac.py
+    uint16_t names[2 * 133 + 1];  // its symbols, for mac.py
 #endif
+} ready_t;
+
+static ready_t data_ready, ack_ready;
 
 static void make_wave(void) {
     for (int p = 0; p < 8; p++)
@@ -98,24 +105,24 @@ static void make_wave(void) {
             }
 }
 
-// f[0] = length with the checksum. Returns the number of symbols
-static uint32_t make_pieces(const uint8_t *f) {
+// f[0] = length with the checksum. About 1 us for each byte
+static void make_ready(ready_t *r, const uint8_t *f) {
     uint32_t bytes = f[0] + 6, was = 1, c = 0;
     for (uint32_t b = 0; b < bytes; b++) {
         uint32_t v = b < 4 ? 0 : b == 4 ? 0xa7 : f[b - 5];
         for (int half = 0; half < 2; half++, v >>= 4) {
 #ifdef RADIO_PSM
-            names[c] = mac_ROWS + 16 * (v & 15);
+            r->names[c] = mac_ROWS + 16 * (v & 15);
 #endif
-            memcpy(piece + 16 * c++, of_symbol[was][v & 15], 16);
-            was = piece[16 * c - 1] >> 2;
+            memcpy(r->piece + 16 * c++, of_symbol[was][v & 15], 16);
+            was = r->piece[16 * c - 1] >> 2;
         }
     }
-    piece[16 * c] = was * 5 | 2;
+    r->piece[16 * c] = was * 5 | 2;
 #ifdef RADIO_PSM
-    names[c] = mac_ROWS + 16 * 16;
+    r->names[c] = mac_ROWS + 16 * 16;
 #endif
-    return c;
+    r->symbols = c;
 }
 
 static void listen(void) {
@@ -134,18 +141,18 @@ enum {
 
 static uint32_t psm_does = PSM_WATCHES | PSM_SENDS;
 
-static void transmit_psm(uint32_t symbols, uint32_t t) {
-    cyw_psm_write(mac_NAMES, symbols + 1, names);
+static void transmit_psm(const ready_t *r, uint32_t t) {
+    cyw_psm_write(mac_NAMES, r->symbols + 1, r->names);
     if ((int32_t)(t - cyw_cycles()) < (LEAD_US + 2) * US)
         t = cyw_cycles() + (LEAD_US + 2) * US;
     while ((int32_t)(cyw_cycles() - (t - LEAD_US * US)) < 0) {
     }
     uint32_t was = cyw_lock();
-    sent_at = t + symbols * 16 * US;
+    sent_at = t + r->symbols * 16 * US;
     cyw_radio_play_load(0, 8 * PIECE, wave);
-    uint32_t first = PIECE * piece[0];
+    uint32_t first = PIECE * r->piece[0];
     if (cyw_radio_play_on(first, first + PIECE - 1) == CYW_OK) {
-        cyw_psm_put(mac_ORDER, symbols);
+        cyw_psm_put(mac_ORDER, r->symbols);
         int32_t d = t - cyw_cycles() - ORDER_TAKES;
         cyw_psm_put(mac_DELAY, d > 4 ? d / 4 : 1);
         cyw_psm_resume();
@@ -168,11 +175,11 @@ static void transmit_psm(uint32_t symbols, uint32_t t) {
 }
 #endif
 
-static void transmit(uint32_t symbols, uint32_t t) {  // on air at t, or as soon as it can
+static void transmit(const ready_t *r, uint32_t t) {  // on air at t, or as soon as it can
 #ifdef RADIO_PSM
     cyw_psm_pause();
     if (psm_does & PSM_SENDS) {
-        transmit_psm(symbols, t);
+        transmit_psm(r, t);
         return;
     }
 #endif
@@ -181,16 +188,16 @@ static void transmit(uint32_t symbols, uint32_t t) {  // on air at t, or as soon
     while ((int32_t)(cyw_cycles() - (t - LEAD_US * US)) < 0) {
     }
     uint32_t was = cyw_lock();
-    sent_at = t + symbols * 16 * US;
+    sent_at = t + r->symbols * 16 * US;
     cyw_radio_play_load(0, 8 * PIECE, wave);
-    uint32_t first = PIECE * piece[0];
+    uint32_t first = PIECE * r->piece[0];
     if (cyw_radio_play_on(first, first + PIECE - 1) == CYW_OK) {
         while ((int32_t)(cyw_cycles() - t) < 0) {
         }
         cyw_radio_play_start();
         t += US / 4;
-        for (uint32_t i = 0; i < 16 * symbols; i++, t += US) {
-            uint32_t last = PIECE * piece[i] + PIECE - 1, next = PIECE * piece[i + 1];
+        for (uint32_t i = 0; i < 16 * r->symbols; i++, t += US) {
+            uint32_t last = PIECE * r->piece[i] + PIECE - 1, next = PIECE * r->piece[i + 1];
             int32_t d = cyw_cycles() - t;
             if (d > US / 2)
                 n.late++;
@@ -988,7 +995,8 @@ static bool hear(void) {  // one look; true = a frame is in in[]
         uint8_t f[6] = {5, a, 0, in[3]};
         uint32_t c = crc(crc(crc(0, f[1]), f[2]), f[3]);
         f[4] = c, f[5] = c >> 8;
-        transmit(make_pieces(f), frame_end + ACK_US * US);
+        make_ready(&ack_ready, f);
+        transmit(&ack_ready, frame_end + ACK_US * US);
         h.answered = a;
         n.acks++;
     }
@@ -1042,13 +1050,14 @@ CYW_CALL(void, send, const uint8_t f[128], uint32_t tries, bool listen_first, se
     for (uint32_t i = 1; i <= l; i++)
         c = crc(c, o[i]);
     o[l + 1] = c, o[l + 2] = c >> 8;
+    make_ready(&data_ready, o);  // now, as nobody listens between channel_free() and the frame
     while (r->tries < tries) {
         if (listen_first && !channel_free(r)) {
             r->failed = 1;
             return;
         }
         r->tries++;
-        transmit(make_pieces(o), cyw_cycles());
+        transmit(&data_ready, cyw_cycles());
         n.sent++;
         if (!(o[1] & 0x20)) {
             r->ok = 1;
