@@ -23,4 +23,17 @@ jobs:
           git init -q ../avr-zigbee
           git -C ../avr-zigbee fetch -q --depth 1 https://github.com/dantudose/avr-zigbee c447804a65998e8cbaa916178a8f5f71536d24e6
           git -C ../avr-zigbee checkout -q FETCH_HEAD
-      - run: PICO_SDK_PATH=$(realpath ../pico-sdk) OPENTHREAD_PATH=$(realpath ../openthread) AVR_ZIGBEE_PATH=$(realpath ../avr-zigbee) bash tools/ci.sh ${{ matrix.board }}
+      - run: |
+          git init -q ../BearSSL
+          git -C ../BearSSL fetch -q --depth 1 https://www.bearssl.org/git/BearSSL 7bea48e5e850ab4cafbe68d3765cdaba13a86d6f
+          git -C ../BearSSL checkout -q FETCH_HEAD
+          git init -q ../micro-ecc
+          git -C ../micro-ecc fetch -q --depth 1 https://github.com/kmackay/micro-ecc 13d27b5c093ff99246b87bad0b4e496afcd5fa41
+          git -C ../micro-ecc checkout -q FETCH_HEAD
+      - run: bash tools/ci.sh ${{ matrix.board }}
+        env:
+          PICO_SDK_PATH: ${{ github.workspace }}/../pico-sdk
+          OPENTHREAD_PATH: ${{ github.workspace }}/../openthread
+          AVR_ZIGBEE_PATH: ${{ github.workspace }}/../avr-zigbee
+          BEARSSL_PATH: ${{ github.workspace }}/../BearSSL
+          MICRO_ECC_PATH: ${{ github.workspace }}/../micro-ecc

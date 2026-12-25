@@ -9,6 +9,7 @@ The CYW43439 is a computer of its own: a Cortex-M3 at 96 MHz with 512 KB of RAM,
 - do not need Wi-Fi in your project and want the memory: a Pico W has 264 KB, the chip adds 512 KB,
 - do need Wi-Fi and want a part of the work, or all of it, done in the chip: up to about 185 KB for code and data,
 - have work that can run next to your program, and the results are small,
+- want HTTPS without its memory and work in the Pico: TLS can run in the chip,
 - want to see how the chip and its radio work: registers with names, raw samples at 20 or 40 MS/s,
 - want a radio of your own at 2.4 GHz, receiving and transmitting: Thread and Zigbee frames and a receiver for SDR programs are among the examples,
 - want Bluetooth, and more memory next to it.
@@ -256,7 +257,14 @@ cyw_add_library(chip_lwip SOURCES ${lwip_sources} INCLUDES chip ${PICO_SDK_PATH}
 cyw_add_program(chip SOURCES chip.c WIFI STACK 9000 LIBRARIES chip_lwip)
 ```
 
-lwIP, BearSSL and micro-ecc were built like this for an HTTPS client that runs in the chip.
+**`examples/tls`** is built like this from lwIP, [BearSSL](https://www.bearssl.org) and [micro-ecc](https://github.com/kmackay/micro-ecc). The Pico gives the chip a host name and exchanges plain text with it. The chip does DNS, TCP, TLS 1.2 and the check of the certificate, next to its Wi-Fi firmware. The program for the Pico gets web pages; the commands are at the top of `main.c`. For your own project take `tunnel.h`, it fits everything that runs over TLS.
+
+- Two connections at a time. A new one to api.open-meteo.com takes 0.6 s, the next one goes on with the old session and takes 0.1 s. Data come with 230 to 460 KB/s, it depends on the cipher (measured on a PicoPad).
+- It needs about 171 KB of the chip, 70 KB stay free for the firmware.
+- The Pico holds the roots that it trusts in `roots.h`, 10 of them. `roots.py` makes it, add yours there.
+- BearSSL does TLS and checks the certificates, micro-ecc has the elliptic curves. The example adds its own faster check of RSA signatures, SHA-256 and AES from the ROM of the chip, and the seed for the keys from the oscillator of the Pico. The dates of certificates are checked with the time from SNTP.
+- Only connections to a server, no TLS 1.3. It uses the ports 40000 to 40999 of the common IP address.
+- It is only built with `-DBEARSSL_PATH=/path/to/BearSSL -DMICRO_ECC_PATH=/path/to/micro-ecc`. Tested with the commits 7bea48e and 13d27b5.
 
 ## The radio
 
@@ -313,7 +321,7 @@ Build the examples: `cmake -S examples -B build -G Ninja -DPICO_BOARD=pico_w`, t
 
 | | |
 |---|---|
-| `examples/led`, `two_cpus`, `bluetooth`, `monitor`, `ieee802154`, `thread`, `zigbee`, `sdr` | described above |
+| `examples/led`, `two_cpus`, `bluetooth`, `tls`, `monitor`, `ieee802154`, `thread`, `zigbee`, `sdr` | described above |
 | `include/cyw/`, `host/` | the Pico side |
 | `chip/` | the chip side |
 | `docs/registers.md` | what is known about the registers, and how sure each entry is |
