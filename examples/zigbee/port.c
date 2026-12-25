@@ -219,6 +219,8 @@ void zb_plat_nv_read(uint16_t at, void *to, uint16_t n) {
 void zb_plat_nv_write(uint16_t at, const void *from, uint16_t n) {
     load();
     hard_assert(at + n <= sizeof keep.network);
+    if (!at && n == 2)  // the stack forgets a network by clearing its mark; the keys have to go too
+        memset(keep.network, 0, sizeof keep.network);
     memcpy(keep.network + at, from, n);
     save();
 }

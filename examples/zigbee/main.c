@@ -1,9 +1,10 @@
 // A Zigbee light: the LED of the board. avr-zigbee runs in the Pico, the Wi-Fi chip is its radio,
-// see
-// ../ieee802154/radio.c. Commands on USB, with Enter:
-//   j 20    join the open network on channel 20 (11 to 26). First let the coordinator accept
-//   devices t       switch the light here, the coordinator is told s       state l       leave the
-//   network and forget it r       restart the board
+// see ../ieee802154/radio.c. Commands on USB, with Enter:
+//   j 20    joins the open network on channel 20 (11 to 26); let the coordinator accept devices
+//   t       switches the light here, the coordinator is told
+//   s       state
+//   l       leaves the network and forgets it
+//   r       restarts the board
 // The network is kept in the flash, with its key, and used again after a restart.
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,6 +15,7 @@
 #include "cyw/regs.h"
 #include "port.h"
 #include "zb_nwk.h"
+#include "zb_platform.h"
 #include "zb_stack.h"
 #include "zb_zcl.h"
 
@@ -21,10 +23,14 @@ enum { ON_OFF = 6 };  // the cluster of switches and lights
 
 static uint8_t on;
 
-static void show(void) {  // the LED hangs on pin 0 of the Wi-Fi chip
+static void led(uint32_t lit) {  // it hangs on pin 0 of the Wi-Fi chip
     cyw_w32(CC_GPIO_CONTROL, cyw_r32(CC_GPIO_CONTROL) & ~1u);
-    cyw_w32(CC_GPIO_OUT, (cyw_r32(CC_GPIO_OUT) & ~1u) | on);
+    cyw_w32(CC_GPIO_OUT, (cyw_r32(CC_GPIO_OUT) & ~1u) | lit);
     cyw_w32(CC_GPIO_OE, cyw_r32(CC_GPIO_OE) | 1);
+}
+
+static void show(void) {
+    led(on);
     printf("light %s\n", on ? "on" : "off");
 }
 
@@ -40,6 +46,26 @@ static uint8_t command(uint16_t cluster, uint8_t cmd, const uint8_t *data, uint8
 
 static uint8_t zcl_version = 8, app_version = 1, power_source = 1;
 static uint16_t identify_time, revision = 2;
+
+// "Which one are you?": the LED blinks for some seconds, identify_time says how many are left
+static uint32_t half_seconds, next_blink;
+
+static void identify(uint16_t seconds) {
+    printf("identify %u s\n", seconds);
+    identify_time = seconds;
+    half_seconds = 2 * seconds;
+    next_blink = time_us_32();
+    led(on);
+}
+
+static void blink(void) {
+    if (!half_seconds || (int32_t)(time_us_32() - next_blink) < 0)
+        return;
+    next_blink += 500000;
+    half_seconds--;
+    identify_time = (half_seconds + 1) / 2;
+    led(half_seconds ? half_seconds & 1 : on);
+}
 
 static const uint16_t clusters[] = {ZCL_CLUSTER_BASIC, ZCL_CLUSTER_IDENTIFY, ON_OFF};
 static const zb_zcl_attr_t attributes[] = {
@@ -68,6 +94,7 @@ static const zb_device_t device = {
     .report_defaults = reports,
     .n_report_defaults = count_of(reports),
     .on_command = command,
+    .on_identify = identify,
 };
 
 // ---- commands ----------------------------------------------------------------------------------
@@ -93,15 +120,23 @@ static void join(uint32_t channel) {
         printf("j and a channel, 11 to 26\n");
         return;
     }
-    if (zb_stack_state() != ZB_ST_IDLE)
-        zb_stack_leave();
     port_only(channel);
     for (int i = 0; i < 3 && !best.found; i++)  // answers of two networks can collide
         zb_mac_active_scan(1u << channel, 200, on_beacon, &best);
-    if (best.found)
-        zb_stack_join(&best.beacon);
-    else
+    if (!best.found)
         printf("no open network here\n");
+    if (zb_stack_state() != ZB_ST_IDLE) {  // back to the network we have, to stay or to say goodbye
+        port_only(zb_mac.channel);
+        zb_plat_set_channel(zb_mac.channel);
+        zb_plat_set_addr(zb_mac.pan, zb_mac.short_addr, zb_mac.ieee);
+        zb_plat_set_promisc(false);
+        if (best.found)
+            zb_stack_leave();
+    }
+    if (best.found) {
+        port_only(channel);
+        zb_stack_join(&best.beacon);
+    }
 }
 
 static void run(const char *line) {
@@ -161,5 +196,6 @@ int main(void) {
         }
         cyw_print_log();
         console();
+        blink();
     }
 }
