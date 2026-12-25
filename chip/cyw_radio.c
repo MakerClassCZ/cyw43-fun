@@ -12,6 +12,7 @@ static bool narrow;     // the filter of cyw_radio_gain_narrow() is set
 static uint32_t tuned;  // MHz
 
 static void filter(bool on);
+static uint32_t narrow_step;
 
 static uint32_t mix(uint32_t h, uint32_t a, uint32_t end) {
     for (; a < end; a += 4)
@@ -230,7 +231,16 @@ void cyw_radio_gain(uint32_t g) {
 
 void cyw_radio_gain_narrow(uint32_t g) {
     filter(true);
-    set_gain(0x05170 | (g > 7 ? 7 : g));
+    narrow_step = g > 7 ? 7 : g;
+    set_gain(0x05170 | narrow_step);
+}
+
+int cyw_radio_dbm(uint32_t power) {
+    if (!power)
+        power = 1;
+    int n = 31 - __builtin_clz(power);                     // 10 * log10(power), within 0.3 dB:
+    uint32_t rest = (power << (31 - n) >> 23) & 255;       // octaves, and the rest in a straight line
+    return (int)((n * 256 + rest) * 301 / 25600) - 3 * (int)narrow_step - 112;
 }
 
 void cyw_radio_gain_auto(void) {

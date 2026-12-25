@@ -22,7 +22,16 @@ void cyw_radio_gain(uint32_t step);
 // the normal one at 3 MHz from the middle, 16 at 5, 20 at 9. Step 0 to 7, 3 dB each.
 // The input stays at its full gain in all of them, so very strong signals are distorted.
 // cyw_radio_gain() and cyw_radio_gain_auto() switch it off.
+// Step 6 showed 15 dB more noise than it should at times, on two channels of three: not understood.
 void cyw_radio_gain_narrow(uint32_t step);
+// Power at the antenna in dBm for a mean of I*I + Q*Q of samples of cyw_radio_listen(), their zero
+// taken away. Only for the gains of cyw_radio_gain_narrow(), and a signal about 2 MHz wide.
+// It comes from the noise of the receiver: 3.5 MHz wide (measured), with a noise figure of 6 dB (a
+// guess), so it can be 5 dB off. Differences are better: an ESP32-C6 changed its power in steps
+// of 3 dB, and the reading followed within 1 dB from -91 to -64. Above that it rises less, and it
+// never shows more than about -60. The same ESP32-C6 as a receiver reported 11 dB less than this
+// for the same frames (median of 491, 2 to 16 dB for most of them).
+int cyw_radio_dbm(uint32_t power);
 void cyw_radio_gain_auto(void);
 // Strength of what it hears now: 16 * mean of I*I + Q*Q over count samples (up to 65535). 0 = less
 // than it can resolve: use more gain or more samples

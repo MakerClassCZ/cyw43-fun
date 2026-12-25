@@ -8,7 +8,6 @@
 //
 // The network is kept in the flash, with its key, and joined again after a reset or another
 // program. "factoryreset" forgets it.
-#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "hardware/watchdog.h"
@@ -30,7 +29,7 @@
 #include "thread_radio.h"  // made from radio.c
 
 enum {
-    FLOOR = -95,  // dBm of the noise: a guess from the bandwidth, not measured
+    SENSITIVITY = -100,  // dBm of the weakest frames it reads, see cyw_radio_dbm()
     WEAKEST = -4,
     STRONGEST = 10  // dBm that the transmitter can do, about
 };
@@ -98,16 +97,12 @@ static void write_settings(void) {
     check(e);
 }
 
-static int8_t strength(uint32_t level, uint32_t noise) {
-    return level > noise ? FLOOR + (int)(10 * log10f((float)level / noise) + .5f) : FLOOR;
-}
-
 otRadioCaps otPlatRadioGetCaps(otInstance *i) {
     return OT_RADIO_CAPS_ACK_TIMEOUT | OT_RADIO_CAPS_CSMA_BACKOFF;
 }
 
 int8_t otPlatRadioGetReceiveSensitivity(otInstance *i) {
-    return FLOOR;
+    return SENSITIVITY;
 }
 
 void otPlatRadioGetIeeeEui64(otInstance *i, uint8_t *to) {
@@ -233,15 +228,15 @@ otError otPlatRadioTransmit(otInstance *i, otRadioFrame *f) {
 }
 
 int8_t otPlatRadioGetRssi(otInstance *i) {
-    uint32_t now[2];
+    int now;
     if (state != OT_RADIO_STATE_RECEIVE)
         return OT_RADIO_RSSI_INVALID;
-    int e = thread_radio_level_now(now);
+    int e = thread_radio_dbm_now(&now);
     if (e) {
         check(e);
         return OT_RADIO_RSSI_INVALID;
     }
-    return strength(now[0], now[1]);
+    return now;
 }
 
 // Not offered in GetCaps(): OpenThread asks for the RSSI again and again instead
@@ -292,7 +287,7 @@ static void sent(int e, const sent_t *r) {
         answered = true;
         memcpy(ack_data, r->answer + 1, 5);
         ack.mInfo.mRxInfo.mTimestamp = time_us_64();
-        ack.mInfo.mRxInfo.mRssi = strength(r->level, r->noise);
+        ack.mInfo.mRxInfo.mRssi = r->dbm;
     }
     otPlatRadioTxDone(ot, f, answered ? &ack : NULL, result);
 }
@@ -316,7 +311,7 @@ static void radio_poll(void) {
     count.heard++;
     otRadioFrame f = {.mPsdu = h.data + 1, .mLength = h.data[0], .mChannel = channel};
     f.mInfo.mRxInfo.mTimestamp = time_us_64();
-    f.mInfo.mRxInfo.mRssi = strength(h.level, h.noise);
+    f.mInfo.mRxInfo.mRssi = h.dbm;
     f.mInfo.mRxInfo.mLqi = OT_RADIO_LQI_NONE;
     f.mInfo.mRxInfo.mAckedWithFramePending = h.answered >> 4 & 1;
     otPlatRadioReceiveDone(ot, &f, OT_ERROR_NONE);

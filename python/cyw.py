@@ -531,8 +531,8 @@ class Chip:
             raise CywError("no lock at %d MHz" % mhz)
         return us
 
-    def gain(c, step):
-        c._mon(GAIN, 99 if step is None else step)  # None = automatic
+    def gain(c, step, narrow=False):  # None = automatic; narrow: step 0 to 7, see cyw_radio_gain_narrow()
+        c._mon(GAIN, 99 if step is None else step + 100 * narrow)
 
     def power(c, n=4096):
         return c._mon(POWER, n) / 16

@@ -148,7 +148,8 @@ static void transmit(uint32_t symbols, uint32_t t) {  // on air at t, or as soon
 #define sample cyw_radio_sample
 
 static int dc_i, dc_q;         // the zero of the receiver, * 1024
-static uint32_t noise, level;  // mean power of a sample
+static uint32_t noise, level;  // mean power of a sample; level is 4 times that after quarters()
+static uint32_t strength;      // of the last frame, as noise
 static uint32_t blocks, in_block, sum_block, lowest;
 
 static uint32_t look(void) {  // power over the last 8 us
@@ -497,7 +498,7 @@ __attribute__((noinline, optimize("O3"))) static uint32_t uncover(uint32_t at) {
             low = e;                                                                               \
     } while (0)
 
-// Goes on under the same neighbour, about as fast as symbols come. Far behind it takes chips 1 and
+// Goes on under the same neighbour: 25 us for a symbol of 16 (measured). Far behind it takes chips 1 and
 // 2 of every four: 3 dB less, but the symbols differ as much. false = the neighbour has changed
 __attribute__((noinline, optimize("O3"))) static bool under_same(uint32_t at, uint32_t *s) {
     static uint32_t y[32];
@@ -517,7 +518,7 @@ __attribute__((noinline, optimize("O3"))) static bool under_same(uint32_t at, ui
             w[0] = w[3] = 0;
         }
         FINISH(-2, 0);
-    } else if (late > THREE_OF_4) {  // takes as long as a symbol lasts
+    } else if (late > THREE_OF_4) {  // 20 us; with two chips of four 17
         for (int g = 0; g < 8; g++, w += 4, rc += 4, rs += 4) {
             TAKE_AND_LOOK(1, if (g) FINISH(-2, 0));
             TAKE(1, FINISH(0, 0));
@@ -602,7 +603,7 @@ __attribute__((optimize("O3"))) static int find(uint32_t at) {
             e += (uint32_t)(si[i] * si[i] + sq[i] * sq[i]) >> 6;
         }
         if (!pass)
-            level = e;
+            level = strength = e;
         // turn i ends at sample at + 10 * i + 20; v rotated by r fits signs[0] when chip k is turn
         // k + r
         for (int i = 0; i < 64; i++) {
@@ -743,7 +744,7 @@ static bool frame(uint32_t at) {  // a whole frame with the right checksum -> in
         turns(a);
         uint32_t e = quarters(&r, &q);
         if (e > level)
-            level = e, set_shift(level);
+            level = e, strength = e / 4, set_shift(level);
         set_turn(4 * angle64(quarter_q, quarter_r));
         last_r = last_q = 0;
     }
@@ -766,7 +767,7 @@ static bool frame(uint32_t at) {  // a whole frame with the right checksum -> in
             continue;
         }
         if (e < level)
-            level = e, set_shift(level);
+            level = e, strength = e / 4, set_shift(level);
         if (was_r | was_q) {
             sr += (int64_t)r * was_r + (int64_t)q * was_q;
             sq += (int64_t)q * was_r - (int64_t)r * was_q;
@@ -848,7 +849,7 @@ static uint32_t answer(void) {
 static bool hear(void) {  // one look; true = a frame is in in[]
     if (look() < noise * LOUD || !frame(newest()))
         return false;
-    heard_t h = {.ms = cyw_time_ms(), .level = level, .noise = noise, .errors = errors};
+    heard_t h = {.ms = cyw_time_ms(), .level = strength, .noise = noise, .errors = errors};
     h.us = cyw_time_us() - (cyw_cycles() - frame_end) / US;
     uint32_t a = ack_on ? answer() : 0;
     if (a) {
@@ -860,6 +861,7 @@ static bool hear(void) {  // one look; true = a frame is in in[]
         n.acks++;
     }
     if ((in[1] & 7) != 2 || all_too) {
+        h.dbm = cyw_radio_dbm(strength);  // after the answer, that must not wait
         memcpy(h.data, in, 128);
         cyw_push(frames, &h);
     }
@@ -922,7 +924,7 @@ CYW_CALL(void, send, const uint8_t f[128], uint32_t tries, bool listen_first, se
         }
         while (cyw_cycles() - sent_at < 864 * US)
             if (hear() && in[0] == 5 && (in[1] & 7) == 2 && in[3] == o[3]) {
-                r->ok = 1, r->level = level, r->noise = noise;
+                r->ok = 1, r->level = strength, r->noise = noise, r->dbm = cyw_radio_dbm(strength);
                 memcpy(r->answer, in, 6);
                 return;
             }
@@ -979,11 +981,11 @@ CYW_CALL(void, set_power, int dbm) {  // -4 to 10
     cyw_radio_power(dbm);
 }
 
-CYW_CALL(void, level_now, uint32_t both[2]) {  // power and noise
-    both[0] = 0;
+CYW_CALL(int, dbm_now) {  // what is on the channel now; the noise alone gives about -100
+    uint32_t p = 0;
     for (int i = 0; i < 64; i++)
-        both[0] += look();
-    both[0] /= 64, both[1] = noise;
+        p += look();
+    return cyw_radio_dbm(p / 64);
 }
 
 // 32 samples as they are, 2 us apart: with nothing on air they are noise, for random numbers

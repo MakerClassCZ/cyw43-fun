@@ -1,6 +1,5 @@
 // What avr-zigbee wants from a board, see its zb_platform.h
 #include "port.h"
-#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "hardware/flash.h"
@@ -12,7 +11,6 @@
 #include "zigbee_radio.h"  // made from ../ieee802154/radio.c
 
 enum {
-    FLOOR = -95,  // dBm of the noise: a guess from the bandwidth, not measured
     POWER = 10    // dBm, about
 };
 
@@ -140,9 +138,8 @@ bool zb_plat_rx(zb_rx_frame_t *f) {
     count.heard++;
     f->psdu = h.data + 1;
     f->len = h.data[0] - 2;
-    f->rssi =
-        h.level > h.noise ? FLOOR + (int)(10 * log10f((float)h.level / h.noise) + .5f) : FLOOR;
-    f->lqi = f->rssi < -90 ? 0 : f->rssi > -40 ? 255 : (f->rssi + 90) * 5;
+    f->rssi = h.dbm;
+    f->lqi = f->rssi < -100 ? 0 : f->rssi > -60 ? 255 : (f->rssi + 100) * 255 / 40;  // it shows -59 at most
     return true;
 }
 

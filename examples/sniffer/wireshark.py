@@ -31,8 +31,8 @@ start, last, turns, frames = None, None, 0, 0
 try:
     while True:
         line = board.readline().decode("ascii", "replace").split()
-        if len(line) == 6 and line[0] == "F" and int(line[1]) == channel:
-            us, data = int(line[2]), bytes.fromhex(line[5])
+        if len(line) == 5 and line[0] == "F" and int(line[1]) == channel:
+            us, data = int(line[2]), bytes.fromhex(line[4])
             us -= (len(data) + 6) * 32  # Wireshark wants the start: 32 us a byte, 6 before the data
             if last is not None and us < last - (1 << 31):  # the counter of the chip is 32 bits
                 turns += 1
@@ -40,15 +40,15 @@ try:
             if start is None:  # the clock of the chip began when the board started
                 start = int(time.time() * 1e6) - us
             t = start + us + (turns << 32)
-            # the checksum is there and 16 bits; the channel, page 0
-            tap = struct.pack("<BBH HHI HHHBx", 0, 0, 20, 0, 1, 1, 3, 3, channel, 0)
+            # the checksum is there and 16 bits; the strength in dBm; the channel, page 0
+            tap = struct.pack("<BBH HHI HHf HHHBx", 0, 0, 28, 0, 1, 1, 1, 4, int(line[3]), 3, 3, channel, 0)
             n = len(tap) + len(data)
             out.write(struct.pack("<IIII", t // 1000000, t % 1000000, n, n) + tap + data)
             out.flush()
             frames += 1
         elif len(line) == 6 and line[0] == "N":
-            print(f"\rchannel {line[1]}: {frames} frames, {line[3]} with a wrong checksum left out,"
-                  f" {line[4]} given up as the chip was too slow, {line[5]} lost", end="", file=sys.stderr)
+            print(f"\rchannel {line[1]}: {frames} frames, {line[5]} lost; left out: {line[3]} with a wrong"
+                  f" checksum, {line[4]} given up (mostly noise that looked like a frame)", end="", file=sys.stderr)
         elif line and line[0] not in "FN":
             print("\n" + " ".join(line), file=sys.stderr)
 except (KeyboardInterrupt, BrokenPipeError, OSError):

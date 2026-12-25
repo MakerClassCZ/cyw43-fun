@@ -6,7 +6,6 @@
 //   p 0              power in dBm, -4 to 10
 //   s                state
 // It sends nothing before `a`. Only use a network of your own, and a power that is allowed.
-#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,13 +16,9 @@
 static uint32_t channel = 20, pan, address;
 static bool named;
 
-static float db(uint32_t level, uint32_t noise) {  // above the noise
-    return level > noise ? 10 * log10f((float)level / noise) : 0;
-}
-
 static void show(const heard_t *h) {
     static const char *const types[8] = {"beacon", "data", "ack", "command", "?", "?", "?", "?"};
-    printf("%lu.%03lu s  %2.0f dB  %-7s%s ", h->ms / 1000, h->ms % 1000, db(h->level, h->noise),
+    printf("%lu.%03lu s  %4ld dBm  %-7s%s ", h->ms / 1000, h->ms % 1000, h->dbm,
            types[h->data[1] & 7], h->answered ? " answered" : "");
     for (int i = 1; i <= h->data[0]; i++)
         printf("%02x", h->data[i]);
@@ -54,13 +49,12 @@ static void send(uint32_t to, const char *text) {
 }
 
 static void state(void) {
-    uint32_t now[2];
+    int now;
     count_t n;
-    cyw_check(radio_level_now(now));
+    cyw_check(radio_dbm_now(&now));
     cyw_check(radio_read_n(&n));
-    printf("channel %lu, now %.0f dB above the noise; %lu good frames, %lu bad, %lu answered, %lu "
-           "sent\n",
-           channel, db(now[0], now[1]), n.good, n.bad, n.acks, n.sent);
+    printf("channel %lu, now %d dBm; %lu good frames, %lu bad, %lu answered, %lu sent\n", channel, now,
+           n.good, n.bad, n.acks, n.sent);
 }
 
 static void command(char *line) {

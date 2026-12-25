@@ -3,7 +3,7 @@
 // acknowledgements, no frames of its own.
 //
 // Lines from the PC: c 15 = channel, 11 to 26. To the PC:
-//   F channel microseconds level noise hex    a frame; the time is that of its end
+//   F channel microseconds dBm hex            a frame; the time is that of its end
 //   N channel good bad late lost              every second: bad = wrong checksum, late = the chip
 //                                             was too slow for them, lost = the PC was
 #include <stdio.h>
@@ -29,7 +29,7 @@ int main(void) {
         if (k < 0)
             cyw_check(k);
         for (int i = 0; i < k; i++) {
-            printf("F %lu %lu %lu %lu ", channel, h[i].us, h[i].level, h[i].noise);
+            printf("F %lu %lu %ld ", channel, h[i].us, h[i].dbm);
             for (int j = 1; j <= h[i].data[0]; j++)
                 printf("%02x", h[i].data[j]);
             printf("\n");
