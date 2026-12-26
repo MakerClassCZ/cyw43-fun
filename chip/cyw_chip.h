@@ -252,7 +252,8 @@ static inline uint32_t cyw_bt_random(void) {
 // ---- For special needs. ------------------------------------------------------------------------
 
 #ifndef CYW_WIFI
-// Calls handler on interrupt number 0 to 63 of this CPU, 0 instead of a handler switches it off.
+// Calls handler on an interrupt of this CPU, number 0 to 63 on the Bluetooth CPU and 0 to 31 on the
+// Wi-Fi CPU; 0 instead of a handler switches it off.
 // The handler has to clear the reason in the device, or it is called again and again.
 void cyw_irq(uint32_t number, void (*handler)(void));
 #endif

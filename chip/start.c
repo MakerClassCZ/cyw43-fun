@@ -44,7 +44,11 @@ OWN __attribute__((aligned(256))) static uint64_t stack[CYW_STACK / 8];
 #define NVIC_SET(n)   ((volatile uint32_t *)0xE000E100)[(n) >> 5]
 #define NVIC_CLEAR(n) ((volatile uint32_t *)0xE000E180)[(n) >> 5]
 #define NVIC_FORGET(n) ((volatile uint32_t *)0xE000E280)[(n) >> 5]
+#ifdef CYW_BT
 #define VECTORS 80  // 16 of the CPU and 64 interrupt lines
+#else
+#define VECTORS 48  // the mailbox follows at 0xc0, so only lines 0 to 31
+#endif
 
 #ifdef CYW_WIFI
 #define PROGRAM_START ((uint32_t)_stext)
@@ -101,6 +105,9 @@ __attribute__((used)) void cyw_fault_c(uint32_t *frame) {
     }
 }
 
+#ifndef CYW_BT
+_Static_assert(sizeof(vector_t) * VECTORS <= CYW_BOX_ADDR, "the vectors end where the mailbox starts");
+#endif
 __attribute__((section(".vec"), used)) static vector_t vectors[VECTORS] = {
     (vector_t)STACK_TOP, start, [2 ... VECTORS - 1] = fault};
 #endif
@@ -152,7 +159,7 @@ __attribute__((used)) void *memset(void *to, int value, __SIZE_TYPE__ n) {
 #ifndef CYW_WIFI
 void cyw_irq(uint32_t number, void (*handler)(void)) {
     uint32_t bit = 1u << (number & 31);
-    if (number > 63)
+    if (number >= VECTORS - 16)
         return;
     NVIC_CLEAR(number) = bit;
     __asm volatile("dsb\n isb");
