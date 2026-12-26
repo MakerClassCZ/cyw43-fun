@@ -13,6 +13,7 @@ static uint32_t tuned;  // MHz
 
 static void filter(bool on);
 static uint32_t narrow_step;
+static uint16_t iq_a, iq_b;
 
 static uint32_t mix(uint32_t h, uint32_t a, uint32_t end) {
     for (; a < end; a += 4)
@@ -227,8 +228,8 @@ static void filter(bool on) {
 
 static void set_gain(uint32_t v) {
     phy_m(PHY_CLOCKS, 0x120, 0x120);
-    phy_w(PHY_IQ_FIX_A, 0);
-    phy_w(PHY_IQ_FIX_B, 0);
+    phy_w(PHY_IQ_FIX_A, iq_a);
+    phy_w(PHY_IQ_FIX_B, iq_b);
     phy_m(PHY_GAIN_FRONT, 0xb800, (v >> 20 & 1) << 15 | (v >> 12 & 7) << 11);
     phy_m(PHY_GAIN_LNA1, 0xf00, (v >> 16 & 15) << 8);
     phy_m(PHY_GAIN_MID, 0x1e0f, (v >> 4 & 15) << 9 | (v >> 8 & 15));
@@ -238,6 +239,12 @@ static void set_gain(uint32_t v) {
     phy_m(PHY_MANUAL_B, 0x80, 0x80);
     phy_m(PHY_MANUAL_C, 9, 9);
     cyw_wait_us(20);
+}
+
+void cyw_radio_iq_fix(int a, int b) {
+    iq_a = a & 0x3ff, iq_b = b & 0x3ff;
+    phy_w(PHY_IQ_FIX_A, iq_a);
+    phy_w(PHY_IQ_FIX_B, iq_b);
 }
 
 void cyw_radio_gain(uint32_t g) {

@@ -533,6 +533,12 @@ class Chip:
 
     def gain(c, step, narrow=False):  # None = automatic; narrow: step 0 to 7, see cyw_radio_gain_narrow()
         c._mon(GAIN, 99 if step is None else step + 100 * narrow)
+        if step is not None and getattr(c, "_iq", None):
+            c.iq_fix(*c._iq)  # the monitor does not know the pair and sets 0 with every gain
+
+    def iq_fix(c, a, b):  # see cyw_radio_iq_fix(); (0, 0) = off
+        c._iq = (a, b)
+        c.ops([(PHY_W, 0x9DE, a & 0x3FF), (PHY_W, 0x9DF, b & 0x3FF)])
 
     def temperature(c):  # of the chip, degrees Celsius; after radio()
         return c._mon(TEMPERATURE)

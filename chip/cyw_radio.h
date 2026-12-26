@@ -33,6 +33,16 @@ void cyw_radio_gain_narrow(uint32_t step);
 // for the same frames (median of 491, 2 to 16 dB for most of them).
 int cyw_radio_dbm(uint32_t power);
 void cyw_radio_gain_auto(void);
+// A signal above the tuned frequency also shows below it, about 38 to 40 dB weaker, because I and Q
+// of the receiver are not quite equal. These two numbers (-512 to 511) take most of it away, for
+// samples of cyw_radio_listen() with a gain set by hand: -39.7 -> -50.4 dB with (4, 26) on a Pico W,
+// -38.3 -> -54.0 with (-3, 25) on a PicoPad, and the same pair held from 2452 to 2467 MHz. Every
+// board wants its own pair. To find it, send a steady carrier from another board a few MHz beside
+// the tuned frequency and try pairs until the copy on the other side is smallest; b matters more.
+// After cyw_radio_start(). cyw_radio_gain() and cyw_radio_gain_narrow() keep it; (0, 0) = off.
+// Not tried with cyw_radio_gain_auto().
+void cyw_radio_iq_fix(int a, int b);
+
 // The zero of I and Q is somewhere else after each start, and a high gain moves it up to 2300 away,
 // more than half of the range. Weak signals were lost when it lay near 1000: 24 of 48 starts of a
 // PicoPad with gain_narrow(5) missed frames of -90 dBm. This moves it to less than about 50, in 2
