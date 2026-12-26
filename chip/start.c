@@ -41,8 +41,10 @@ OWN __attribute__((aligned(256))) static uint64_t stack[CYW_STACK / 8];
 #define SCB_DFSR   REG32(0xE000ED30)
 #define DWT_WATCH(n) ((volatile uint32_t *)0xE0001020 + 4 * (n))  // address, mask, function
 #define NVIC_ISER  REG32(0xE000E100)
-#define NVIC_ICER  REG32(0xE000E180)
-#define NVIC_ICPR  REG32(0xE000E280)
+#define NVIC_SET(n)   ((volatile uint32_t *)0xE000E100)[(n) >> 5]
+#define NVIC_CLEAR(n) ((volatile uint32_t *)0xE000E180)[(n) >> 5]
+#define NVIC_FORGET(n) ((volatile uint32_t *)0xE000E280)[(n) >> 5]
+#define VECTORS 80  // 16 of the CPU and 64 interrupt lines
 
 #ifdef CYW_WIFI
 #define PROGRAM_START ((uint32_t)_stext)
@@ -50,8 +52,8 @@ OWN __attribute__((aligned(256))) static uint64_t stack[CYW_STACK / 8];
 static void start(void);
 
 typedef void (*vector_t)(void);
-static vector_t vectors[48];
-#define PROGRAM_START ((uint32_t)&vectors[48])
+static vector_t vectors[VECTORS];
+#define PROGRAM_START ((uint32_t)&vectors[VECTORS])
 
 __attribute__((naked, used)) static void fault(void) {
     __asm volatile("mov r0, sp\n b cyw_fault_c");
@@ -99,8 +101,8 @@ __attribute__((used)) void cyw_fault_c(uint32_t *frame) {
     }
 }
 
-__attribute__((section(".vec"), used)) static vector_t vectors[48] = {
-    (vector_t)STACK_TOP, start, [2 ... 47] = fault};
+__attribute__((section(".vec"), used)) static vector_t vectors[VECTORS] = {
+    (vector_t)STACK_TOP, start, [2 ... VECTORS - 1] = fault};
 #endif
 
 __attribute__((weak)) void cyw_setup(void) {}
@@ -150,15 +152,21 @@ __attribute__((used)) void *memset(void *to, int value, __SIZE_TYPE__ n) {
 #ifndef CYW_WIFI
 void cyw_irq(uint32_t number, void (*handler)(void)) {
     uint32_t bit = 1u << (number & 31);
-    if (number > 31)
+    if (number > 63)
         return;
-    NVIC_ICER = bit;
+    NVIC_CLEAR(number) = bit;
     __asm volatile("dsb\n isb");
     if (!handler)
         return;
+#ifdef CYW_BT
     vectors[16 + number] = handler;
-    NVIC_ICPR = bit;
-    NVIC_ISER = bit;
+#else
+    uint32_t was = cyw_lock();  // the first vectors lie where the watchpoint guards address 0
+    vectors[16 + number] = handler;
+    cyw_unlock(was);
+#endif
+    NVIC_FORGET(number) = bit;
+    NVIC_SET(number) = bit;
     __asm volatile("cpsie i");
 }
 #endif

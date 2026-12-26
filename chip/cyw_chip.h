@@ -252,16 +252,22 @@ static inline uint32_t cyw_bt_random(void) {
 // ---- For special needs. ------------------------------------------------------------------------
 
 #ifndef CYW_WIFI
-// Calls handler on interrupt number 0 to 31 of this CPU, 0 instead of a handler switches it off.
+// Calls handler on interrupt number 0 to 63 of this CPU, 0 instead of a handler switches it off.
 // The handler has to clear the reason in the device, or it is called again and again.
 void cyw_irq(uint32_t number, void (*handler)(void));
 #endif
 
 #ifdef CYW_BT
-enum {  // the known ones; those of the Wi-Fi CPU are not known yet
+enum {  // the known ones
     CYW_IRQ_DMA = 16,     // end of cyw_dma_start(); clear with REG32(BT_DMA_DONE_CLEAR) = 1 << channel
     CYW_IRQ_TIMER1 = 17,  // the library uses timer 1 in cyw_time_us() and timer 2 in cyw_timer()
     CYW_IRQ_TIMER2 = 18,
+    CYW_IRQ_SHARED = 55,  // a word written by the Wi-Fi CPU (0x650060 to 0x65006c) has changed; needs the
+                          // mask of the word (0x650040 = its number, 0x650180) and bit 21 of 0x65001c
+};
+#elif !defined(CYW_WIFI)
+enum {  // the known ones, without the Wi-Fi firmware
+    CYW_IRQ_CHIPCOMMON = 1,  // what the mask at 0x18000024 lets through; the same comes on 7 and 8
 };
 #endif
 
