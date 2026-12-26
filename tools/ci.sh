@@ -2,6 +2,7 @@
 # Builds everything from nothing: tools/ci.sh pico_w|pico2_w. Needs PICO_SDK_PATH. The
 # Thread example is built too if OPENTHREAD_PATH is set, the Zigbee one with AVR_ZIGBEE_PATH,
 # the TLS one with BEARSSL_PATH and MICRO_ECC_PATH, the Matter one with MATTER_C_PATH (and OPENTHREAD_PATH).
+# wifi_bare needs lib/mbedtls in pico-sdk, or PICO_MBEDTLS_PATH.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd) board=$1 out=$(mktemp -d)
 python3 "$root/tools/gen_regs.py" --check
