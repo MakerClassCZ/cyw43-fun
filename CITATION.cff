@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use this library or what it knows about the chip, please cite it like this."
+type: software
+title: "cyw43-fun: programs of your own in the Wi-Fi chip of the Raspberry Pi Pico W"
+abstract: "A small SDK that runs your own programs in the processors of the CYW43439, with or without the firmware of the vendor, and gives access to its 2.4 GHz radio: samples, Wi-Fi, IEEE 802.15.4 and Bluetooth packets, and the PSM of the MAC."
+authors:
+  - given-names: Vladimír
+    family-names: Smitka
+version: 0.1.0
+license: MIT
+repository-code: "https://github.com/MakerClassCZ/cyw43-fun"
+keywords: [CYW43439, Raspberry Pi Pico W, Pico 2 W, Wi-Fi, IEEE 802.15.4, Thread, Zigbee, software-defined radio, reverse engineering]

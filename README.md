@@ -6,13 +6,15 @@ The CYW43439 is a computer of its own: a Cortex-M3 at 96 MHz with 512 KB of RAM,
 
 **A plain Pico W as a Thread or Zigbee device, with no extra hardware.** The Wi-Fi chip on the board becomes the radio. The examples join a Thread network you already have, or a Zigbee coordinator as a light, see [`examples/thread` and `examples/zigbee`](examples), and `examples/sniffer` shows both in Wireshark.
 
+**Wi-Fi frames without the firmware of the vendor.** The chip can also send, receive and encrypt Wi-Fi frames with nothing but your own code in it: `examples/espnow_bare` talks to ESP32 boards over ESP-NOW, `examples/wifi_bare` joins a WPA2 network.
+
 **It is for you if** you
 
 - do not need Wi-Fi in your project and want the memory: a Pico W has 264 KB, the chip adds 512 KB,
 - do need Wi-Fi and want a part of the work, or all of it, done in the chip: up to about 185 KB for code and data,
 - have work that can run next to your program, and the results are small,
 - want HTTPS without its memory and work in the Pico: TLS can run in the chip,
-- want to see how the chip and its radio work: registers with names, raw samples at 20 or 40 MS/s,
+- want to see how the chip and its radio work: registers with names, raw samples at 20 or 40 MS/s, and a second small processor in the MAC, the PSM, for work that has to be exact to the cycle,
 - want a radio of your own at 2.4 GHz, receiving and transmitting: Thread and Zigbee frames and a receiver for SDR programs are among the examples,
 - want Bluetooth, and more memory next to it.
 
@@ -278,14 +280,7 @@ cyw_add_library(chip_lwip SOURCES ${lwip_sources} INCLUDES chip ${PICO_SDK_PATH}
 cyw_add_program(chip SOURCES chip.c WIFI STACK 9000 LIBRARIES chip_lwip)
 ```
 
-**`examples/tls`** is built like this from lwIP, [BearSSL](https://www.bearssl.org) and [micro-ecc](https://github.com/kmackay/micro-ecc). The Pico gives the chip a host name and exchanges plain text with it. The chip does DNS, TCP, TLS 1.2 and the check of the certificate, next to its Wi-Fi firmware. The program for the Pico gets web pages; the commands are at the top of `main.c`. For your own project take `tunnel.h`, it fits everything that runs over TLS.
-
-- Two connections at a time. A new one to api.open-meteo.com takes 0.6 s, the next one goes on with the old session and takes 0.1 s. Data come with 230 to 460 KB/s, it depends on the cipher (measured on a PicoPad).
-- It needs about 171 KB of the chip, 70 KB stay free for the firmware.
-- The Pico holds the roots that it trusts in `roots.h`, 10 of them. `roots.py` makes it, add yours there.
-- BearSSL does TLS and checks the certificates, micro-ecc has the elliptic curves. The example adds its own faster check of RSA signatures, SHA-256 and AES from the ROM of the chip, and the seed for the keys from the oscillator of the Pico. The dates of certificates are checked with the time from SNTP; without it the example gets no pages.
-- Only connections to a server, no TLS 1.3. It uses the ports 40000 to 40999 of the common IP address.
-- It is only built with `-DBEARSSL_PATH=/path/to/BearSSL -DMICRO_ECC_PATH=/path/to/micro-ecc`. Tested with the commits 7bea48e and 13d27b5.
+**[`examples/tls`](examples/tls)** is built like this from lwIP, [BearSSL](https://www.bearssl.org) and [micro-ecc](https://github.com/kmackay/micro-ecc): the Pico gives the chip a host name and exchanges plain text with it, and the chip does DNS, TCP, TLS 1.2 and the check of the certificate, next to its Wi-Fi firmware. For your own project take `tunnel.h`, it fits everything that runs over TLS.
 
 ## The radio
 
@@ -294,6 +289,7 @@ cyw_add_program(chip SOURCES chip.c WIFI STACK 9000 LIBRARIES chip_lwip)
 - `cyw_radio_temperature()`: the temperature of the chip from its own sensor, in degrees Celsius. With the Wi-Fi firmware of pico-sdk the same number is the variable `phy_tempsense`, read with `cyw43_ioctl()` while the radio is on.
 - `cyw_radio_iq_fix()`: the receiver shows every signal once more on the other side of the tuned frequency, about 38 to 40 dB weaker. A pair of numbers found for the board takes it to 50 dB or more (two boards measured, with the carrier of the Bluetooth radio of a second board as the signal). For recordings and spectra; reading frames does not need it.
 - Tuning from 2390 to 2500 MHz, gain by hand or automatic, a narrow filter for signals up to about 2 MHz wide, signal strength. With the narrow filter `cyw_radio_dbm()` turns it into dBm, from -100 to about -60. The zero of that scale comes from the noise of the receiver and not from a calibrated source, so it can be 5 dB off; differences were right within 1 dB.
+- `cyw_radio_zero()`: puts the zero of the samples back to the middle, in 2 ms. After each start it is somewhere else, and a high gain moves it by up to half of the range, so weak frames can get lost. Call it after `cyw_radio_listen()`, and again after another gain or frequency.
 - `cyw_radio_capture()` records 410 us at 20 MS/s and can stop at an event such as the start of a Wi-Fi frame.
 - `cyw_radio_listen()` lets a ring of 205 us run at 40 MS/s without a break. Your program reads what it needs meanwhile, also at 160 MHz only a part of it.
 - `cyw_radio_play_...()` transmits your own samples at 40 MS/s, about -4 to 10 dBm (measured on one board). From pieces of 1 us the CPU can put together a signal of any length.
@@ -315,22 +311,38 @@ Good to know:
 - With the narrow filter the input always works at its full gain, the steps only change the numbers after it. A strong sender close by is too much for it at every step: 0 dBm from the next board on the table was.
 - `cyw_radio_start()` calls functions in the ROM of the chip. It checks a fingerprint of the ROM first and refuses another one. The channel table is cut out of the Wi-Fi firmware in your copy of pico-sdk during the build.
 
-Everything about a protocol is in the examples, not in the library. All but the two of ESP-NOW, `wifi_bare` and `psm` run the Wi-Fi CPU at 160 MHz, which is overclocking:
+## Protocols
 
-- **`examples/espnow`**: ESP-NOW, the short messages of ESP32 boards without a network, on a Pico W. It needs nothing of this library and no change of the chip: the normal Wi-Fi firmware of pico-sdk can send and receive these frames, and it acknowledges them by itself. It also works while the Pico is in a Wi-Fi network; then the ESP32 has to be on the channel of that network. Not encrypted, up to 250 bytes. For your own project take `espnow.c` and `espnow.h`, and the line with `--wrap` from `CMakeLists.txt`. The commands of the example are at the top of `main.c`; it starts on channel 1, as ESP32 boards do. Tested on a Pico 2 W against ESP-NOW of ESP-IDF on an ESP32-C6, channel 6: 120 of 120 messages arrived and were acknowledged in each direction, in a network and with a ping running at the same time. At -90 dBm some acknowledgements were lost. Messages to everybody are never repeated: 2 to 16 of 100 did not arrive. On a Pico W it was only built.
-- **`examples/espnow_bare`**: the same ESP-NOW without the firmware of the Wi-Fi chip and without microcode of its maker. `wlan.c` is all of it: it reads Wi-Fi frames of 1 to 54 Mb/s, acknowledges those for us 10 us after their end, waits for a free channel, sends at 1 Mb/s and repeats. It encrypts with the PMK and LMK of ESP-NOW if you set them. The rest of the memory of the chip is yours, and no overclocking is needed. There is no access point in it, and it does not run next to normal Wi-Fi; `examples/espnow` does. Its address is made from the number of the flash. Take `wlan.c` and `frame.h` for frames of your own. Tested on a Pico W and a Pico 2 W, channel 6, against ESP-NOW of ESP-IDF on an ESP32-C6 and between the two Picos: 890 of 890 messages at 1 Mb/s were acknowledged, and 20 bytes with their acknowledgement take 1.3 ms. Encrypted messages went both ways with the ESP32-C6, 180 of 180. As on the ESP32, an old message that somebody sends again is not noticed. At 54 Mb/s a Pico W received 240 of 240 messages that were sent only once, from an ESP32-C6 set to 5 or 8 dBm. From 11 dBm on that board distorts its own signal: 147 of 160 at 11 dBm, 19 of 160 at 14, none at 17.
-- **`examples/wifi_bare`**: a Wi-Fi client without the firmware of the Wi-Fi chip and without microcode of its maker. It finds your WPA2 network, joins, gets an address and downloads a page over HTTP. `wmac.c` runs in the chip: frames, acknowledgements, repeating, encryption. `wifi.c` joins and connects it to lwIP, and `wpa.c` makes the keys with the Mbed TLS of pico-sdk; both run in the Pico. No overclocking is needed. Type the name of the network and the password on USB, the commands are at the top of `main.c`; they stay in the RAM only. What it cannot do: open networks, WPA3, networks that insist on protected management frames, 802.11n, saving power, being an access point. It is an experiment that shows how Wi-Fi works, for a product take the driver of pico-sdk. Tested on channel 6 on a Pico W and a Pico 2 W, with the other one as the access point (firmware of pico-sdk): 1 MB in 1.3 to 1.5 s, which is about 5.5 to 6 Mb/s, and a wrong password is refused. In six minutes at full load the Pico 2 W got 30 of 30 pages with the right content and 12000 of 12000 pings, and 27 of the 37140 frames for it had to be repeated. At a home router (channel 1, -62 dBm) a Pico 2 W ran for 3 hours and 50 minutes without losing the network: 46 of 46 downloads of 1 MB from the internet were right, most took 1.4 s, and 55186 of 55200 pings came back. It also joined access points of an ESP32-S3 and an ESP32-C6. The second one changed the key for the frames to everybody every minute, and both boards followed all four times. A PC checked the keys and the refusal of forged and repeated messages. As with every WPA2 client without protected management frames, somebody nearby can throw it out of the network with forged frames, but not read or change the data. How it works for weeks or with other routers is not known. It needs the submodule `lib/mbedtls` of pico-sdk, or `PICO_MBEDTLS_PATH`; without it the example is left out.
-- **`examples/ieee802154`**: the radio of Thread and Zigbee in the chip. It receives, answers frames for its own address after 192 us, waits for a free channel, sends and repeats. The program for the Pico shows what it hears on USB and sends text to another board; the commands are at the top of `main.c`. Take `radio.c`, `frame.h`, `mac.py` and `radio.cmake` for your own project. It has no encryption, that belongs to the layers above. The PSM looks for the start of frames and sends them (`mac.py`), here and in the examples `sniffer`, `thread`, `zigbee` and `matter`. With `-DRADIO_PSM=OFF` the CPU of the chip does that too, and the program is 11 KB smaller. With the PSM the CPU misses less, because it no longer runs after noise: from an ESP32-C5 on the same table, near and with a weak antenna, 4 of 2358 frames were lost instead of 38 of 2362. In a Thread network with much traffic in both directions 3.5 % of the frames it sent had to be repeated instead of 7.0 %, and 1.2 % of those it received instead of 3.3 %. The rest are mostly collisions: with time between the messages it was 0 of 1400. Next to a neighbour much stronger than the frames both ways lose about the same. Those numbers are from a Pico W; on a Pico 2 W it was 4 of 790 frames instead of 36. Thread and Zigbee were tested with it on both boards. Matter was only tested as a Thread device: it joined and answered pings, but no controller has added it since the PSM is in use.
-- **`examples/sniffer`**: a sniffer of Thread and Zigbee for [Wireshark](https://www.wireshark.org), with the same radio. `python examples/sniffer/wireshark.py PORT CHANNEL` starts Wireshark and shows the frames as they come; with `-w file.pcap` it writes a file. It needs `pyserial`. Every frame has its channel, its strength in dBm and its time in microseconds, and acknowledgements are there too. Frames with a wrong checksum are left out and only counted, and so are those the chip gave up because it was too slow. Both counts are mostly noise that looked like the start of a frame: next to an ESP32-C6 that listened on the same channel, the Pico 2 W missed 50 of the 1826 frames the C6 heard (2.7 %), at most 15 of the 231 given up can have been among them, and it heard 119 that the C6 missed. The board never sends. Thread and Zigbee encrypt, so Wireshark shows only the headers until you give it the key of your network. Tested on a Pico 2 W with Wireshark 4.6.0: 1130 frames of a Thread network in 45 s, all read by Wireshark, none lost on the way to the PC, and an acknowledgement begins 194 us after the end of its frame (the standard says 192).
-- **`examples/sniffer_dual`**: a sniffer for two channels at the same time, 10 MHz apart, such as 15 and 17 or 20 and 22. `python examples/sniffer_dual/wireshark.py PORT 20` shows channels 20 and 22 together in Wireshark, in the right order and with one clock; the filter `wpan-tap.ch_num == 22` shows one of them. The radio is tuned to the middle, the PSM takes the samples apart into both channels (`split.py`), and the CPU of the chip reads them by turns (`radio.c`). With an ESP32-C5 and an ESP32-C6 sending on both channels without a pause, a Pico 2 W lost 5 of 1739 frames, though most of them overlapped one on the other channel. Other signals nearby disturb it more than `examples/sniffer`: a PicoPad (Pico W) lost 7 % of the frames on one channel where the other sniffer lost 1 %. For one channel use that one. A frame 39 dB weaker than one on the other channel at the same time is lost, 24 dB did no harm.
-- **`examples/thread`**: a Thread device with [OpenThread](https://github.com/openthread/openthread). OpenThread runs in the Pico and uses the radio above. It joins a network you already have, as Thread 1.1, is never a router, and comes back by itself after a reset. Encryption and keys are the work of OpenThread and its Mbed TLS, both unchanged. The example adds the radio, the storage in the flash and the random numbers, which are made from the noise of the receiver and the oscillator of the Pico with SHA-256. The network and its key stay in the flash as plain data, even when you flash another program, until you type `factoryreset`. Like the whole library it is meant for experiments and learning. It is only built if you say where OpenThread is: `-DOPENTHREAD_PATH=/path/to/openthread`. Tested with its commit b678a4f63 and the submodule `third_party/mbedtls/repo`.
-- **`examples/zigbee`**: a Zigbee light, the LED of the board, with [avr-zigbee](https://github.com/dantudose/avr-zigbee) on the same radio. It joins the coordinator you already have and can be switched from both sides. It is an end device that always listens, and comes back by itself after a reset. It stays on the channel where it joined. `j` with another channel only gives up the network it has when it finds an open one there. The LED blinks when the coordinator asks the light to identify itself. Encryption is the work of avr-zigbee. The network and its key stay in the flash as plain data until you type `l`, which erases them. Tested with Zigbee2MQTT 2.14.4 and an ESP32-C6 as its adapter ([esp-coordinator](https://github.com/tostmann/esp-coordinator) 1.5.83): pairing, switching from both sides, identify, binding, reporting, and coming back after a restart of the board and after 40 s without the coordinator. Zigbee2MQTT calls the light "not supported", but makes a definition for it by itself. Not tested with ZHA or an adapter of another maker. It is only built if you say where avr-zigbee is: `-DAVR_ZIGBEE_PATH=/path/to/avr-zigbee`, commit c447804.
-- **`examples/matter`**: a Matter light on Thread, the LED of the board, with [matter-c](https://github.com/esp-dev/matter-c) on top of the Thread example. Home Assistant or another controller adds it with the code 2333-171-2339 and switches it. Type the Thread network on USB first, as in `examples/thread`; adding over Bluetooth is not there. The board can be added in the first 15 minutes after its start (restart it for another 15), and remembers its controllers in the flash. Tested on a Pico W and a Pico 2 W with Home Assistant 2026.8.1 (Matter server with SDK 2025.7.0) and with a controller made of matter.js 0.18.2: adding takes 9 to 19 s, a command 40 to 110 ms, and the board is back by itself after a restart; the first command after a restart took 13 s. Adding with an iPhone through the app of Home Assistant did not work, and the reason is not known. Apple Home and Google Home were not tried. It takes about 600 KB of flash, 71 KB of heap when idle and 105 KB while it is added. Good to know:
-  - Every board has the same code, the same PIN (20202021) and the same key: the public development identity of the Matter SDK (test vendor FFF1). A controller must be set to accept test devices; Home Assistant is.
-  - matter-c is young and not certified, and its light is a colour light: the controller shows brightness and colour, the LED only knows on and off.
-  - matter-c has no Thread yet. `matter-c.patch` adds it (the clusters Network Commissioning and Thread Network Diagnostics) and repairs one error: `git -C matter-c apply matter-c.patch` on its commit 02d521e. The patch and `identity.h` are under Apache-2.0 like their sources, see `examples/matter/LICENSE-Apache-2.0.txt`.
-  - It is a project of its own, the build is at the top of its `CMakeLists.txt`.
-- **`examples/sdr`**: a receiver for SDR programs, 250 000 samples a second without a gap. Start `python examples/sdr/rtl_tcp.py PORT`, and choose the source RTL-TCP at 127.0.0.1 in SDR++, GNU Radio or others. Two boards on one USB hub lose samples, as one takes half of what USB can carry.
+The library knows the chip, not what is sent over it. Protocols are in the examples, and what several of them share is a module.
+
+**[modules/ieee802154](modules/ieee802154)** is the radio of Thread and Zigbee: it receives, acknowledges, waits for a free channel, sends and repeats. One line adds it to your project, its functions are in its README:
+
+```cmake
+include(${CYW_ROOT}/modules/ieee802154/ieee802154.cmake)
+target_link_libraries(my_project cyw_host cyw_154)
+```
+
+Each example has a README with what it needs, how it was tested and what it cannot do. Those with \* run the Wi-Fi CPU at 160 MHz, which is overclocking.
+
+| Wi-Fi | |
+|---|---|
+| [`espnow`](examples/espnow) | ESP-NOW, the short messages of ESP32 boards, with the normal Wi-Fi firmware and next to a Wi-Fi network. Needs nothing of this library |
+| [`espnow_bare`](examples/espnow_bare) | the same without the firmware, also encrypted. The rest of the chip is yours |
+| [`wifi_bare`](examples/wifi_bare) | a client of a WPA2 network without the firmware: 1 MB in about 1.4 s. An experiment, for a product take the driver of pico-sdk |
+
+| Thread and Zigbee | |
+|---|---|
+| [`ieee802154`](examples/ieee802154) \* | shows the frames on USB and sends text to another board |
+| [`sniffer`](examples/sniffer) \* | shows them live in [Wireshark](https://www.wireshark.org) |
+| [`sniffer_dual`](examples/sniffer_dual) \* | the same for two channels at once, 10 MHz apart |
+| [`thread`](examples/thread) \* | a device in your Thread network, with [OpenThread](https://github.com/openthread/openthread) |
+| [`zigbee`](examples/zigbee) \* | a light for your Zigbee coordinator, with [avr-zigbee](https://github.com/dantudose/avr-zigbee) |
+| [`matter`](examples/matter) \* | a Matter light on Thread, for example for Home Assistant, with [matter-c](https://github.com/esp-dev/matter-c) |
+
+| Signals | |
+|---|---|
+| [`sdr`](examples/sdr) \* | a receiver for SDR++, GNU Radio and others, 250 000 samples a second without a gap |
+| [`psm`](examples/psm) | how strong the strongest moment of every 100 ms was, a small program for the PSM |
 
 ## Look around from Python
 
@@ -369,6 +381,7 @@ Build the examples: `cmake -S examples -B build -G Ninja -DPICO_BOARD=pico_w`, t
 | `examples/led`, `espnow`, `espnow_bare`, `wifi_bare`, `two_cpus`, `bluetooth`, `bt_air`, `bt_adv`, `tls`, `monitor`, `psm`, `ieee802154`, `sniffer`, `sniffer_dual`, `thread`, `zigbee`, `matter`, `sdr` | described above |
 | `include/cyw/`, `host/` | the Pico side |
 | `chip/` | the chip side |
+| `modules/` | ready programs for the chip that several examples share |
 | `docs/registers.md` | what is known about the registers, and how sure each entry is |
 | `docs/psm.md` | the processor inside the MAC and its language; the assembler is `tools/psm.py` |
 | `regs/` | the same as tables; `tools/gen_regs.py` makes the headers and the document |
@@ -376,6 +389,7 @@ Build the examples: `cmake -S examples -B build -G Ninja -DPICO_BOARD=pico_w`, t
 | `tests/board.py` | checks a board that runs the monitor, about a minute |
 | `tests/air.py` | checks the radio with two boards that run the monitor: each sends short tones, the other one listens |
 | `tests/psm.py` | checks the assembler, and with a board that runs the monitor the PSM |
+| `tests/rx.c` | long Wi-Fi frames through the DMA, shows how to use `cyw_rx.h` |
 | `tests/beside.py` | checks a program next to Wi-Fi, with `tests/beside` on the board |
 | `tests/api`, `tests/host_log` | checks everything between the two sides; `host_log` prints the result on USB |
 | `tests/bt.py` | connects from a Windows PC to `examples/bluetooth` or `tests/bt_echo` |
