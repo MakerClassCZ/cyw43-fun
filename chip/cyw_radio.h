@@ -108,7 +108,7 @@ static inline int cyw_radio_q40(uint32_t w) {
 // here is that the carrier lies between 2400 and 2483 MHz.
 
 // About -4 to 10 dBm for samples of CYW_RADIO_FULL. Compared with an ESP32-C5 beside it, on one
-// board
+// board. Wi-Fi frames at 54 Mb/s stay clean up to 8
 void cyw_radio_power(int dbm);
 
 enum { CYW_RADIO_FULL = 950 };  // length of the vector I, Q

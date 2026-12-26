@@ -366,8 +366,9 @@ void cyw_radio_power(int dbm) {
                                       72, 80, 90, 104, 124, 152, 200};
     static const uint32_t silence;
     uint32_t v = digital[dbm < -4 ? 0 : dbm > 10 ? 14 : dbm + 4];
-    phy_w(PHY_TX_GAIN_A, 0x7f7f);
-    phy_w(PHY_TX_GAIN_B, 0x20ff);
+    // all eight stages of the PA, driven weakly: one stage alone is as strong but distorts
+    phy_w(PHY_TX_GAIN_A, 0x7f18);
+    phy_w(PHY_TX_GAIN_B, 0xff0f);
     phy_m(PHY_TX_DAC, PHY_TX_DAC_GAIN_M, 7 << PHY_TX_DAC_GAIN_S);
     phy_m(PHY_MANUAL_A, PHY_MANUAL_A_TX_M, PHY_MANUAL_A_TX_M);
     phy_m(PHY_TX_MANUAL, PHY_TX_MANUAL_DAC_M, PHY_TX_MANUAL_DAC_M);

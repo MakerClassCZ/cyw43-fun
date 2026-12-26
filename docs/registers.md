@@ -223,12 +223,12 @@ Direct, after `cyw_radio_start()`. Before it the core is in reset and an access 
 | 0x4b0 | `PHY_MANUAL_A` | 2:0 | DC | use the manual DC offset | code | rom 0x87000c |
 | 0x4b1 | `PHY_GAIN_FRONT` | 15 | SWITCH | input switch | measured | PicoPad; rom 0x872484 |
 | 0x4b1 | `PHY_GAIN_FRONT` | 13:11 | LNA2 | 6 dB a step | measured | PicoPad; rom 0x872484 |
-| 0x4b5 | `PHY_TX_GAIN_A` | 7:0 | GM | transmit gain; 0x7f | measured | Pico 2 W; rom 0x873514 |
+| 0x4b5 | `PHY_TX_GAIN_A` | 7:0 | GM | transmit gain; 0x18 | measured | Pico 2 W; rom 0x873514 |
 | 0x4b5 | `PHY_TX_GAIN_A` | 15:8 | PGA | transmit gain; 0x7f | measured | Pico 2 W; rom 0x873514 |
 | 0x4f9 | `PHY_MANUAL_B` | 7 | LNA1 | use GAIN_LNA1 | measured | PicoPad; rom 0x872534 |
 | 0x4fa | `PHY_GAIN_LNA1` | 11:8 | STEP | 6 dB a step | measured | PicoPad; rom 0x872484 |
-| 0x4fb | `PHY_TX_GAIN_B` | 7:0 | PAD | transmit gain; 0xff | measured | Pico 2 W; rom 0x873514 |
-| 0x4fb | `PHY_TX_GAIN_B` | 15:8 | PA | transmit gain; 0x20. More distorts the signal | measured | Pico 2 W; rom 0x873514 |
+| 0x4fb | `PHY_TX_GAIN_B` | 7:0 | PAD | transmit gain; 0x0f | measured | Pico 2 W; rom 0x873514 |
+| 0x4fb | `PHY_TX_GAIN_B` | 15:8 | PA | transmit gain; one bit = one of eight equal stages. 0xff | measured | Pico W and Pico 2 W; rom 0x873514 |
 | 0x53c | `PHY_GAIN_MID` | 3:0 | GM | mixer stage, 6 dB: 0, 1, 3 | measured | PicoPad; rom 0x872484 |
 | 0x53c | `PHY_GAIN_MID` | 12:9 | TIA | 3 dB a step, 0 to 11 | measured | PicoPad; rom 0x872484 |
 | 0x53d | `PHY_MANUAL_C` | 0 | GM | use GAIN_MID GM | measured | PicoPad; rom 0x872534 |
