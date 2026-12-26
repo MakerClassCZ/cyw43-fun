@@ -260,6 +260,7 @@ class Chip:
 
     def up(c, mhz=96):
         c._bt_used = False
+        c._air = None
         c._prog = c._bt_prog = None  # no own program, so the monitor runs
         c.s.write(b"U" + struct.pack("<I", mhz))
         c._both = True
@@ -473,6 +474,89 @@ class Chip:
                 if k == 4 and e[0] == 0x0E and e[3] | e[4] << 8 == op:
                     return e[5:]
         raise CywError(ERR[8])
+
+    # Own packets on the Bluetooth radio, see cyw_bt_air_send() in include/cyw/bluetooth.h. After bt_firmware().
+    AIR_CRC = 0x2F9C51
+    _air = None
+
+    def _air_test(c, send, mhz, address):
+        if mhz < 2402 or mhz > 2480 or mhz & 1:
+            raise CywError(ERR[15])
+        if c._air != (send, mhz):
+            if c._air:
+                c.hci(0x201F)
+            c._air = None
+            if c.hci(0x201E if send else 0x201D, bytes([(mhz - 2402) // 2, 37, 2][: 3 if send else 1]))[0]:
+                raise CywError(ERR[6])
+            c._air = (send, mhz)
+            c._air_sent = 37
+            t = time.time()  # the firmware sets the registers of its test packet a moment after it answers
+            while c.r32(c.BT + 0x318B70) != 0x71764129 and time.time() - t < 0.05:
+                pass
+            time.sleep(0.0002)
+            c.w32(c.BT + 0x318B70, 0)
+        if not send:
+            c.w32(c.BT + 0x318B70, address)
+        c.w32(c.BT + 0x318BA4, c.AIR_CRC)
+
+    @staticmethod
+    def _air_crc(d):
+        s = Chip.AIR_CRC
+        for b in d:
+            for i in range(8):
+                f = (s >> 23 ^ b >> i) & 1
+                s = s << 1 & 0xFFFFFF ^ 0x65B * f
+        return int("{:024b}".format(s)[::-1], 2).to_bytes(3, "little")
+
+    def bt_air_send(c, mhz, address, data):  # sent again and again until the next call
+        if len(data) > 250:
+            raise CywError(ERR[9])
+        c._air_test(True, mhz, address)
+        c.w32(c.BT + 0x318B70, 0)  # nobody hears a packet that is half changed
+        time.sleep((c._air_sent * 8 + 250) * 1e-6)
+        c._air_seq = (c._air_seq + 1) & 0xFF
+        d = bytes([len(data), c._air_seq]) + bytes(data)
+        d += bytes(-len(d) % 4)
+        for i in range(0, len(d), 4):
+            c.w32(c.BT + 0x370800 + i, struct.unpack_from("<I", d, i)[0])
+        c.w32(c.BT + 0x318B68, (len(data) + 2) << 8 | 2)
+        c.w32(c.BT + 0x318B70, address)
+        c._air_sent = len(data) + 2
+
+    def _air_heard(c):  # length, number and data as they lie in the buffer, None = nothing whole
+        for _ in range(3):
+            w = c.r32(c.BT + 0x370A00)
+            n = w & 0xFF
+            if n > 250:
+                return None
+            at = (n + 5) & ~3
+            d = struct.pack("<I", w) + b"".join(
+                struct.pack("<I", c.r32(c.BT + 0x370A00 + i)) for i in range(4, at + 4, 4)
+            )
+            if c._air_crc(bytes([2, n + 2]) + d[: n + 2]) == d[at : at + 3]:
+                return d[: n + 2]
+        return None
+
+    def bt_air_listen(c, mhz, address):
+        c._air_test(False, mhz, address)
+        c._air_last = c._air_old = c._air_heard()  # the buffer keeps the last packet of an earlier listen
+
+    def bt_air_recv(c):  # a message not returned before, or None
+        d = c._air_heard()
+        if d is None:
+            return None
+        if d == c._air_last:  # the old packet again, or is it on the air right now?
+            if d != c._air_old or c.r32(c.BT + 0x318B98) & 0xFFFF != d[0] + 2 << 8 | 2:
+                return None
+        c._air_last, c._air_old = d, None
+        return d[2:]
+
+    _air_seq = int(time.time() * 1000) & 0xFF
+
+    def bt_air_stop(c):
+        if c._air:
+            c.hci(0x201F)
+        c._air = None
 
     def ops(c, l):  # [(op, address, value)] in one go -> values; at most 1024
         if len(l) > 1024:

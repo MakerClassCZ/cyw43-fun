@@ -16,6 +16,25 @@ int cyw_hci_send(uint8_t type, const void *packet, size_t len);  // waits up to 
 int cyw_hci_recv(uint8_t *type, void *packet,
                  size_t size);  // length, 0 = nothing there, below 0 = error
 
+// ---- Own packets on the Bluetooth radio -----------------------------------------------------------
+// After cyw_bt_firmware(), without BTstack (these calls read the HCI events themselves). The radio
+// sends 1 Mb/s GFSK packets as Bluetooth LE does, with an access address of your choice and without
+// whitening, so two of these chips understand each other and ordinary Bluetooth devices do not.
+// It is the test mode of the firmware with other contents: the message is sent again and again,
+// 1600 times a second up to 36 bytes and 800 times at 60, until the next cyw_bt_air_send() or
+// cyw_bt_air_stop(). One radio: it sends or it listens. mhz: 2402 to 2480, even. The power is the
+// one of the firmware's test; no way to set it was found. Tested between a Pico W and a PicoPad on
+// one desk, see examples/bt_air.
+enum { CYW_BT_AIR_MAX = 250 };  // bytes in a message
+int cyw_bt_air_send(uint32_t mhz, uint32_t address, const void *data, size_t len);
+// After a new cyw_bt_air_listen() a message that is still on the air comes once more.
+int cyw_bt_air_listen(uint32_t mhz, uint32_t address);
+// A message not returned before: its length. CYW_E_TIMEOUT = no new one. A message is new when its
+// number (one byte, counted up by cyw_bt_air_send()) or its text differs from the one before, so
+// each message comes once however often it was sent. The CRC is checked.
+int cyw_bt_air_recv(void *data, size_t size);
+int cyw_bt_air_stop(void);
+
 // cyw_btstack. Afterwards use BTstack as usual, starting with hci_power_control(HCI_POWER_ON);
 // cyw_bt_firmware() is called from there. The library has no locks: make your other cyw_ calls
 // where BTstack runs, or hold the lock of the context.

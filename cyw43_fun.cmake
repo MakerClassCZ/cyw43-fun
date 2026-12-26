@@ -70,7 +70,7 @@ target_link_libraries(cyw_wifi INTERFACE pico_stdlib)
 
 # The official Bluetooth firmware, driven with HCI packets (include cyw/bluetooth.h)
 add_library(cyw_bluetooth INTERFACE)
-target_sources(cyw_bluetooth INTERFACE ${CYW_ROOT}/host/cyw_hci.c)
+target_sources(cyw_bluetooth INTERFACE ${CYW_ROOT}/host/cyw_hci.c ${CYW_ROOT}/host/cyw_bt_air.c)
 target_include_directories(cyw_bluetooth INTERFACE ${PICO_SDK_PATH}/lib/cyw43-driver/firmware)
 target_link_libraries(cyw_bluetooth INTERFACE cyw_host)
 

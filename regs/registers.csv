@@ -268,7 +268,15 @@ BT,0x329008,WDOG_CONTROL,,,0 = watchdog off,measured,PicoPad
 BT,0x352600,RNG_CONTROL,0,ON,hardware random number generator; the ROM switches it on,code,ROM
 BT,0x352604,RNG_STATUS,,,0x200fffff = ready,measured,PicoPad
 BT,0x352608,RNG_DATA,,,a new 32 bit random number with every read,measured,PicoPad
-BT,0x318b70,LE_ACCESS_ADDRESS,,,access address the Bluetooth LE receiver looks for; only answers while the radio is on,code,ROM; PicoPad
+BT,0x3186a4,LE_CHANNEL,,,"frequency of the baseband while an LE test runs: 0x80 + MHz - 2402; the radio follows it, without bit 7 it goes to 2402 MHz",measured,"Pico W, PicoPad"
+BT,0x318b68,LE_HEADER,,,"header of the packet to send: its first byte in bits 7:0, the length of the data in 15:8; 252 bytes were received whole",measured,"Pico W, PicoPad"
+BT,0x318b70,LE_ACCESS_ADDRESS,,,"access address of the packets, to send and to receive; any value, two boards only hear each other with the same. Off before the first LE test: an access then can block the bus. The firmware writes 0x71764129 a moment after it answers an LE test command",measured,"Pico W, PicoPad"
+BT,0x318b98,LE_HEADER_NOW,,,"header of the packet that arrives right now, 0 between packets; not a place to read the length from",measured,"Pico W, PicoPad"
+BT,0x318ba4,LE_CRC_START,,,"start value of the CRC-24 of the packets, to send and to receive; 0x555555 in the LE test",measured,"Pico W, PicoPad"
+BT,0x370800,LE_SEND,,,"the data of the packet to send, up to 0x3708ff; sent as it is at that moment, also half changed",measured,"Pico W, PicoPad"
+BT,0x370a00,LE_HEARD,,,"the data of the last packet received, also one with a wrong CRC; then the three CRC bytes in the first whole word after it, bits reversed. Read only, word by word: a block read stops the bus",measured,"Pico W, PicoPad"
+BT,0x600104,RADIO_MHZ,,,"frequency of the Bluetooth radio: MHz - 2400, bit 7 = receive; a carrier follows a write at once",measured,Pico W
+BT,0x60010c,RADIO_POWER,,,"power step of the carrier of the vendor command FC14: 0 = most, 7 = about 36 dB less. Does not keep a value during an LE test",measured,"Pico W, PicoPad"
 BT,0x640894,WLAN_PWRUP,,,3 = power for the way to the Wi-Fi RAM; the host writes it before it loads the firmware,public,cybt_shared_bus of pico-sdk; PicoPad
 BT,0x300000,DMA,,,"base of a PL081 DMA controller: channels 0 to 2 at +0x100, +0x120, +0x140; the Wi-Fi CPU reaches it at +0x19000000",measured,ARM PrimeCell PL081 manual; PicoPad
 BT,0x300008,DMA_DONE_CLEAR,,,write 1 << channel to clear the end-of-copy interrupt,measured,ARM PrimeCell PL081 manual; PicoPad

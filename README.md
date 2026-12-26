@@ -214,6 +214,22 @@ target_link_libraries(my_project cyw_btstack pico_btstack_ble pico_btstack_class
 
 In `examples/bluetooth` the first processor watches the 13 Wi-Fi channels, and the Pico offers the result over LE (try nRF Connect) and over classic (pair it and open its serial port). Without BTstack, link `cyw_bluetooth` and use `cyw_hci_send()` and `cyw_hci_recv()` from [cyw/bluetooth.h](include/cyw/bluetooth.h).
 
+### Your own packets on the Bluetooth radio
+
+With the firmware running, the Bluetooth radio can also carry packets that are not Bluetooth: 1 Mb/s GFSK on a frequency and with an access address of your choice, up to 250 bytes, with a CRC. Two Picos talk this way without pairing and without a Bluetooth stack; ordinary Bluetooth devices do not hear it (the packets are not whitened).
+
+```c
+cyw_check(cyw_up());
+cyw_check(cyw_bt_firmware(0x70000));
+cyw_check(cyw_bt_air_send(2460, 0x5a3c9617, "hello", 5));    // on one Pico: repeated until the next call
+```
+```c
+cyw_check(cyw_bt_air_listen(2460, 0x5a3c9617));              // on the other
+int n = cyw_bt_air_recv(text, sizeof text);                  // length, or CYW_E_TIMEOUT: nothing new
+```
+
+A message is repeated 1600 times a second up to 36 bytes and 800 times at 60 (longer ones were not counted) until you send the next one or stop, and the receiver returns each message once. The radio sends or listens, not both; the power is fixed. `examples/bt_air` is a chat between two Picos over their USB serial ports. From a PC the same is `c.bt_air_send()`, `c.bt_air_listen()` and `c.bt_air_recv()` in `python/cyw.py`. The functions are in [cyw/bluetooth.h](include/cyw/bluetooth.h), with `cyw_bluetooth`, not together with BTstack.
+
 - The firmware comes from your copy of pico-sdk. BTstack is its submodule `lib/btstack` and has its own licence.
 - The antenna is shared. After `cyw_radio_start()` Wi-Fi has it, and then Bluetooth receives but **nobody hears it**. Give it back with `cyw_radio_antenna(false)` and take it only for short moments.
 - Call the library from the same place as BTstack, it has no locks.
@@ -348,7 +364,7 @@ Build the examples: `cmake -S examples -B build -G Ninja -DPICO_BOARD=pico_w`, t
 
 | | |
 |---|---|
-| `examples/led`, `espnow`, `espnow_bare`, `wifi_bare`, `two_cpus`, `bluetooth`, `tls`, `monitor`, `psm`, `ieee802154`, `sniffer`, `sniffer_dual`, `thread`, `zigbee`, `matter`, `sdr` | described above |
+| `examples/led`, `espnow`, `espnow_bare`, `wifi_bare`, `two_cpus`, `bluetooth`, `bt_air`, `tls`, `monitor`, `psm`, `ieee802154`, `sniffer`, `sniffer_dual`, `thread`, `zigbee`, `matter`, `sdr` | described above |
 | `include/cyw/`, `host/` | the Pico side |
 | `chip/` | the chip side |
 | `docs/registers.md` | what is known about the registers, and how sure each entry is |

@@ -363,7 +363,15 @@
 #define   BT_RNG_CONTROL_ON_M          0x1u
 #define BT_RNG_STATUS            0x352604u
 #define BT_RNG_DATA              0x352608u
+#define BT_LE_CHANNEL            0x3186a4u
+#define BT_LE_HEADER             0x318b68u
 #define BT_LE_ACCESS_ADDRESS     0x318b70u
+#define BT_LE_HEADER_NOW         0x318b98u
+#define BT_LE_CRC_START          0x318ba4u
+#define BT_LE_SEND               0x370800u
+#define BT_LE_HEARD              0x370a00u
+#define BT_RADIO_MHZ             0x600104u
+#define BT_RADIO_POWER           0x60010cu
 #define BT_WLAN_PWRUP            0x640894u
 #define BT_DMA                   0x300000u
 #define BT_DMA_DONE_CLEAR        0x300008u
