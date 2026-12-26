@@ -151,10 +151,15 @@ static bool wants_answer(const uint8_t *f) {
     return !memcmp(f + 4, me, 6) && (f[0] & 0x0c) != 4;  // for us, and no control frame
 }
 
+// p: the PLCP header. Its first byte is not enough: 12 Mb/s with some lengths looks like 1 Mb/s
+static bool is_ofdm(const uint8_t *p) {
+    return !(p[2] >> 2 | p[3] | p[4] | p[5]);  // the others have their time and a checksum there
+}
+
 static void load_ack(const uint8_t *in) {
     static uint32_t w[4];
-    uint8_t *p = (uint8_t *)w, rate = in[2];
-    bool ofdm = rate != 10 && rate != 20 && rate != 55 && rate != 110;
+    uint8_t *p = (uint8_t *)w;
+    bool ofdm = is_ofdm(in + 2);
     memset(w, 0, sizeof w);
     if (ofdm) {
         uint32_t v = 0xb | 14 << 5;  // 6 Mb/s, 14 bytes with the checksum

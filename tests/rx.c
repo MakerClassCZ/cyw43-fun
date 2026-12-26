@@ -16,7 +16,7 @@ static uint32_t crc(const uint8_t *p, uint32_t bytes) {
 }
 
 static uint32_t length(const uint8_t *p) {  // of a frame with its checksum, from the PLCP header
-    if (p[0] != 10 && p[0] != 20 && p[0] != 55 && p[0] != 110)
+    if (!(p[2] >> 2 | p[3] | p[4] | p[5]))  // 6 to 54 Mb/s; p[0] alone is not enough
         return (p[0] | p[1] << 8 | p[2] << 16) >> 5 & 0xfff;
     return (p[2] | p[3] << 8) * p[0] / 80 - (p[0] == 110 && p[1] & 0x80);
 }
