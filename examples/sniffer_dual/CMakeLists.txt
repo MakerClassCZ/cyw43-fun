@@ -1,0 +1,6 @@
+cyw_add_program(dual_radio SOURCES radio.c HEADERS heard.h RADIO PSM split.py OPTIONS -O3)
+add_executable(sniffer_dual main.c ${CYW_GUARD_SRC})
+target_link_libraries(sniffer_dual cyw_host dual_radio hardware_watchdog hardware_exception)
+pico_enable_stdio_usb(sniffer_dual 1)
+pico_enable_stdio_uart(sniffer_dual 0)
+pico_add_extra_outputs(sniffer_dual)
