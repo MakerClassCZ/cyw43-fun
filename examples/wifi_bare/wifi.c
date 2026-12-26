@@ -156,7 +156,7 @@ static void beacon(const wmac_frame_t *m) {
             channel = p[2];
         else if (p[0] == RSN)
             ok = fits(p + 2, p[1]);
-    if (!ours || !channel)
+    if (!ours || channel < 1 || channel > CHANNELS)
         return;
     if (!ok && !told)
         told = true, printf("the network is there, but not with WPA2, AES and a password\n");
