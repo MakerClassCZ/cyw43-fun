@@ -11,7 +11,6 @@ project(cyw43_fun_matter C CXX ASM)
 pico_sdk_init()
 include(${CMAKE_CURRENT_LIST_DIR}/../../cyw43_fun.cmake)
 set(thread ${CMAKE_CURRENT_LIST_DIR}/../thread)
-set(radio ${CMAKE_CURRENT_LIST_DIR}/../ieee802154)
 set(stack ${MATTER_C_PATH}/main/apps/matter)
 if(NOT EXISTS ${stack}/clusters/matter_diagnostics_thread_internal.h)
   message(FATAL_ERROR "matter-c has no Thread yet: git -C ${MATTER_C_PATH} apply ${CMAKE_CURRENT_LIST_DIR}/matter-c.patch")
@@ -51,13 +50,12 @@ target_compile_options(matterc PRIVATE -Os)
 target_link_libraries(matterc PRIVATE ot-config mbedcrypto mbedx509 pico_platform_headers)
 
 string(TIMESTAMP now "%s" UTC)
-include(${radio}/radio.cmake)
-cyw_add_program(thread_radio ${RADIO_PROGRAM})
+include(${CYW_ROOT}/modules/ieee802154/ieee802154.cmake)
 add_executable(matter light.c network.c place.c ${thread}/main.c ${thread}/chance.c ${thread}/store.c)
 target_include_directories(matter PRIVATE ${thread})
 # The board has no clock, so the time of the build is its time. The stack: 2.7 KB were seen in use
 target_compile_definitions(matter PRIVATE BUILT=${now}ull PICO_STACK_SIZE=0x1000 PICO_MALLOC_PANIC=0)
-target_link_libraries(matter matterc ot-config cyw_host thread_radio hardware_flash pico_unique_id hardware_watchdog hardware_exception
+target_link_libraries(matter matterc ot-config cyw_host cyw_154 hardware_flash pico_unique_id hardware_watchdog hardware_exception
   openthread-cli-mtd openthread-mtd openthread-cli-mtd mbedx509 mbedcrypto)
 pico_enable_stdio_usb(matter 1)
 pico_enable_stdio_uart(matter 0)

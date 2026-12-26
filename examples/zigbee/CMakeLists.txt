@@ -20,11 +20,10 @@ change(zb_zcl.c "    return ZCL_UNSUP_CLUSTER_CMD;\n}"
   "    return dev->on_command(ind->cluster, cmd, p, n);\n}")
 file(GLOB stack_sources ${stack}/*.c)
 
-include(../ieee802154/radio.cmake)
-cyw_add_program(zigbee_radio ${RADIO_PROGRAM})
+include(${CYW_ROOT}/modules/ieee802154/ieee802154.cmake)
 add_executable(zigbee main.c port.c ${stack_sources} ${CYW_GUARD_SRC})
 target_include_directories(zigbee PRIVATE ${stack})
-target_link_libraries(zigbee cyw_host zigbee_radio hardware_flash pico_rand pico_unique_id hardware_watchdog hardware_exception)
+target_link_libraries(zigbee cyw_host cyw_154 hardware_flash pico_rand pico_unique_id hardware_watchdog hardware_exception)
 pico_enable_stdio_usb(zigbee 1)
 # Nothing is connected to its input, and that puts a wrong character before the first command
 pico_enable_stdio_uart(zigbee 0)

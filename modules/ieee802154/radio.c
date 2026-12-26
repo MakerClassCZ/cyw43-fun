@@ -8,13 +8,13 @@
 // away. That takes longer than the symbol lasts; the ring of 205 us makes up for it. Transmitter: a
 // frame is put together from 8 pieces of 1 us, see cyw_radio_play_next().
 //
-// Built with RADIO_PSM, the PSM looks for the start of frames, also while this CPU is busy, and
+// Built with CYW_154_PSM, the PSM looks for the start of frames, also while this CPU is busy, and
 // plays the pieces: mac.py.
 #include <math.h>
 #include <string.h>
 #include "cyw_radio.h"
-#include "frame.h"
-#ifdef RADIO_PSM
+#include "cyw_154_types.h"
+#ifdef CYW_154_PSM
 #include "cyw_psm.h"
 #include "mac.psm.h"
 #endif
@@ -42,15 +42,15 @@ enum {
     LATEST = 7300,      // further behind, samples are overwritten before they are read
 };
 
-CYW_QUEUE(heard_t, frames, 32);
+CYW_QUEUE(cyw_154_heard_t, frames, 32);
 CYW_SHARED(volatile uint32_t, my_pan) = 0xffff;
 CYW_SHARED(volatile uint32_t, my_addr) = 0xfffe;
 CYW_SHARED(uint8_t, my_long[8]);            // 64-bit address, first byte on air first; zeros = none
 CYW_SHARED(volatile uint32_t, ack_on) = 0;  // answer frames to these addresses
-CYW_SHARED(volatile uint32_t, all_too) = 0;  // acknowledgements go to the Pico too
+CYW_SHARED(volatile uint32_t, acks_too) = 0;  // acknowledgements go to the Pico too
 CYW_SHARED(uint32_t, pending_n) = 0;  // devices with data waiting: their polls get the pending bit
 CYW_SHARED(uint8_t, pending[80]);     // 10 bytes each: length 2 or 8, address, unused
-CYW_SHARED(count_t, n);
+CYW_SHARED(cyw_154_count_t, count);
 
 // Bit k = chip k of symbol 0. Symbols 1 to 7 are the same turned by 4 chips each, 8 to 15 have the
 // odd chips the other way round
@@ -81,7 +81,7 @@ static uint8_t of_symbol[2][16][16];
 typedef struct {  // a frame, ready to be sent
     uint32_t symbols;
     uint8_t piece[2 * 133 * 16 + 1];
-#ifdef RADIO_PSM
+#ifdef CYW_154_PSM
     uint16_t names[2 * 133 + 1];  // its symbols, for mac.py
 #endif
 } ready_t;
@@ -111,7 +111,7 @@ static void make_ready(ready_t *r, const uint8_t *f) {
     for (uint32_t b = 0; b < bytes; b++) {
         uint32_t v = b < 4 ? 0 : b == 4 ? 0xa7 : f[b - 5];
         for (int half = 0; half < 2; half++, v >>= 4) {
-#ifdef RADIO_PSM
+#ifdef CYW_154_PSM
             r->names[c] = mac_ROWS + 16 * (v & 15);
 #endif
             memcpy(r->piece + 16 * c++, of_symbol[was][v & 15], 16);
@@ -119,7 +119,7 @@ static void make_ready(ready_t *r, const uint8_t *f) {
         }
     }
     r->piece[16 * c] = was * 5 | 2;
-#ifdef RADIO_PSM
+#ifdef CYW_154_PSM
     r->names[c] = mac_ROWS + 16 * 16;
 #endif
     r->symbols = c;
@@ -132,7 +132,7 @@ static void listen(void) {
 
 static uint32_t sent_at;  // cycles at the end of the last frame sent
 
-#ifdef RADIO_PSM
+#ifdef CYW_154_PSM
 enum {
     PSM_WATCHES = 1,
     PSM_SENDS = 2,
@@ -161,7 +161,7 @@ static void transmit_psm(const ready_t *r, uint32_t t) {
         }
         was = cyw_lock();
         if (cyw_psm_get(mac_ORDER)) {  // it should be done
-            n.late++;
+            count.late++;
             cyw_psm_put(mac_ORDER, 0);
             cyw_psm_stop();
             cyw_psm_start();
@@ -176,7 +176,7 @@ static void transmit_psm(const ready_t *r, uint32_t t) {
 #endif
 
 static void transmit(const ready_t *r, uint32_t t) {  // on air at t, or as soon as it can
-#ifdef RADIO_PSM
+#ifdef CYW_154_PSM
     cyw_psm_pause();
     if (psm_does & PSM_SENDS) {
         transmit_psm(r, t);
@@ -200,7 +200,7 @@ static void transmit(const ready_t *r, uint32_t t) {  // on air at t, or as soon
             uint32_t last = PIECE * r->piece[i] + PIECE - 1, next = PIECE * r->piece[i + 1];
             int32_t d = cyw_cycles() - t;
             if (d > US / 2)
-                n.late++;
+                count.late++;
             while (d < 0)
                 d = cyw_cycles() - t;
             cyw_radio_play_next(last, next);
@@ -210,7 +210,7 @@ static void transmit(const ready_t *r, uint32_t t) {  // on air at t, or as soon
         cyw_radio_play_off();
     }
     listen();
-#ifdef RADIO_PSM
+#ifdef CYW_154_PSM
     cyw_psm_resume();
 #endif
     cyw_unlock(was);
@@ -521,7 +521,7 @@ __attribute__((noinline, optimize("O3"))) static uint32_t uncover(uint32_t at) {
     if (t < 1500 && t > -1500)
         co = si = 0;  // less than 0.6 MHz beside us
     else
-        n.cancelled++;
+        count.cancelled++;
     near_co = co, near_si = si;
     near_i = a1 - ((a0 * co - b0 * si) >> 12), near_q = b1 - ((a0 * si + b0 * co) >> 12);
     near_power = most;
@@ -629,7 +629,7 @@ static uint32_t symbol(uint32_t at) {
     bool time = behind(at) < LATEST - 1000;
     if (covered && (known || time)) {  // no time for a first look that will not do
         uint32_t s;
-        n.twice++;
+        count.twice++;
         if (known && under_same(at, &s))
             return s;
         if (behind(at) < LATEST - 1000)
@@ -646,7 +646,7 @@ static uint32_t symbol(uint32_t at) {
     wrong = best;
     if (best > SURE && behind(at) < LATEST - 1000) {
         uint32_t p = 0;
-        n.twice++;
+        count.twice++;
         for (int k = 0; k < 32; k += 4) {
             int i = raw_i(raw[k]), q = raw_q(raw[k]);
             p += (uint32_t)(i * i + q * q) >> 3;
@@ -702,7 +702,7 @@ __attribute__((optimize("O3"))) static int find(uint32_t at) {
                 re += (x * si[i] + y * sq[i]) >> 2, im += (y * si[i] - x * sq[i]) >> 2;
             }
             if (re < 0 || im > re || im < -re) {
-                n.beside++;
+                count.beside++;
                 return -1;
             }
             break;
@@ -803,7 +803,7 @@ static uint32_t quarters(int *r, int *q) {
 }
 
 static bool no_start(void) {
-    n.no_start++;
+    count.no_start++;
     return false;
 }
 
@@ -812,7 +812,7 @@ static bool frame(uint32_t at) {  // a whole frame with the right checksum -> in
     if (p < 0)
         return false;
     uint32_t a = p, s, k = 0, missed = 0;
-    int count = 0, was_r = 0, was_q = 0, r, q;
+    int seen = 0, was_r = 0, was_q = 0, r, q;
     int64_t sr = 0, sq = 0;
     quarter_r = quarter_q = last_r = last_q = 0;
     errors = 0, slip = 32768, covered = known = false;
@@ -848,13 +848,13 @@ static bool frame(uint32_t at) {  // a whole frame with the right checksum -> in
         if (was_r | was_q) {
             sr += (int64_t)r * was_r + (int64_t)q * was_q;
             sq += (int64_t)q * was_r - (int64_t)r * was_q;
-            count++;
+            seen++;
         }
         was_r = r, was_q = q;
     }
     if (quarter_r | quarter_q) {
         int c = 4 * angle64(quarter_q, quarter_r);
-        set_turn(count ? c + (int16_t)(angle64(sq, sr) - c) : c);
+        set_turn(seen ? c + (int16_t)(angle64(sq, sr) - c) : c);
     }
     if (s != 7 || next_symbol(&a) != 10)
         return no_start();
@@ -875,7 +875,7 @@ static bool frame(uint32_t at) {  // a whole frame with the right checksum -> in
         if (lost > 11)  // that was no frame, or its sender stopped
             return no_start();
         if (behind(a) > LATEST) {
-            n.behind++;
+            count.behind++;
             return false;
         }
     }
@@ -885,9 +885,9 @@ static bool frame(uint32_t at) {  // a whole frame with the right checksum -> in
         past = behind(a);
     frame_end = c - past * (US / RATE);
     if (v)  // the checksum included, zero is left
-        n.bad++;
+        count.bad++;
     else
-        n.good++;
+        count.good++;
     return !v;
 }
 
@@ -923,7 +923,7 @@ static uint32_t answer(void) {
     return ack;
 }
 
-#ifdef RADIO_PSM
+#ifdef CYW_154_PSM
 static uint32_t seen;  // the last report of the PSM
 
 static void give_zero(void) {
@@ -986,13 +986,13 @@ static int start_psm(void) {
 #endif
 
 static bool hear(void) {  // one look; true = a frame is in in[]
-#ifdef RADIO_PSM
+#ifdef CYW_154_PSM
     if (psm_does & PSM_WATCHES ? !caught_psm() : look() < noise * LOUD || !frame(newest()))
 #else
     if (look() < noise * LOUD || !frame(newest()))
 #endif
         return false;
-    heard_t h = {.ms = cyw_time_ms(), .level = strength, .noise = noise, .errors = errors};
+    cyw_154_heard_t h = {.ms = cyw_time_ms(), .level = strength, .noise = noise, .errors = errors};
     h.us = cyw_time_us() - (cyw_cycles() - frame_end) / US;
     uint32_t a = ack_on ? answer() : 0;
     if (a) {
@@ -1002,9 +1002,9 @@ static bool hear(void) {  // one look; true = a frame is in in[]
         make_ready(&ack_ready, f);
         transmit(&ack_ready, frame_end + ACK_US * US);
         h.answered = a;
-        n.acks++;
+        count.acks++;
     }
-    if ((in[1] & 7) != 2 || all_too) {
+    if ((in[1] & 7) != 2 || acks_too) {
         h.dbm = cyw_radio_dbm(strength);  // after the answer, that must not wait
         memcpy(h.data, in, 128);
         cyw_push(frames, &h);
@@ -1020,7 +1020,7 @@ static uint32_t dice(uint32_t sides) {
     return (v >> 16) % sides;
 }
 
-static bool channel_free(sent_t *r) {  // waits for it by the rules of the standard (CSMA-CA)
+static bool channel_free(cyw_154_sent_t *r) {  // waits for it by the rules of the standard (CSMA-CA)
     for (uint32_t exponent = 3, round = 0; round < 5; round++) {
         uint32_t t = cyw_cycles(), w = dice(1u << exponent) * 320 * US;
         do
@@ -1042,7 +1042,7 @@ static bool channel_free(sent_t *r) {  // waits for it by the rules of the stand
 }
 
 // f[0] = length with the checksum, 5 to 127; the checksum is made here. tries: how often in all
-CYW_CALL(void, send, const uint8_t f[128], uint32_t tries, bool listen_first, sent_t *r) {
+CYW_CALL(void, send, const uint8_t f[128], uint32_t tries, bool listen_first, cyw_154_sent_t *r) {
     static uint8_t o[128];
     memset(r, 0, sizeof *r);
     if (f[0] < 5 || f[0] > 127) {
@@ -1062,7 +1062,7 @@ CYW_CALL(void, send, const uint8_t f[128], uint32_t tries, bool listen_first, se
         }
         r->tries++;
         transmit(&data_ready, cyw_cycles());
-        n.sent++;
+        count.sent++;
         if (!(o[1] & 0x20)) {
             r->ok = 1;
             return;
@@ -1092,7 +1092,7 @@ static int tune_to(uint32_t channel) {  // 11 to 26
 
 // After cyw_wifi_set_mhz(160) and cyw_run()
 CYW_CALL(int, start, uint32_t channel, int dbm) {
-#ifdef RADIO_PSM
+#ifdef CYW_154_PSM
     cyw_psm_stop();
 #endif
     int e = cyw_radio_start();
@@ -1116,7 +1116,7 @@ CYW_CALL(int, start, uint32_t channel, int dbm) {
     // the lowest gain that shows the noise: more only makes strong signals too strong
     while (!e && noise < 100 && gain < 7)
         gain++, e = tune_to(channel);
-#ifdef RADIO_PSM
+#ifdef CYW_154_PSM
     if (!e)
         e = start_psm();
 #endif
@@ -1125,7 +1125,7 @@ CYW_CALL(int, start, uint32_t channel, int dbm) {
 }
 
 CYW_CALL(int, tune, uint32_t channel) {
-#ifdef RADIO_PSM
+#ifdef CYW_154_PSM
     cyw_psm_pause();
     int e = tune_to(channel);
     use_psm(psm_does);  // the zero is another one

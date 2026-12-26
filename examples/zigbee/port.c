@@ -8,7 +8,7 @@
 #include "pico/stdlib.h"
 #include "cyw/host.h"
 #include "zb_platform.h"
-#include "zigbee_radio.h"  // made from ../ieee802154/radio.c
+#include "cyw_154.h"  // modules/ieee802154
 
 enum {
     POWER = 10    // dBm, about
@@ -26,13 +26,13 @@ static struct {
 } count;
 
 static int write_settings(void) {
-    int e = zigbee_radio_write_my_pan(pan);
+    int e = cyw_154_write_my_pan(pan);
     if (!e)
-        e = zigbee_radio_write_my_addr(address);
+        e = cyw_154_write_my_addr(address);
     if (!e)
-        e = zigbee_radio_write_my_long(0, 8, long_address);
+        e = cyw_154_write_my_long(0, 8, long_address);
     if (!e)
-        e = zigbee_radio_write_ack_on(!everything);
+        e = cyw_154_write_ack_on(!everything);
     return e;
 }
 
@@ -42,9 +42,9 @@ void port_start(void) {
         if (!e)
             e = cyw_up();
         if (!e)
-            e = cyw_run(&zigbee_radio);
+            e = cyw_run(&cyw_154);
         if (!e)
-            e = zigbee_radio_start(channel, POWER, &result);
+            e = cyw_154_start(channel, POWER, &result);
         if (!e)
             e = result;
         if (!e)
@@ -76,7 +76,7 @@ void zb_plat_set_channel(uint8_t c) {
         return;
     int result = 0;
     channel = c;
-    int e = zigbee_radio_tune(c, &result);
+    int e = cyw_154_tune(c, &result);
     check(e ? e : result);
 }
 
@@ -94,11 +94,11 @@ void zb_plat_set_addr(uint16_t p, uint16_t a, const uint8_t ieee[8]) {
 zb_tx_status_t zb_plat_tx(const uint8_t *frame, uint8_t bytes) {
     uint8_t f[128] = {bytes + 2};  // the chip adds the checksum
     bool wants_answer = frame[0] & 0x20;
-    sent_t r;
+    cyw_154_sent_t r;
     if (wrong_channel || bytes > 125)
         return ZB_TX_ERROR;
     memcpy(f + 1, frame, bytes);
-    int e = zigbee_radio_send(f, wants_answer ? 4 : 1, true, &r);
+    int e = cyw_154_send(f, wants_answer ? 4 : 1, true, &r);
     if (e) {
         check(e);
         return ZB_TX_ERROR;
@@ -129,8 +129,8 @@ static bool for_us(const uint8_t *frame) {
 }
 
 bool zb_plat_rx(zb_rx_frame_t *f) {
-    static heard_t h;
-    int k = zigbee_radio_pop_frames(&h, 1);
+    static cyw_154_heard_t h;
+    int k = cyw_154_pop_frames(&h, 1);
     if (k < 0)
         check(k);
     if (k < 1 || wrong_channel || h.data[0] < 5 || !for_us(h.data + 1))
@@ -146,10 +146,10 @@ bool zb_plat_rx(zb_rx_frame_t *f) {
 void zb_plat_rx_done(void) {}
 
 void port_print(void) {
-    count_t n;
+    cyw_154_count_t n;
     printf("sent %lu, no answer %lu, channel busy %lu, received %lu, radio started again %lu\n",
            count.sent, count.no_answer, count.busy, count.heard, count.restarts);
-    int e = zigbee_radio_read_n(&n);
+    int e = cyw_154_read_count(&n);
     check(e);
     if (!e)
         printf("chip: good %lu, bad %lu, answered %lu\n", n.good, n.bad, n.acks);

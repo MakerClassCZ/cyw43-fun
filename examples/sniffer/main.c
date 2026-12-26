@@ -10,22 +10,22 @@
 #include <stdlib.h>
 #include "pico/stdlib.h"
 #include "cyw/host.h"
-#include "sniffer_radio.h"  // made from ../ieee802154/radio.c
+#include "cyw_154.h"  // modules/ieee802154
 
 int main(void) {
     stdio_init_all();
     uint32_t channel = 15, lost = 0;
     int result;
     cyw_check(cyw_wifi_set_mhz(160));  // the receiver needs all of it
-    cyw_check(cyw_run(&sniffer_radio));
-    cyw_check(sniffer_radio_start(channel, 0, &result));
+    cyw_check(cyw_run(&cyw_154));
+    cyw_check(cyw_154_start(channel, 0, &result));
     cyw_check(result);
-    cyw_check(sniffer_radio_write_all_too(1));  // acknowledgements too
+    cyw_check(cyw_154_write_acks_too(1));  // acknowledgements too
     char line[16] = "";
     absolute_time_t next = make_timeout_time_ms(1000);
-    static heard_t h[8];
+    static cyw_154_heard_t h[8];
     for (uint32_t n = 0;;) {
-        int k = sniffer_radio_pop_frames(h, 8);
+        int k = cyw_154_pop_frames(h, 8);
         if (k < 0)
             cyw_check(k);
         for (int i = 0; i < k; i++) {
@@ -36,9 +36,9 @@ int main(void) {
         }
         if (time_reached(next)) {
             next = make_timeout_time_ms(1000);
-            count_t c;
-            cyw_check(sniffer_radio_read_n(&c));
-            cyw_check(sniffer_radio_lost_frames(&lost));
+            cyw_154_count_t c;
+            cyw_check(cyw_154_read_count(&c));
+            cyw_check(cyw_154_lost_frames(&lost));
             printf("N %lu %lu %lu %lu %lu\n", channel, c.good, c.bad, c.behind, lost);
         }
         cyw_print_log();
@@ -47,9 +47,9 @@ int main(void) {
             line[n] = 0;
             uint32_t to = strtoul(line + 1, NULL, 10);
             if (n && line[0] == 'c' && to >= 11 && to <= 26) {
-                cyw_check(sniffer_radio_tune(to, &result));
+                cyw_check(cyw_154_tune(to, &result));
                 cyw_check(result);
-                while (sniffer_radio_pop_frames(h, 8) > 0) {  // heard on the old channel
+                while (cyw_154_pop_frames(h, 8) > 0) {  // heard on the old channel
                 }
                 channel = to;
             }

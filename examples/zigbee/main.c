@@ -1,5 +1,5 @@
 // A Zigbee light: the LED of the board. avr-zigbee runs in the Pico, the Wi-Fi chip is its radio,
-// see ../ieee802154/radio.c. Commands on USB, with Enter:
+// see modules/ieee802154. Commands on USB, with Enter:
 //   j 20    joins the open network on channel 20 (11 to 26); let the coordinator accept devices
 //   t       switches the light here, the coordinator is told
 //   s       state

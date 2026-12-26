@@ -9,7 +9,7 @@
 #include "mbedtls/sha256.h"
 #include "pico/stdlib.h"
 #include "../oscillator.h"
-#include "thread_radio.h"  // made from radio.c
+#include "cyw_154.h"  // modules/ieee802154
 
 enum { NOISE = 256, BITS = 1536 };  // samples, bits. Far more than the 256 bits that are needed
 
@@ -17,7 +17,7 @@ static uint8_t key[33];  // the last byte: 1 makes a number, 2 the next key
 
 static bool receiver(uint32_t *to) {
     for (int i = 0; i < NOISE; i += 32)
-        if (thread_radio_noise_now(to + i))
+        if (cyw_154_noise_now(to + i))
             return false;
     int same = 0;
     for (int i = 1; i < NOISE; i++)

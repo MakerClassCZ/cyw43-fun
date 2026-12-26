@@ -11,12 +11,12 @@
 #include <string.h>
 #include "pico/stdlib.h"
 #include "cyw/host.h"
-#include "radio.h"  // made from radio.c
+#include "cyw_154.h"  // modules/ieee802154
 
 static uint32_t channel = 20, pan, address;
 static bool named;
 
-static void show(const heard_t *h) {
+static void show(const cyw_154_heard_t *h) {
     static const char *const types[8] = {"beacon", "data", "ack", "command", "?", "?", "?", "?"};
     printf("%lu.%03lu s  %4ld dBm  %-7s%s ", h->ms / 1000, h->ms % 1000, h->dbm,
            types[h->data[1] & 7], h->answered ? " answered" : "");
@@ -34,8 +34,8 @@ static void send(uint32_t to, const char *text) {
     uint8_t f[128] = {9 + n + 2, all ? 0x41 : 0x61, 0x88,    number++,    pan, pan >> 8,
                       to,        to >> 8,           address, address >> 8};
     memcpy(f + 10, text, n);
-    sent_t r;
-    int e = radio_send(f, all ? 1 : 4, true, &r);
+    cyw_154_sent_t r;
+    int e = cyw_154_send(f, all ? 1 : 4, true, &r);
     if (e)
         printf("%s\n", cyw_strerror(e));
     else if (r.failed)
@@ -50,9 +50,9 @@ static void send(uint32_t to, const char *text) {
 
 static void state(void) {
     int now;
-    count_t n;
-    cyw_check(radio_dbm_now(&now));
-    cyw_check(radio_read_n(&n));
+    cyw_154_count_t n;
+    cyw_check(cyw_154_dbm_now(&now));
+    cyw_check(cyw_154_read_count(&n));
     printf("channel %lu, now %d dBm; %lu good frames, %lu bad, %lu answered, %lu sent\n", channel, now,
            n.good, n.bad, n.acks, n.sent);
 }
@@ -66,7 +66,7 @@ static void command(char *line) {
         if (c < 11 || c > 26)
             break;
         channel = c;
-        e = radio_tune(c, &result);
+        e = cyw_154_tune(c, &result);
         printf("channel %lu: %s\n", c, cyw_strerror(e ? e : result));
         return;
     }
@@ -74,9 +74,9 @@ static void command(char *line) {
         pan = strtoul(rest, &rest, 16) & 0xffff;
         address = strtoul(rest, NULL, 16) & 0xffff;
         named = true;
-        cyw_check(radio_write_my_pan(pan));
-        cyw_check(radio_write_my_addr(address));
-        cyw_check(radio_write_ack_on(1));
+        cyw_check(cyw_154_write_my_pan(pan));
+        cyw_check(cyw_154_write_my_addr(address));
+        cyw_check(cyw_154_write_ack_on(1));
         printf("network %04lx, address %04lx\n", pan, address);
         return;
     case 't': {
@@ -91,7 +91,7 @@ static void command(char *line) {
     case 'p': {
         int dbm = atoi(rest);
         dbm = dbm < -4 ? -4 : dbm > 10 ? 10 : dbm;
-        cyw_check(radio_set_power(dbm));
+        cyw_check(cyw_154_set_power(dbm));
         printf("about %d dBm\n", dbm);
         return;
     }
@@ -106,13 +106,13 @@ int main(void) {
     stdio_init_all();
     int result;
     cyw_check(cyw_wifi_set_mhz(160));  // the receiver needs all of it
-    cyw_check(cyw_run(&radio));
-    cyw_check(radio_start(channel, 0, &result));
+    cyw_check(cyw_run(&cyw_154));
+    cyw_check(cyw_154_start(channel, 0, &result));
     cyw_check(result);
     char line[128];
     for (uint32_t n = 0;;) {
-        heard_t h;
-        int k = radio_pop_frames(&h, 1);
+        cyw_154_heard_t h;
+        int k = cyw_154_pop_frames(&h, 1);
         if (k < 0)
             cyw_check(k);
         if (k > 0)

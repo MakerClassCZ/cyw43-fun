@@ -1,4 +1,4 @@
-"""The PSM program of radio.c built with RADIO_PSM: prints it. It does one of two things.
+"""The PSM program of radio.c built with CYW_154_PSM: prints it. It does one of two things.
 
 It watches for the preamble of a frame all the time, in every second half chip of the ring at
 40 MS/s. Only signs are used. Turn from chip to chip: v1 = sign(I before) ^ sign(Q now) ^ 1,

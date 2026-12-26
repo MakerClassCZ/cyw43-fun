@@ -1,5 +1,5 @@
 // A Thread device: OpenThread runs in the Pico, the Wi-Fi chip is its 802.15.4 radio, see
-// ../ieee802154/radio.c. The console of OpenThread is on USB, with one command more: "chip" shows
+// modules/ieee802154. The console of OpenThread is on USB, with one command more: "chip" shows
 // the state of the radio. It joins a network that exists and is never a router.
 //
 // To join:   dataset set active HEX      (from the network, "dataset active -x")
@@ -26,7 +26,7 @@
 #include <openthread/platform/radio.h>
 #include "chance.h"
 #include "cyw/host.h"
-#include "thread_radio.h"  // made from radio.c
+#include "cyw_154.h"  // modules/ieee802154
 
 enum {
     SENSITIVITY = -100,  // dBm of the weakest frames it reads, see cyw_radio_dbm()
@@ -64,9 +64,9 @@ static void restart(int why) {  // also the first start
     while (true) {
         int result = 0, e = cyw_up();
         if (!e)
-            e = cyw_run(&thread_radio);
+            e = cyw_run(&cyw_154);
         if (!e)
-            e = thread_radio_start(channel, dbm, &result);
+            e = cyw_154_start(channel, dbm, &result);
         if (!e)
             e = result;
         if (!e)
@@ -85,15 +85,15 @@ static void check(int e) {
 
 static void write_settings(void) {
     bool answers = state >= OT_RADIO_STATE_RECEIVE && !everything;
-    int e = thread_radio_write_my_pan(pan);
+    int e = cyw_154_write_my_pan(pan);
     if (!e)
-        e = thread_radio_write_my_addr(address);
+        e = cyw_154_write_my_addr(address);
     if (!e)
-        e = thread_radio_write_my_long(0, 8, long_address);
+        e = cyw_154_write_my_long(0, 8, long_address);
     if (!e)
-        e = thread_radio_write_all_too(everything);
+        e = cyw_154_write_acks_too(everything);
     if (!e)
-        e = thread_radio_write_ack_on(answers);
+        e = cyw_154_write_ack_on(answers);
     check(e);
 }
 
@@ -136,7 +136,7 @@ otError otPlatRadioSetTransmitPower(otInstance *i, int8_t p) {
     if (sending)
         return OT_ERROR_BUSY;
     dbm = p < WEAKEST ? WEAKEST : p > STRONGEST ? STRONGEST : p;
-    check(thread_radio_set_power(dbm));
+    check(cyw_154_set_power(dbm));
     return OT_ERROR_NONE;
 }
 
@@ -193,10 +193,10 @@ otError otPlatRadioReceive(otInstance *i, uint8_t c) {
     if (c != channel) {
         int result = 0;
         channel = c;
-        int e = thread_radio_tune(c, &result);
+        int e = cyw_154_tune(c, &result);
         check(e ? e : result);
-        heard_t old;
-        while (thread_radio_pop_frames(&old, 1) > 0) {
+        cyw_154_heard_t old;
+        while (cyw_154_pop_frames(&old, 1) > 0) {
         }
     }
     return go(OT_RADIO_STATE_RECEIVE);
@@ -213,10 +213,10 @@ otError otPlatRadioTransmit(otInstance *i, otRadioFrame *f) {
         otPlatRadioReceive(i, f->mChannel);
     tx_data[0] = f->mLength;
     bool listen_first = f->mInfo.mTxInfo.mCsmaCaEnabled;
-    int e = thread_radio_send_start(tx_data, 1, listen_first);
+    int e = cyw_154_send_start(tx_data, 1, listen_first);
     if (e) {
         restart(e);
-        e = thread_radio_send_start(tx_data, 1, listen_first);
+        e = cyw_154_send_start(tx_data, 1, listen_first);
     }
     if (e)
         return OT_ERROR_FAILED;
@@ -231,7 +231,7 @@ int8_t otPlatRadioGetRssi(otInstance *i) {
     int now;
     if (state != OT_RADIO_STATE_RECEIVE)
         return OT_RADIO_RSSI_INVALID;
-    int e = thread_radio_dbm_now(&now);
+    int e = cyw_154_dbm_now(&now);
     if (e) {
         check(e);
         return OT_RADIO_RSSI_INVALID;
@@ -267,7 +267,7 @@ void otPlatRadioClearSrcMatchShortEntries(otInstance *i) {}
 
 void otPlatRadioClearSrcMatchExtEntries(otInstance *i) {}
 
-static void sent(int e, const sent_t *r) {
+static void sent(int e, const cyw_154_sent_t *r) {
     static uint8_t ack_data[8];
     otRadioFrame *f = sending, ack = {.mPsdu = ack_data, .mLength = 5, .mChannel = channel};
     otError result = OT_ERROR_NONE;
@@ -293,13 +293,13 @@ static void sent(int e, const sent_t *r) {
 }
 
 static void radio_poll(void) {
-    static heard_t h;
-    if (sending && cyw_ready(&thread_radio)) {
-        sent_t r;
-        int e = thread_radio_send_wait(&r);
+    static cyw_154_heard_t h;
+    if (sending && cyw_ready(&cyw_154)) {
+        cyw_154_sent_t r;
+        int e = cyw_154_send_wait(&r);
         sent(e, &r);
     }
-    int k = thread_radio_pop_frames(&h, 1);
+    int k = cyw_154_pop_frames(&h, 1);
     if (k < 0) {
         if (sending)
             sent(k, NULL);
@@ -387,10 +387,10 @@ static int out(void *context, const char *format, va_list a) {
 }
 
 static otError show_chip(void *context, uint8_t argc, char *argv[]) {
-    count_t n;
+    cyw_154_count_t n;
     if (sending)
         return OT_ERROR_BUSY;
-    int e = thread_radio_read_n(&n);
+    int e = cyw_154_read_count(&n);
     if (e)
         return OT_ERROR_FAILED;
     otCliOutputFormat("channel %u, sent %lu, not acknowledged %lu, channel busy %lu, heard %lu, "

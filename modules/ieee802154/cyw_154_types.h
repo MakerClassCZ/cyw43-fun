@@ -12,7 +12,7 @@ typedef struct {
     uint32_t errors;    // chips that did not fit; up to a few hundred can be repaired
     uint32_t answered;  // the first byte of the acknowledgement that was sent, or 0
     uint8_t data[128];
-} heard_t;
+} cyw_154_heard_t;
 
 typedef struct {
     uint32_t ok;      // sent, and acknowledged if the frame asks for it
@@ -22,7 +22,7 @@ typedef struct {
     int32_t dbm;  // of the acknowledgement
     uint32_t level, noise;
     uint8_t answer[8];  // the acknowledgement, data as above
-} sent_t;
+} cyw_154_sent_t;
 
 typedef struct {
     uint32_t good, bad, acks, sent;
@@ -33,4 +33,4 @@ typedef struct {
     uint32_t beside;     // belonged to a channel 10 MHz away
     uint32_t twice;      // symbols that needed the second look
     uint32_t cancelled;  // symbols that a neighbour was taken away from
-} count_t;
+} cyw_154_count_t;

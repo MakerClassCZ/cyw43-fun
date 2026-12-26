@@ -10,10 +10,9 @@ endforeach()
 add_compile_options(-ffunction-sections -fdata-sections)
 add_subdirectory(${OPENTHREAD_PATH} openthread EXCLUDE_FROM_ALL)
 
-include(../ieee802154/radio.cmake)
-cyw_add_program(thread_radio ${RADIO_PROGRAM})
+include(${CYW_ROOT}/modules/ieee802154/ieee802154.cmake)
 add_executable(thread main.c chance.c store.c ${CYW_GUARD_SRC})
-target_link_libraries(thread ot-config cyw_host thread_radio hardware_flash pico_unique_id hardware_watchdog hardware_exception
+target_link_libraries(thread ot-config cyw_host cyw_154 hardware_flash pico_unique_id hardware_watchdog hardware_exception
   openthread-cli-mtd openthread-mtd openthread-cli-mtd mbedcrypto)
 pico_enable_stdio_usb(thread 1)
 # Nothing is connected to its input, and that puts a wrong character before the first command
