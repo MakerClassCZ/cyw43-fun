@@ -57,6 +57,11 @@ static void dc_calibration(void) {
     CYW_ROM(ROM_RX_OFF, PH, 0);
 }
 
+static void own_zero(bool on) {  // true = the zero is what PHY_DC_I and PHY_DC_Q say
+    phy_m(PHY_GAIN_FRONT, PHY_GAIN_FRONT_DC_M, on ? PHY_GAIN_FRONT_DC_M : 0);
+    phy_m(PHY_MANUAL_A, PHY_MANUAL_A_DC_M, on ? PHY_MANUAL_A_DC_M : 0);
+}
+
 int cyw_radio_start(void) {
     if (!cyw_rom_ok())
         return CYW_E_ROM;
@@ -131,6 +136,7 @@ int cyw_radio_start(void) {
     phy_m(0x304, 1, 1);
     phy_m(0x315, 0xf, 10);
     phy_m(0x327, 0xfff, 0xfff);
+    own_zero(false);
     narrow = true;  // perhaps, from the program before
     filter(false);
     cyw_radio_antenna(true);
@@ -261,8 +267,43 @@ int cyw_radio_dbm(uint32_t power) {
     return (int)((n * 256 + rest) * 301 / 25600) - 3 * (int)narrow_step - 112;
 }
 
+static int mean(bool q) {  // of I or Q, over 40 us
+    int sum = 0;
+    cyw_wait_us(60);
+    for (uint32_t k = 0, at = cyw_radio_newest(); k < 32; k++) {
+        uint32_t w = cyw_radio_sample(at - 50 * k);
+        sum += q ? cyw_radio_q40(w) : cyw_radio_i40(w);
+    }
+    return sum / 32;
+}
+
+static void move_zero(uint32_t reg, int v) {  // size, and bit 8 = up
+    phy_w(reg, v < 0 ? -v : v | 0x100);
+}
+
+void cyw_radio_zero(void) {
+    static const uint32_t reg[2] = {PHY_DC_I, PHY_DC_Q};
+    own_zero(true);
+    for (int tries = 0; tries < 3; tries++) {
+        int v[2] = {0, 0};
+        move_zero(reg[1], 0);
+        for (int round = 0; round < 4; round++) {  // I, Q, and again: one moves the other
+            int a = round & 1;
+            for (int step = round < 2 ? 128 : 8; step; step /= 2) {
+                move_zero(reg[a], v[a]);
+                v[a] += mean(a) < 0 ? step : -step;
+            }
+            move_zero(reg[a], v[a]);
+        }
+        int i = mean(false), q = mean(true);
+        if (i * i + q * q < 100 * 100)  // else a strong signal came in between
+            break;
+    }
+}
+
 void cyw_radio_gain_auto(void) {
     filter(false);
+    own_zero(false);
     phy_m(PHY_MANUAL_A, 0x1400, 0);
     phy_m(PHY_MANUAL_B, 0x80, 0);
     phy_m(PHY_MANUAL_C, 9, 0);

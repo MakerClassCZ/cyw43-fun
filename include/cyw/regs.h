@@ -178,6 +178,7 @@
 #define   PHY_MANUAL_A_DC_M            0x7u
 #define   PHY_MANUAL_A_DC_S            0
 #define PHY_GAIN_FRONT           0x4b1u
+#define   PHY_GAIN_FRONT_DC_M          0x1u
 #define   PHY_GAIN_FRONT_SWITCH_M      0x8000u
 #define   PHY_GAIN_FRONT_LNA2_M        0x3800u
 #define   PHY_GAIN_FRONT_LNA2_S        11
@@ -186,6 +187,8 @@
 #define   PHY_TX_GAIN_A_GM_S           0
 #define   PHY_TX_GAIN_A_PGA_M          0xff00u
 #define   PHY_TX_GAIN_A_PGA_S          8
+#define PHY_DC_Q                 0x4bbu
+#define PHY_DC_I                 0x4bcu
 #define PHY_MANUAL_B             0x4f9u
 #define   PHY_MANUAL_B_LNA1_M          0x80u
 #define PHY_GAIN_LNA1            0x4fau

@@ -33,6 +33,11 @@ void cyw_radio_gain_narrow(uint32_t step);
 // for the same frames (median of 491, 2 to 16 dB for most of them).
 int cyw_radio_dbm(uint32_t power);
 void cyw_radio_gain_auto(void);
+// The zero of I and Q is somewhere else after each start, and a high gain moves it up to 2300 away,
+// more than half of the range. Weak signals were lost when it lay near 1000: 24 of 48 starts of a
+// PicoPad with gain_narrow(5) missed frames of -90 dBm. This moves it to less than about 50, in 2
+// ms. After cyw_radio_listen(), and again after another gain or frequency
+void cyw_radio_zero(void);
 
 // Temperature of the chip in degrees Celsius, from its own sensor: after cyw_radio_start(), takes
 // 0.13 ms. The Wi-Fi firmware has the same number as "phy_tempsense": both gave 28 to 30 on a

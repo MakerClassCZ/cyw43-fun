@@ -260,6 +260,7 @@ static uint32_t look(void) {  // power over the last 8 us
 
 static void find_noise(void) {  // after a change of gain or channel
     listen();
+    cyw_radio_zero();
     cyw_wait_us(420);
     noise = 1u << 28;
     for (int i = 0; i < 400; i++)
