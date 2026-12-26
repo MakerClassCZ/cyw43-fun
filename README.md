@@ -216,7 +216,7 @@ In `examples/bluetooth` the first processor watches the 13 Wi-Fi channels, and t
 
 ### Your own packets on the Bluetooth radio
 
-With the firmware running, the Bluetooth radio can also carry packets that are not Bluetooth: 1 Mb/s GFSK on a frequency and with an access address of your choice, up to 250 bytes, with a CRC. Two Picos talk this way without pairing and without a Bluetooth stack; ordinary Bluetooth devices do not hear it (the packets are not whitened).
+With the firmware running, the Bluetooth radio can also carry packets that are not Bluetooth: 1 Mb/s GFSK on a frequency and with an access address of your choice, up to 250 bytes, with a CRC. Two Picos talk this way without pairing and without a Bluetooth stack.
 
 ```c
 cyw_check(cyw_up());
@@ -229,6 +229,8 @@ int n = cyw_bt_air_recv(text, sizeof text);                  // length, or CYW_E
 ```
 
 A message is repeated 1600 times a second up to 36 bytes and 800 times at 60 (longer ones were not counted) until you send the next one or stop, and the receiver returns each message once. The radio sends or listens, not both; the power is fixed. `examples/bt_air` is a chat between two Picos over their USB serial ports. From a PC the same is `c.bt_air_send()`, `c.bt_air_listen()` and `c.bt_air_recv()` in `python/cyw.py`. The functions are in [cyw/bluetooth.h](include/cyw/bluetooth.h), with `cyw_bluetooth`, not together with BTstack.
+
+The same radio sends and hears ordinary Bluetooth LE advertisements, also without a stack: `cyw_bt_adv_send()`, `cyw_bt_adv_listen()` and `cyw_bt_adv_recv()`. `examples/bt_adv` is a beacon that a phone or a PC shows as `cyw43-fun`, and it lists the devices it hears. It cannot connect; for that use BTstack.
 
 - The firmware comes from your copy of pico-sdk. BTstack is its submodule `lib/btstack` and has its own licence.
 - The antenna is shared. After `cyw_radio_start()` Wi-Fi has it, and then Bluetooth receives but **nobody hears it**. Give it back with `cyw_radio_antenna(false)` and take it only for short moments.
@@ -364,7 +366,7 @@ Build the examples: `cmake -S examples -B build -G Ninja -DPICO_BOARD=pico_w`, t
 
 | | |
 |---|---|
-| `examples/led`, `espnow`, `espnow_bare`, `wifi_bare`, `two_cpus`, `bluetooth`, `bt_air`, `tls`, `monitor`, `psm`, `ieee802154`, `sniffer`, `sniffer_dual`, `thread`, `zigbee`, `matter`, `sdr` | described above |
+| `examples/led`, `espnow`, `espnow_bare`, `wifi_bare`, `two_cpus`, `bluetooth`, `bt_air`, `bt_adv`, `tls`, `monitor`, `psm`, `ieee802154`, `sniffer`, `sniffer_dual`, `thread`, `zigbee`, `matter`, `sdr` | described above |
 | `include/cyw/`, `host/` | the Pico side |
 | `chip/` | the chip side |
 | `docs/registers.md` | what is known about the registers, and how sure each entry is |

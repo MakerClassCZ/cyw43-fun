@@ -479,7 +479,7 @@ class Chip:
     AIR_CRC = 0x2F9C51
     _air = None
 
-    def _air_test(c, send, mhz, address):
+    def _air_test(c, send, mhz, address, crc=AIR_CRC, index=None):  # index: of the whitening
         if mhz < 2402 or mhz > 2480 or mhz & 1:
             raise CywError(ERR[15])
         if c._air != (send, mhz):
@@ -490,14 +490,24 @@ class Chip:
                 raise CywError(ERR[6])
             c._air = (send, mhz)
             c._air_sent = 37
+            c._air_index = None
             t = time.time()  # the firmware sets the registers of its test packet a moment after it answers
             while c.r32(c.BT + 0x318B70) != 0x71764129 and time.time() - t < 0.05:
                 pass
             time.sleep(0.0002)
             c.w32(c.BT + 0x318B70, 0)
+        c.w32(c.BT + 0x318B70, 0)  # nobody hears a packet that is half changed
+        if send:
+            time.sleep((c._air_sent * 8 + 250) * 1e-6)
+        if index != c._air_index:
+            if index is not None:
+                c.w32(c.BT + 0x318BF4, index)
+            v = c.r32(c.BT + 0x318B6C) & ~(3 << 20)
+            c.w32(c.BT + 0x318B6C, v if index is None else v | 3 << 20)
+            c._air_index = index
+        c.w32(c.BT + 0x318BA4, crc)
         if not send:
             c.w32(c.BT + 0x318B70, address)
-        c.w32(c.BT + 0x318BA4, c.AIR_CRC)
 
     @staticmethod
     def _air_crc(d):
@@ -511,9 +521,7 @@ class Chip:
     def bt_air_send(c, mhz, address, data):  # sent again and again until the next call
         if len(data) > 250:
             raise CywError(ERR[9])
-        c._air_test(True, mhz, address)
-        c.w32(c.BT + 0x318B70, 0)  # nobody hears a packet that is half changed
-        time.sleep((c._air_sent * 8 + 250) * 1e-6)
+        c._air_test(True, mhz, address, index=(mhz - 2402) // 2 if c.bt_air_whiten else None)
         c._air_seq = (c._air_seq + 1) & 0xFF
         d = bytes([len(data), c._air_seq]) + bytes(data)
         d += bytes(-len(d) % 4)
@@ -538,7 +546,7 @@ class Chip:
         return None
 
     def bt_air_listen(c, mhz, address):
-        c._air_test(False, mhz, address)
+        c._air_test(False, mhz, address, index=(mhz - 2402) // 2 if c.bt_air_whiten else None)
         c._air_last = c._air_old = c._air_heard()  # the buffer keeps the last packet of an earlier listen
 
     def bt_air_recv(c):  # a message not returned before, or None
@@ -552,6 +560,61 @@ class Chip:
         return d[2:]
 
     _air_seq = int(time.time() * 1000) & 0xFF
+    bt_air_whiten = False  # whitening of these messages, the same on both sides
+
+    # Bluetooth LE advertisements, see cyw_bt_adv_send()
+    ADV = {2402: 37, 2426: 38, 2480: 39}
+
+    def bt_adv_send(c, mhz, address, data):  # address "c4:0d:f0:43:43:11", data: up to 31 bytes
+        if mhz not in c.ADV:
+            raise CywError(ERR[15])
+        if len(data) > 31:
+            raise CywError(ERR[9])
+        a = bytearray(bytes.fromhex(address.replace(":", ""))[::-1])
+        a[5] |= 0xC0
+        d = bytes(a) + bytes(data)
+        c._air_test(True, mhz, 0, 0x555555, c.ADV[mhz])
+        for i in range(0, len(d), 4):
+            c.w32(c.BT + 0x370800 + i, struct.unpack("<I", d[i : i + 4].ljust(4, b"\0"))[0])
+        c.w32(c.BT + 0x318B68, len(d) << 8 | 0x42)
+        c.w32(c.BT + 0x318B70, 0x8E89BED6)
+        c._air_sent = len(d)
+
+    def bt_adv_listen(c, mhz):
+        if mhz not in c.ADV:
+            raise CywError(ERR[15])
+        c._air_test(False, mhz, 0x8E89BED6, 0x555555, c.ADV[mhz])
+
+    @staticmethod
+    def _adv_length(d):  # the header is not in the buffer: which length and first byte fit the CRC
+        def back(s, b):
+            for k in range(7, -1, -1):
+                f = s & 1
+                s = (s ^ (0x65B if f else 0)) >> 1 | (f ^ (b >> k & 1)) << 23
+            return s
+
+        for n in range(6, 38):
+            at = (n + 3) & ~3
+            s = int(format(int.from_bytes(d[at : at + 3], "little"), "024b")[::-1], 2)
+            for b in d[:n][::-1]:
+                s = back(s, b)
+            s = back(s, n)
+            for h in range(128):
+                if not h & 0x19 and back(s, h) == 0x555555:
+                    return n, h
+        return 0, 0
+
+    _adv_last = None
+
+    def bt_adv_recv(c):  # (kind, address, data) that differs from the last one, or None
+        d = b"".join(struct.pack("<I", c.r32(c.BT + 0x370A00 + i)) for i in range(0, 44, 4))
+        if c._adv_last and d.startswith(c._adv_last):
+            return None
+        n, h = c._adv_length(d)
+        if not n:
+            return None
+        c._adv_last = d[:n]
+        return h & 15, d[5::-1].hex(":"), d[6:n]
 
     def bt_air_stop(c):
         if c._air:

@@ -20,6 +20,7 @@ add_subdirectory(sniffer)
 add_subdirectory(sniffer_dual)
 add_subdirectory(sdr)
 add_subdirectory(bt_air)
+add_subdirectory(bt_adv)
 if(TARGET pico_mbedtls_crypto)  # pico-sdk has its Mbed TLS
   add_subdirectory(wifi_bare)
 endif()

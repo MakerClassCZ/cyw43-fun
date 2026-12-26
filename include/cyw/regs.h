@@ -365,9 +365,14 @@
 #define BT_RNG_DATA              0x352608u
 #define BT_LE_CHANNEL            0x3186a4u
 #define BT_LE_HEADER             0x318b68u
+#define BT_LE_CONTROL            0x318b6cu
+#define   BT_LE_CONTROL_EMPTY_M        0x800u
+#define   BT_LE_CONTROL_WHITEN_SEND_M  0x100000u
+#define   BT_LE_CONTROL_WHITEN_HEARD_M 0x200000u
 #define BT_LE_ACCESS_ADDRESS     0x318b70u
 #define BT_LE_HEADER_NOW         0x318b98u
 #define BT_LE_CRC_START          0x318ba4u
+#define BT_LE_WHITEN_INDEX       0x318bf4u
 #define BT_LE_SEND               0x370800u
 #define BT_LE_HEARD              0x370a00u
 #define BT_RADIO_MHZ             0x600104u

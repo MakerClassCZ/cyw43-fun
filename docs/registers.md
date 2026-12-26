@@ -352,9 +352,13 @@ Addresses as this CPU sees them, `REG32()` in a program built with `BT`. From th
 | 0x352608 | `BT_RNG_DATA` |  |  | a new 32 bit random number with every read | measured | PicoPad |
 | 0x3186a4 | `BT_LE_CHANNEL` |  |  | frequency of the baseband while an LE test runs: 0x80 + MHz - 2402; the radio follows it, without bit 7 it goes to 2402 MHz | measured | Pico W, PicoPad |
 | 0x318b68 | `BT_LE_HEADER` |  |  | header of the packet to send: its first byte in bits 7:0, the length of the data in 15:8; 252 bytes were received whole | measured | Pico W, PicoPad |
+| 0x318b6c | `BT_LE_CONTROL` | 11 | EMPTY | the LE test sends packets without data, header 0 | measured | Pico W, PicoPad |
+| 0x318b6c | `BT_LE_CONTROL` | 20 | WHITEN_SEND | whitening of the packets sent. Every LE test command clears it | measured | Pico W, PicoPad; ROM |
+| 0x318b6c | `BT_LE_CONTROL` | 21 | WHITEN_HEARD | the same for the packets received | measured | Pico W, PicoPad; ROM |
 | 0x318b70 | `BT_LE_ACCESS_ADDRESS` |  |  | access address of the packets, to send and to receive; any value, two boards only hear each other with the same. Off before the first LE test: an access then can block the bus. The firmware writes 0x71764129 a moment after it answers an LE test command | measured | Pico W, PicoPad |
 | 0x318b98 | `BT_LE_HEADER_NOW` |  |  | header of the packet that arrives right now, 0 between packets; not a place to read the length from | measured | Pico W, PicoPad |
 | 0x318ba4 | `BT_LE_CRC_START` |  |  | start value of the CRC-24 of the packets, to send and to receive; 0x555555 in the LE test | measured | Pico W, PicoPad |
+| 0x318bf4 | `BT_LE_WHITEN_INDEX` |  |  | start of the whitening: the channel index, 37, 38, 39 for advertising on 2402, 2426, 2480 MHz. The frequency does not follow it | measured | Pico W, PicoPad; ROM |
 | 0x370800 | `BT_LE_SEND` |  |  | the data of the packet to send, up to 0x3708ff; sent as it is at that moment, also half changed | measured | Pico W, PicoPad |
 | 0x370a00 | `BT_LE_HEARD` |  |  | the data of the last packet received, also one with a wrong CRC; then the three CRC bytes in the first whole word after it, bits reversed. Read only, word by word: a block read stops the bus | measured | Pico W, PicoPad |
 | 0x600104 | `BT_RADIO_MHZ` |  |  | frequency of the Bluetooth radio: MHz - 2400, bit 7 = receive; a carrier follows a write at once | measured | Pico W |
