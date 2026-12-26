@@ -430,6 +430,18 @@ void cyw_radio_power_top(void) {
     phy_m(PHY_TX_DAC, PHY_TX_DAC_GAIN_M, 0);  // the DAC at full swing, the samples not scaled up
 }
 
+void cyw_radio_carrier_fix(int i, int q) {
+    uint32_t v = (i & 0xff) << 8 | (q & 0xff);
+    table(PHY_TAB_TX, 98, &v, 1, 16);
+    phy_m(PHY_DIG_FILTER, PHY_DIG_FILTER_CARRIER_M, PHY_DIG_FILTER_CARRIER_M);
+}
+
+void cyw_radio_tx_iq_fix(int a, int b) {
+    uint16_t v[2] = {a & 0x3ff, b & 0x3ff};  // 16-bit entries are read as 16-bit words
+    table(PHY_TAB_TX, 96, v, 2, 16);
+    phy_m(PHY_DIG_FILTER, PHY_DIG_FILTER_IQ_M, PHY_DIG_FILTER_IQ_M);
+}
+
 void cyw_radio_play_load(uint32_t at, uint32_t n, const uint32_t *samples) {
     memory_on();
     cyw_radio_capture_stop();  // else it writes over them

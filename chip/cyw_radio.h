@@ -128,6 +128,15 @@ void cyw_radio_power(int dbm);
 // The strongest setting that keeps Wi-Fi frames at 54 Mb/s clean: cyw_radio_power(9) with the
 // attenuator of the DAC off. cyw_radio_power(10) scales the samples up until they clip
 void cyw_radio_power_top(void);
+// Less of the carrier in what is sent. Two numbers of -128 to 127 that belong to one board; 0, 0 is
+// the start. Found by a search with a second board that listens: a tone 2.5 MHz beside the carrier,
+// steps of 24, then of 6 around the best. Measured: the carrier 16 dB under the tone without it,
+// 40 to 42 dB with (-3, 48) on one Pico W. It cleans a tone; Wi-Fi frames are not received better
+void cyw_radio_carrier_fix(int i, int q);
+// Less of the mirror image in what is sent: the same kind of pair as cyw_radio_iq_fix(), for the
+// transmitter, found the same way as the carrier pair. Measured on a PicoPad: the image 29 dB under
+// the tone without it, 47 dB with (28, 84); another Pico W had 39 dB with (0, 0)
+void cyw_radio_tx_iq_fix(int a, int b);
 
 enum { CYW_RADIO_FULL = 950 };  // length of the vector I, Q
 

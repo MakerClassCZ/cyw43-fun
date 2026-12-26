@@ -189,6 +189,9 @@ def doc():
         "| event | happens |",
         "|---|---|",
         "| 2 | channel busy (a level, not an edge) |",
+        "| 3 | first sign of an OFDM frame, about 1.3 us (0.8 us before event 10) |",
+        "| 7 | OFDM, about 4.3 us (1.2 us after event 10) |",
+        "| 9 | OFDM, about 9.6 us (0.4 us before event 19) |",
         "| 6, 11 | channel free |",
         "| 10 | any energy, 3.1 us |",
         "| 19 | OFDM, about 10 us |",
@@ -197,6 +200,12 @@ def doc():
         "| 26 | end of the DSSS sync, 146.5 us |",
         "| 18, 21 | at once, always |",
         "| 27, 28 | compare a value from `PHY_CAP_COMPARE`; not explored |",
+        "",
+        "Events 3, 7 and 9 were measured on a Pico W against events 10, 19 and 20 of the same run and put on the scale of this",
+        "table; the steps between events are good to 0.1 us, the times from the frame start to about 0.8 us. The OFDM events",
+        "come at the same time for 6 and 54 Mb/s frames. They need a fixed gain that fits the signal: at gain 20 and 24 they",
+        "stopped 18 to 20 of 20 captures at the frame start of a sender on the same desk and none with that sender off; at",
+        "gain 30 events 3, 7, 9 and 19 also fire on noise.",
         "",
     ]
     o += [

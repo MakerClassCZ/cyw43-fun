@@ -232,6 +232,9 @@
 #define PHY_PLAY                 0x547u
 #define   PHY_PLAY_ON_M                0x1u
 #define PHY_DIG_FILTER           0x631u
+#define   PHY_DIG_FILTER_IQ_M          0x4u
+#define   PHY_DIG_FILTER_SWAP_M        0x8u
+#define   PHY_DIG_FILTER_CARRIER_M     0x10u
 #define PHY_TONE                 0x63fu
 #define   PHY_TONE_START_M             0x1u
 #define   PHY_TONE_STOP_M              0x2u

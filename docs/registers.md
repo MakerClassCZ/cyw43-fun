@@ -232,7 +232,7 @@ Direct, after `cyw_radio_start()`. Before it the core is in reset and an access 
 | 0x487 | `PHY_POWER_II_HI` |  |  | sum of I*I; a result | measured | PicoPad; rom 0x872e5c |
 | 0x488 | `PHY_POWER_QQ_LO` |  |  | sum of Q*Q; a result | measured | PicoPad; rom 0x872e5c |
 | 0xa9a | `PHY_POWER_QQ_HI` |  |  | sum of Q*Q; a result | measured | PicoPad; rom 0x872e5c |
-| 0x439 | `PHY_TX_DAC` | 10:7 | GAIN | transmit gain of the converter; 7 | measured | Pico 2 W; rom 0x873514 |
+| 0x439 | `PHY_TX_DAC` | 10:7 | GAIN | attenuator of the converter in bits 9:7: 7 = most, 0 = 4 dB more; bit 10 changes nothing | measured | Pico W; rom 0x873514 |
 | 0x43a | `PHY_TX_MANUAL` | 6 | DAC | use TX_DAC | code | rom 0x873514 |
 | 0x49c | `PHY_PLAYER` | 0 | ON | 1 while samples are played; the transmitter stays on until it is 0. The write only works with the next access to the PHY | measured | PicoPad, Pico 2 W; rom 0x86ea6c, list 0x89dc12 |
 | 0x4b0 | `PHY_MANUAL_A` | 12 | SWITCH | use GAIN_FRONT SWITCH | measured | PicoPad; rom 0x872534 |
@@ -255,7 +255,9 @@ Direct, after `cyw_radio_start()`. Before it the core is in reset and an access 
 | 0x53d | `PHY_MANUAL_C` | 0 | GM | use GAIN_MID GM | measured | PicoPad; rom 0x872534 |
 | 0x53d | `PHY_MANUAL_C` | 3 | TIA | use GAIN_MID TIA | measured | PicoPad; rom 0x872534 |
 | 0x547 | `PHY_PLAY` | 0 | ON | 1 = the player of the MAC sends its samples, 40 MS/s. Bit 1 is always 1 | measured | PicoPad, Pico 2 W |
-| 0x631 | `PHY_DIG_FILTER` |  |  | bits 2 and 4: digital high-pass, possibly | guess | rom 0x872a24 |
+| 0x631 | `PHY_DIG_FILTER` | 2 | IQ | transmitter: use the I/Q correction of PHY_TAB_TX entries 96, 97 | measured | Pico W; rom 0x872a24 |
+| 0x631 | `PHY_DIG_FILTER` | 3 | SWAP | transmitter: I and Q swapped, the spectrum is mirrored | measured | Pico W |
+| 0x631 | `PHY_DIG_FILTER` | 4 | CARRIER | transmitter: use the carrier correction of PHY_TAB_TX entry 98 | measured | Pico W |
 | 0x63f | `PHY_TONE` | 0 | START | start of the PHY's own player: up to 256 samples from table 0x15 | measured | PicoPad; rom 0x872334, 0x86ea6c |
 | 0x63f | `PHY_TONE` | 1 | STOP | stop of it | measured | PicoPad; rom 0x86eb6c |
 | 0x63f | `PHY_TONE` | 2 | DOUBLE | plays with 80 MS/s | measured | Pico W |
@@ -385,7 +387,7 @@ Through the ROM functions TABLE_READ and TABLE_WRITE.
 | 0xd | `PHY_TAB_GAIN` |  |  | 76 words: [21] switch, [20:17] LNA1, [16:14] LNA2, [13:7] line of TAB_GAIN2 | code | rom 0x8902b0 |
 | 0x12 | `PHY_TAB_GAIN2` |  |  | 96 words: [3:0] GM, [10:7] TIA, [22:19] digital | code | rom 0x8903e0 |
 | 0x15 | `PHY_TAB_TONE` |  |  | 256 words for the player of the PHY: I in bits 19:10, Q in 9:0 | measured | PicoPad; rom 0x86ea6c |
-| 0x0 | `PHY_TAB_TX` |  |  | 16 bits each; 0x63 and 0x73 = digital transmit gain, 200 = the most that is useful | measured | Pico 2 W; rom 0x873514 |
+| 0x0 | `PHY_TAB_TX` |  |  | 16 bits each; 0x63 and 0x73 = digital transmit gain, over 152 it clips and 54 Mb/s frames break; 96, 97 = I/Q correction; 98 = carrier correction, bytes I and Q | measured | Pico 2 W; rom 0x873514 |
 
 ## PHY registers that can stop the bus
 
@@ -400,6 +402,9 @@ For `cyw_radio_capture(event, after)`. Times are from the start of a frame, meas
 | event | happens |
 |---|---|
 | 2 | channel busy (a level, not an edge) |
+| 3 | first sign of an OFDM frame, about 1.3 us (0.8 us before event 10) |
+| 7 | OFDM, about 4.3 us (1.2 us after event 10) |
+| 9 | OFDM, about 9.6 us (0.4 us before event 19) |
 | 6, 11 | channel free |
 | 10 | any energy, 3.1 us |
 | 19 | OFDM, about 10 us |
@@ -408,6 +413,12 @@ For `cyw_radio_capture(event, after)`. Times are from the start of a frame, meas
 | 26 | end of the DSSS sync, 146.5 us |
 | 18, 21 | at once, always |
 | 27, 28 | compare a value from `PHY_CAP_COMPARE`; not explored |
+
+Events 3, 7 and 9 were measured on a Pico W against events 10, 19 and 20 of the same run and put on the scale of this
+table; the steps between events are good to 0.1 us, the times from the frame start to about 0.8 us. The OFDM events
+come at the same time for 6 and 54 Mb/s frames. They need a fixed gain that fits the signal: at gain 20 and 24 they
+stopped 18 to 20 of 20 captures at the frame start of a sender on the same desk and none with that sender off; at
+gain 30 events 3, 7, 9 and 19 also fire on noise.
 
 ## ROM functions
 
