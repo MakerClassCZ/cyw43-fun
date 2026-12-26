@@ -75,6 +75,17 @@
 #define   MAC_CLOCK_REQ_M              0x2u
 #define   MAC_CLOCK_ON_M               0x20000u
 #define MAC_DMA0                 0x18001200u
+#define MAC_RX_DMA               0x18001220u
+#define   MAC_RX_DMA_ON_M              0x1u
+#define   MAC_RX_DMA_OFFSET_M          0xfeu
+#define   MAC_RX_DMA_OFFSET_S          1
+#define   MAC_RX_DMA_NO_PARITY_M       0x800u
+#define MAC_RX_DMA_STOP          0x18001224u
+#define MAC_RX_DMA_RING          0x18001228u
+#define MAC_RX_DMA_RING_HIGH     0x1800122cu
+#define MAC_RX_DMA_STATUS        0x18001230u
+#define   MAC_RX_DMA_STATUS_AT_M       0xfffu
+#define   MAC_RX_DMA_STATUS_AT_S       0
 #define MAC_RADIO_ADDR           0x180013d8u
 #define MAC_RADIO_DATA           0x180013dau
 #define MAC_PHY_VERSION          0x180013e0u
@@ -85,6 +96,8 @@
 #define MAC_RX_TO                0x18001402u
 #define MAC_RX_MOST              0x18001404u
 #define MAC_RX_QUEUE             0x18001408u
+#define MAC_RX_HEADER            0x1800140eu
+#define MAC_RX_HEADER_WORDS      0x18001410u
 #define MAC_RX_RSSI              0x18001414u
 #define   MAC_RX_RSSI_DBM_M            0xffu
 #define   MAC_RX_RSSI_DBM_S            0
@@ -92,6 +105,7 @@
 #define MAC_RX_STATUS            0x1800141au
 #define   MAC_RX_STATUS_HEADER_M       0x800u
 #define   MAC_RX_STATUS_SIGNAL_M       0x1000u
+#define MAC_RX_LONG              0x18001448u
 #define MAC_RX_EXPECT            0x18001454u
 #define MAC_CAPTURE              0x18001492u
 #define   MAC_CAPTURE_ON_A_M           0x2u

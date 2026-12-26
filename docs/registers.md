@@ -143,19 +143,29 @@ Direct, after `cyw_radio_start()`. Before it the core is in reset and an access 
 | 0x180011e0 | `MAC_CLOCK` | 1 | REQ | ask for the fast clock | measured | PicoPad; rom 0x84d57c |
 | 0x180011e0 | `MAC_CLOCK` | 17 | ON | the MAC has the fast clock | measured | PicoPad; rom 0x84d57c |
 | 0x18001200 | `MAC_DMA0` |  |  | transmit queue 0, 64-bit descriptors. Control bit 2 = loopback, copies memory to memory without the CPU | measured | PicoPad |
+| 0x18001220 | `MAC_RX_DMA` | 0 | ON | receive queue 0: long frames into the RAM, chip/cyw_rx.c | measured | PicoPad; brcmsmac |
+| 0x18001220 | `MAC_RX_DMA` | 7:1 | OFFSET | so many bytes stay free at the beginning of the room | measured | PicoPad; brcmsmac |
+| 0x18001220 | `MAC_RX_DMA` | 11 | NO_PARITY | no parity bits in the ring | measured | PicoPad; brcmsmac |
+| 0x18001224 | `MAC_RX_DMA_STOP` |  |  | address of the place in the ring where it stops, the lower 16 bits | measured | PicoPad; brcmsmac |
+| 0x18001228 | `MAC_RX_DMA_RING` |  |  | address of the ring. A place is 4 words: flags (bit 28 = the last one, go round), bytes of the room, its address, 0 | measured | PicoPad; brcmsmac |
+| 0x1800122c | `MAC_RX_DMA_RING_HIGH` |  |  | the upper half of the address, 0 | measured | PicoPad; brcmsmac |
+| 0x18001230 | `MAC_RX_DMA_STATUS` | 11:0 | AT | the place it works on, the lower bits of its address. Moves on when a frame is in the RAM | measured | PicoPad; brcmsmac |
 | 0x180013d8 | `MAC_RADIO_ADDR` |  |  | number of a radio register | measured | PicoPad; rom 0x86c064 |
 | 0x180013da | `MAC_RADIO_DATA` |  |  | its value | measured | PicoPad; rom 0x86c064 |
 | 0x180013e0 | `MAC_PHY_VERSION` | 11:8 | TYPE | PHY type; 12 (LCN20) here | measured | PicoPad; rom 0x84e668 |
 | 0x180013fc | `MAC_PHY_ADDR` |  |  | number of a PHY register | measured | PicoPad; rom 0x86bf78 |
 | 0x180013fe | `MAC_PHY_DATA` |  |  | its value | measured | PicoPad; rom 0x86bf78 |
 | 0x18001402 | `MAC_RX_TO` |  |  | where in the shared memory the next Wi-Fi frame goes, in 16-bit words. There lie 2 bytes nobody needs, the 6 of the PLCP header, and the frame | measured | PicoPad; Pico 2 W |
-| 0x18001404 | `MAC_RX_MOST` |  |  | no more bytes than this; at most 512 | measured | PicoPad; Pico 2 W |
-| 0x18001408 | `MAC_RX_QUEUE` |  |  | 0x40 = take the frame that is coming. Right when HEADER is there or later, else it stops after 2 bytes. 0x14 = throw it away; done when bit 2 is 0 again | measured | PicoPad; Pico 2 W |
+| 0x18001404 | `MAC_RX_MOST` |  |  | no more bytes than this; at most 512. Longer ones: chip/cyw_rx.h | measured | PicoPad; Pico 2 W |
+| 0x18001408 | `MAC_RX_QUEUE` |  |  | 0x40 = take the frame that is coming. Right when HEADER is there or later, else it stops after 2 bytes. 0x14 = throw it away; done when bit 2 is 0 again. 2 = the frame may go on to the DMA, too; write it while the frame comes in, at its end it is too late. 1 = put the words of RX_HEADER before it: then it moves, and what has not come in yet is cut off | measured | PicoPad; Pico 2 W |
+| 0x1800140e | `MAC_RX_HEADER` |  |  | where in the shared memory the words lie that go before a frame to the DMA, in 16-bit words | measured | PicoPad |
+| 0x18001410 | `MAC_RX_HEADER_WORDS` |  |  | how many, 16 bits each; 12 was tried | measured | PicoPad |
 | 0x18001414 | `MAC_RX_RSSI` | 7:0 | DBM | strength of the frame that has just ended, signed. The Wi-Fi firmware reports the same | measured | Pico 2 W; PicoPad |
-| 0x18001418 | `MAC_RX_BYTES` |  |  | bytes that are in so far, 6 of the PLCP header included; begins at 0 again after 511 | measured | PicoPad; Pico 2 W |
+| 0x18001418 | `MAC_RX_BYTES` |  |  | bytes that are in so far, 6 of the PLCP header included; at most 510, there it stops until bytes are taken away | measured | PicoPad; Pico 2 W |
 | 0x1800141a | `MAC_RX_STATUS` | 11 | HEADER | the PLCP header is read | measured | PicoPad; Pico 2 W |
 | 0x1800141a | `MAC_RX_STATUS` | 12 | SIGNAL | a frame is on air | measured | PicoPad; Pico 2 W |
-| 0x18001454 | `MAC_RX_EXPECT` |  |  | 0 = the length comes from the PLCP header | measured | Pico 2 W |
+| 0x18001448 | `MAC_RX_LONG` |  |  | 2 lets RX_QUEUE = 2 and 1 bring frames to the DMA; what else it does is not known | measured | PicoPad |
+| 0x18001454 | `MAC_RX_EXPECT` |  |  | 0 = the length comes from the PLCP header. Else the length with these 6 bytes, a smaller number cuts the frame off | measured | Pico 2 W |
 | 0x18001492 | `MAC_CAPTURE` | 1 | ON_A | capture into the sample memory, set with ON_B | measured | PicoPad |
 | 0x18001492 | `MAC_CAPTURE` | 4 | ON_B | capture into the sample memory, set with ON_A | measured | PicoPad |
 | 0x18001492 | `MAC_CAPTURE` | 5 | ONCE | 1 = stop at the end; 0 = go round | measured | PicoPad |
@@ -193,7 +203,7 @@ Direct, after `cyw_radio_start()`. Before it the core is in reset and an access 
 | 0x1800169c | `MAC_BACKOFF_CONTROL` | 0 | ON | BACKOFF counts | measured | Pico 2 W |
 | 0x180016b4 | `MAC_ANT_A` | 1:0 | WIFI | with ANT_B: the antenna shared with Bluetooth goes to Wi-Fi. Without it signals are 23 dB weaker | measured | PicoPad |
 | 0x180016b8 | `MAC_ANT_B` | 7:6 | WIFI | see ANT_A | measured | PicoPad |
-| 0x180017c0 | `MAC_CRYPTO` |  |  | WEP, TKIP and AES of 802.11 frames, up to 0x7d6. Works only on data on the way to or from the radio, not from memory to memory; for your data use ROM_AES_ENCRYPT | measured | brcmsmac; PicoPad |
+| 0x180017c0 | `MAC_CRYPTO` |  |  | the way to the radio (0x100) or from it to the DMA (0x8300, chip/cyw_rx.c): one at a time. WEP, TKIP and AES of 802.11 frames, up to 0x7d6. Works only on data on the way to or from the radio, not from memory to memory; for your data use ROM_AES_ENCRYPT | measured | brcmsmac; PicoPad |
 
 ## PHY
 

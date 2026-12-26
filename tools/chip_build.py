@@ -398,7 +398,7 @@ def main():
         table = out / "chan_tab.c"
         fw = pathlib.Path(a.radio) / "lib/cyw43-driver/firmware/w43439A0_7_95_49_00_combined.h"
         run([sys.executable, SDK / "tools/chan_tab.py", fw, table])
-        files += [SDK / "chip/cyw_radio.c", table]
+        files += [SDK / "chip/cyw_radio.c", SDK / "chip/cyw_rx.c", table]
     if a.psm:
         files.append(SDK / "chip/cyw_psm.c")
         flags += ["-I", out.resolve()]

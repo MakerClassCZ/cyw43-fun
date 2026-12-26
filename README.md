@@ -278,6 +278,7 @@ cyw_add_program(chip SOURCES chip.c WIFI STACK 9000 LIBRARIES chip_lwip)
 - `cyw_radio_capture()` records 410 us at 20 MS/s and can stop at an event such as the start of a Wi-Fi frame.
 - `cyw_radio_listen()` lets a ring of 205 us run at 40 MS/s without a break. Your program reads what it needs meanwhile, also at 160 MHz only a part of it.
 - `cyw_radio_play_...()` transmits your own samples at 40 MS/s, about -4 to 10 dBm (measured on one board). From pieces of 1 us the CPU can put together a signal of any length.
+- Long Wi-Fi frames can go straight into the RAM of the chip: [chip/cyw_rx.h](chip/cyw_rx.h) switches the DMA of the receiver on. Without it only the first 512 bytes of a frame can be read. It is a building block and not a Wi-Fi driver, `tests/rx.c` shows how to use it. In a test network all 2683 frames of 600 to 1500 bytes at 24 Mb/s arrived, 1216 at a Pico W and 1467 at a Pico 2 W; two of them had a wrong checksum.
 
 **The PSM.** The MAC has a small processor of its own, and `PSM` runs your program there too:
 

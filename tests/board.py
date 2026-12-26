@@ -1,8 +1,8 @@
-"""Checks a board that runs examples/monitor: python tests/board.py PORT [part ...]   parts: bus run radio play clocks cycles hang bt btclock hci program
+"""Checks a board that runs examples/monitor: python tests/board.py PORT [part ...]   parts: bus run radio rx play clocks cycles hang bt btclock hci program
 bt and program need tests/check.c: python tools/chip_build.py --out build tests/check.c
                                    python tools/chip_build.py --out build --name check_bt --bt tests/check.c
                                    python tools/chip_build.py --out build tests/big.c
-play needs tests/radio.c: python tools/chip_build.py --out build --radio PICO_SDK_PATH tests/radio.c"""
+play needs tests/radio.c: python tools/chip_build.py --out build --radio PICO_SDK_PATH tests/radio.c; the same for rx and tests/rx.c"""
 
 import os, struct, sys, time
 
@@ -177,6 +177,19 @@ def play(c):
     p.setup(2390, timeout=2)
     ok("not outside the band", p.tones(1, 2) == -21)
     c.up(96)
+
+
+def rx(c):
+    c.up(160)
+    p = c.load(os.path.join(HERE, "../build/rx.bin"))
+    heard = lost = 0
+    for channel in (1, 6, 11):
+        p.listen(channel, 2000, timeout=4)
+        good, wrong, never, us, longest = struct.unpack("<5I", p.read("result"))
+        us /= max(good + wrong, 1)
+        print("     channel %d: %d good, longest %d, %d wrong, %d us" % (channel, good, longest, wrong, us))
+        heard, lost = heard + good, lost + never
+    ok("long frames through the DMA (needs Wi-Fi around)", heard and not lost, lost, "never came")
 
 
 def clocks(c):
@@ -491,7 +504,7 @@ def program(c):
 
 if __name__ == "__main__":
     c = Chip(sys.argv[1])
-    for p in sys.argv[2:] or "bus run radio play clocks cycles hang bt btclock hci program".split():
+    for p in sys.argv[2:] or "bus run radio rx play clocks cycles hang bt btclock hci program".split():
         print("--", p, flush=True)
         globals()[p](c)
     print("ALL OK" if not bad else "%d FAILED" % bad)
