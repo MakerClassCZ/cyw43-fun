@@ -84,6 +84,11 @@ static uint32_t ones(uint32_t v) {
     return ((v + (v >> 4)) & 0x0f0f0f0f) * 0x01010101u >> 24;
 }
 
+static uint32_t reversed(uint32_t v) {  // __builtin_arm_rbit() begins with GCC 14
+    __asm("rbit %0, %1" : "=r"(v) : "r"(v));
+    return v;
+}
+
 // The turns of the 32 chips that end with chip `last` of a phase, from the signs alone. A chip lies
 // on I or on Q, and the next one on the other. So of two ways to pick a sign one always takes the
 // larger part, whatever the phase of the carrier is: v[0] or v[1] is right
@@ -94,8 +99,8 @@ __attribute__((noinline)) static void quick(uint32_t c, uint32_t phase, uint32_t
         w[k] = word(SIGNS + 4 * ((first + k) & 63) + 2 * c + phase);
     uint64_t i = ((uint64_t)(w[0] & 0xffff) << 32 | w[1] << 16 | (w[2] & 0xffff)) >> s;
     uint64_t q = ((uint64_t)(w[0] >> 16) << 32 | (w[1] & 0xffff0000) | w[2] >> 16) >> s;
-    uint32_t x = __builtin_arm_rbit((uint32_t)(i >> 1) ^ (uint32_t)q);
-    uint32_t y = __builtin_arm_rbit(~((uint32_t)i ^ (uint32_t)(q >> 1)));
+    uint32_t x = reversed((uint32_t)(i >> 1) ^ (uint32_t)q);
+    uint32_t y = reversed(~((uint32_t)i ^ (uint32_t)(q >> 1)));
     v[0] = (x & 0xaaaaaaaa) | (y & 0x55555555);
     v[1] = (y & 0xaaaaaaaa) | (x & 0x55555555);
 }
