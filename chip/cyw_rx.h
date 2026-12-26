@@ -17,7 +17,7 @@
 // An acknowledgement has to begin 10 us after the frame, so before the checksum of a long frame is
 // known. Start it when cyw_rx_there() is true, and turn the amplifiers off if the checksum is wrong
 // (PHY_TX_GAIN_A and _B = 0). At 160 MHz a frame of 1500 bytes is checked in time for that; at
-// 96 MHz it is not.
+// 96 MHz it is not. Encrypted frames do not have this problem, see cyw_ccmp.h.
 #pragma once
 #include "cyw_radio.h"
 
@@ -26,7 +26,7 @@ enum { CYW_RX_FRAME = 44 };  // here the frame begins in the room, 6 bytes befor
 // For frames of up to bytes - CYW_RX_FRAME with their checksum. Let no longer ones go on, their
 // length is in the PLCP header. The room has to be aligned to 16 bytes
 void cyw_rx_start(void *room, uint32_t bytes);
-// From here to cyw_rx_there() nothing can be sent
+// From here to cyw_rx_there() nothing can be sent, except by cyw_ccmp_end()
 void cyw_rx_go_on(void);
 void cyw_rx_end(void);
 bool cyw_rx_there(void);  // all of it is in the room, and the transmitter is free

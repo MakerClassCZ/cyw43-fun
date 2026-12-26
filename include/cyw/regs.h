@@ -158,6 +158,14 @@
 #define   MAC_ANT_B_WIFI_M             0xc0u
 #define   MAC_ANT_B_WIFI_S             6
 #define MAC_CRYPTO               0x180017c0u
+#define   MAC_CRYPTO_WRONG_M           0x8000u
+#define MAC_AES_NUMBER_AT        0x180017c2u
+#define MAC_KEY                  0x180017c4u
+#define MAC_AES_MODE             0x180017c6u
+#define MAC_KEY_AT               0x180017c8u
+#define MAC_AES_CONTROL          0x180017d0u
+#define   MAC_AES_CONTROL_OFDM_M       0x20u
+#define MAC_AES_STATE            0x180017d2u
 #define PHY_RX_ENABLE            0x440u
 #define   PHY_RX_ENABLE_ON_M           0x1u
 #define   PHY_RX_ENABLE_HOLD_M         0x4u

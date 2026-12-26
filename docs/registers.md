@@ -203,7 +203,15 @@ Direct, after `cyw_radio_start()`. Before it the core is in reset and an access 
 | 0x1800169c | `MAC_BACKOFF_CONTROL` | 0 | ON | BACKOFF counts | measured | Pico 2 W |
 | 0x180016b4 | `MAC_ANT_A` | 1:0 | WIFI | with ANT_B: the antenna shared with Bluetooth goes to Wi-Fi. Without it signals are 23 dB weaker | measured | PicoPad |
 | 0x180016b8 | `MAC_ANT_B` | 7:6 | WIFI | see ANT_A | measured | PicoPad |
-| 0x180017c0 | `MAC_CRYPTO` |  |  | the way to the radio (0x100) or from it to the DMA (0x8300, chip/cyw_rx.c): one at a time. WEP, TKIP and AES of 802.11 frames, up to 0x7d6. Works only on data on the way to or from the radio, not from memory to memory; for your data use ROM_AES_ENCRYPT | measured | brcmsmac; PicoPad |
+| 0x180017c0 | `MAC_CRYPTO` |  |  | the way to the radio (0x100) or from it to the DMA (0x8300, chip/cyw_rx.c; chip/cyw_ccmp.c with AES): one at a time. WEP, TKIP and AES of 802.11 frames, up to 0x7d6. Works only on data on the way to or from the radio, not from memory to memory; for your data use ROM_AES_ENCRYPT | measured | brcmsmac; PicoPad |
+| 0x180017c0 | `MAC_CRYPTO` | 15 | WRONG | after a frame that was decrypted: the proof is wrong. Also 0 if the AES never ran, look at AES_STATE | measured | brcmsmac; PicoPad |
+| 0x180017c2 | `MAC_AES_NUMBER_AT` |  |  | where in the frame its number is, in bytes, with the 6 of the PLCP header | measured | PicoPad |
+| 0x180017c4 | `MAC_KEY` |  |  | the key, 8 times 16 bits, one after the other | measured | PicoPad |
+| 0x180017c6 | `MAC_AES_MODE` |  |  | 0x110 for CCMP; the bits are not known | measured | PicoPad |
+| 0x180017c8 | `MAC_KEY_AT` |  |  | place for the next write to KEY, probably; 0 before a key | code | PicoPad |
+| 0x180017d0 | `MAC_AES_CONTROL` |  |  | 0x305 starts, 0x309 and then 0x300 stop it | measured | PicoPad |
+| 0x180017d0 | `MAC_AES_CONTROL` | 5 | OFDM | the frame has 6 to 54 Mb/s; with the wrong value it does not run | measured | PicoPad |
+| 0x180017d2 | `MAC_AES_STATE` |  |  | 0 after a frame that went through; 3 and 0x8000 were seen when it did not run | measured | PicoPad |
 
 ## PHY
 
