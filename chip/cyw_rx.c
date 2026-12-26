@@ -29,6 +29,7 @@ void cyw_rx_start(void *room, uint32_t bytes) {
         REG32(MAC_MEM_DATA) = 0;
     }
     REG16(MAC_RX_LONG) = 2;
+    REG16(MAC_CRYPTO) = TO_AIR;  // also after a frame that did not come
 }
 
 void cyw_rx_go_on(void) {
