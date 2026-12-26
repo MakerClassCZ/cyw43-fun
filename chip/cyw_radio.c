@@ -425,6 +425,11 @@ void cyw_radio_power(int dbm) {
     table(PHY_TAB_TONE, 0, &silence, 1, 32);  // the PHY's own player starts for a moment below
 }
 
+void cyw_radio_power_top(void) {
+    cyw_radio_power(9);
+    phy_m(PHY_TX_DAC, PHY_TX_DAC_GAIN_M, 0);  // the DAC at full swing, the samples not scaled up
+}
+
 void cyw_radio_play_load(uint32_t at, uint32_t n, const uint32_t *samples) {
     memory_on();
     cyw_radio_capture_stop();  // else it writes over them

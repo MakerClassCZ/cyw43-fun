@@ -125,6 +125,9 @@ static inline int cyw_radio_q40(uint32_t w) {
 // About -4 to 10 dBm for samples of CYW_RADIO_FULL. Compared with an ESP32-C5 beside it, on one
 // board. Wi-Fi frames at 54 Mb/s stay clean up to 8
 void cyw_radio_power(int dbm);
+// The strongest setting that keeps Wi-Fi frames at 54 Mb/s clean: cyw_radio_power(9) with the
+// attenuator of the DAC off. cyw_radio_power(10) scales the samples up until they clip
+void cyw_radio_power_top(void);
 
 enum { CYW_RADIO_FULL = 950 };  // length of the vector I, Q
 
