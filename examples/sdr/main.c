@@ -1,5 +1,5 @@
 // Pico W as a receiver for SDR programs: an unbroken stream of 250 000 samples a second over USB,
-// 2391 to 2500 MHz. On the PC runs rtl_tcp.py. The chip gives 1 MS/s, see tuner.c. Core 1 turns the
+// 2301 to 2860 MHz. On the PC runs rtl_tcp.py. The chip gives 1 MS/s, see tuner.c. Core 1 turns the
 // rest of the frequency away, filters, and keeps every 4th sample. Core 0 moves the data.
 //
 // Lines from the PC: F hertz, G gain 0 to 7 (3 dB each), S = stop, ? = state. To the PC: packets of
@@ -128,8 +128,8 @@ static void command(const char *line) {
     uint32_t v = strtoul(line + 1, NULL, 10);
     switch (line[0]) {
     case 'F':
-        if (v < 2391000000u || v > 2500000000u) {
-            say("2391 to 2500 MHz");
+        if (v < 2301000000u || v > 2860000000u) {
+            say("2301 to 2860 MHz");
             return;
         }
         hz = v;

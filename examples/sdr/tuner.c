@@ -51,7 +51,7 @@ __attribute__((noinline)) static void tune_down(uint32_t from, uint8_t *to) {
     }
 }
 
-CYW_CALL(int, listen, uint32_t mhz, uint32_t gain) {  // 2391 to 2500; gain 0 to 7, 3 dB each
+CYW_CALL(int, listen, uint32_t mhz, uint32_t gain) {  // 2301 to 2860; gain 0 to 7, 3 dB each
     on = going = false;
     int e = cyw_radio_tune(mhz - 1);
     if (e < 0)

@@ -92,10 +92,10 @@ def commands(client, lines, closed):  # what the program wants, as lines for the
                 what, v = struct.unpack(">BI", d[:5])
                 d = d[5:]
                 if what == 1:
-                    if 2391000000 <= v <= 2500000000:
+                    if 2301000000 <= v <= 2860000000:
                         lines.put("F %d" % v)
                     else:
-                        print("%.3f MHz is outside 2391 to 2500" % (v / 1e6), flush=True)
+                        print("%.3f MHz is outside 2301 to 2860" % (v / 1e6), flush=True)
                 elif what == 2 and v != RATE:
                     print(
                         "the program wants %d samples a second, it gets %d" % (v, RATE), flush=True
