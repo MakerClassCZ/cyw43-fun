@@ -12,8 +12,11 @@ bool cyw_rom_ok(void);
 // CYW_E_ROM or CYW_E_RADIO.
 int cyw_radio_start(void);
 
-// Returns the oscillator lock time in us, or CYW_E_TUNE. Reception was tested from 2390 to 2500
-// MHz.
+// Tunes the receiver. Returns the oscillator lock time in us, or CYW_E_TUNE.
+// The limits of the oscillator differ per board: 2295 to 2886 MHz on a PicoPad, 2257 to 2861 MHz on
+// a Pico W. Reception of signals was tested only from 2390 to 2500 MHz; the antenna and the input
+// stage are made for 2.4 GHz.
+enum { CYW_RADIO_MHZ_MIN = 2300, CYW_RADIO_MHZ_MAX = 2860 };
 int cyw_radio_tune(uint32_t mhz);
 
 enum { CYW_RADIO_GAIN_MAX = 32 };  // 3 dB per step, about -8 to 88 dB

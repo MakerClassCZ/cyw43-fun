@@ -73,6 +73,13 @@ def run(c):
     ok("beat grows", c.box()["beat"] > b["beat"], b["mhz"], "MHz")
 
 
+def tunes(c, mhz):
+    try:
+        return c.tune(mhz) >= 0
+    except CywError:
+        return False
+
+
 def radio(c):
     c.up(96)
     print("     ROM hash 0x%08x" % c.rom_hash())
@@ -82,6 +89,11 @@ def radio(c):
     ok("radio start", True, "%.1f ms" % ((time.time() - t) * 1000))
     e = [f for f in range(2390, 2501, 5) if c.tune(f) < 0]
     ok("tune 2390 to 2500", not e, e)
+    e = [f for f in range(2300, 2861, 2) if not tunes(c, f)]
+    ok("tune 2300 to 2860", not e, e)
+    e = [f for f in (1000, 1600, 1740, 1860, 2100, 2220, 2920, 3040, 3180, 3400) if tunes(c, f)]
+    ok("an error outside of the range", not e, e)
+    c.tune(2500)
     ok(
         "field by name",
         c.get("RADIO_LO_STATUS.LOCKED") == 1 and c.lo("RADIO_LO_MHZ") == 2500,

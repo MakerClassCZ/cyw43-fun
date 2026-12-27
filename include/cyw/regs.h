@@ -320,6 +320,7 @@
 #define   PHY_GAIN_DIG_MANUAL_M        0x1u
 #define   PHY_GAIN_DIG_STEP_M          0x3c0u
 #define   PHY_GAIN_DIG_STEP_S          6
+#define   PHY_GAIN_DIG_DRIFT_M         0x400u
 #define PHY_RATE_FRACTION        0x9adu
 #define PHY_RATE                 0x9aeu
 #define   PHY_RATE_WHOLE_M             0x3ffu
@@ -341,6 +342,9 @@
 #define RADIO_LO_MHZ             0x55u
 #define RADIO_LO_STATUS          0x65u
 #define   RADIO_LO_STATUS_LOCKED_M     0x1u
+#define   RADIO_LO_STATUS_RESULT_M     0xfu
+#define   RADIO_LO_STATUS_RESULT_S     0
+#define RADIO_VCO_CODE           0x66u
 #define RADIO_LOWPASS            0x72u
 #define RADIO_VCO_CAL            0x8au
 #define   RADIO_VCO_CAL_ON_M           0x100u

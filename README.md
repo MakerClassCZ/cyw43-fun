@@ -301,7 +301,7 @@ cyw_add_program(chip SOURCES chip.c WIFI STACK 9000 LIBRARIES chip_lwip)
 
 **Receiving**
 
-- Tuning from 2390 to 2500 MHz, manual or automatic gain, and a narrow filter for signals up to about 2 MHz wide.
+- Tuning from 2300 to 2860 MHz; reception of signals was tested only from 2390 to 2500 MHz. Manual or automatic gain, and a narrow filter for signals up to about 2 MHz wide.
 - `cyw_radio_capture()` records 410 us at 20 MS/s and can stop on an event such as the start of a Wi-Fi frame.
 - `cyw_radio_listen()` writes samples continuously at 40 MS/s into a 205 us ring buffer. The Wi-Fi CPU can read only part of them, even at 160 MHz.
 - `cyw_radio_dbm()` returns the signal strength with the narrow filter, from -100 to about -60 dBm. The scale is derived from receiver noise, not a calibrated source: absolute values can be off by 5 dB, differences were accurate within 1 dB.

@@ -149,6 +149,15 @@ int cyw_radio_start(void) {
     return 0;
 }
 
+// LOCKED reads 1 at any frequency, even far outside the range. The result of the calibration tells
+// more: 5 = good. Between 2766 and 2860 MHz it sometimes reads 3 or 15 although the frequency is
+// right; a real failure ends with the first or the last capacitor code.
+static bool on_frequency(uint32_t f) {
+    uint32_t code = radio_r(RADIO_VCO_CODE);
+    return (radio_r(RADIO_LO_STATUS) & RADIO_LO_STATUS_RESULT_M) == 5 ||
+           (f >= CYW_RADIO_MHZ_MIN && f <= CYW_RADIO_MHZ_MAX && code > 0 && code < 4088);
+}
+
 int cyw_radio_tune(uint32_t f) {
     tuned = f;
     // radio register of each column of the table, from column 2 on
@@ -160,8 +169,9 @@ int cyw_radio_tune(uint32_t f) {
     if (k > 12)
         k = 12;
     const uint16_t *row = cyw_chan_tab[k];  // the nearest channel, only the divider differs
-    uint32_t div = ((uint32_t)row[0x14] << 16 | row[0x15]) +
-                   (int32_t)(f - row[1]) * 21028;  // 2^20 / 49.8667 per MHz
+    int32_t d = f - row[1];
+    uint32_t div = ((uint32_t)row[0x14] << 16 | row[0x15]) + d * 21028 -
+                   d * 76 / 187;  // 2^20 / 49.8667 = 21028 - 76 / 187 per MHz
     for (int i = 0; i < 31; i++)
         radio_w(col[i], col[i] == RADIO_LO_MHZ  ? f
                         : col[i] == RADIO_LO_HI ? div >> 16
@@ -207,8 +217,10 @@ int cyw_radio_tune(uint32_t f) {
     phy_w(PHY_RATIO_1280, 1280 / g / d5);
     phy_w(PHY_RATE, 0x1800 | f / 5);
     phy_w(PHY_RATE_FRACTION, (f % 5 * 65536 + 2) / 5);
+    // Above 2560 MHz this correction adds half a sample per period instead, up to 1.5 %
+    phy_m(PHY_GAIN_DIG, PHY_GAIN_DIG_DRIFT_M, f > 2560 ? 0 : PHY_GAIN_DIG_DRIFT_M);
     cyw_wait_us(60);
-    return n < 100 ? n * 10 + 10 : CYW_E_TUNE;
+    return n < 100 && on_frequency(f) ? n * 10 + 10 : CYW_E_TUNE;
 }
 
 // The chip's own gain table (ROM 0x8902b0, 0x8903e0): switch, LNA1, LNA2, gm, TIA, digital; 4 bits

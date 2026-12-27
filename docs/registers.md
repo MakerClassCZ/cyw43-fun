@@ -310,6 +310,7 @@ Accessible only on the chip with `phy_r()`, `phy_w()` and `phy_m()`. The host ne
 | 0x9a5 | `PHY_TABLE_ACCESS` | 1 | ON | set during accesses to PHY tables. If it stays set, the transmitter often does not start and capture source 1 runs at twice the rate | measured | PicoPad; rom 0x8721cc, 0x874960 |
 | 0x9ac | `PHY_GAIN_DIG` | 0 | MANUAL | use STEP | measured | PicoPad; rom 0x872534 |
 | 0x9ac | `PHY_GAIN_DIG` | 9:6 | STEP | digital gain; 3 dB per step | measured | PicoPad; rom 0x872484 |
+| 0x9ac | `PHY_GAIN_DIG` | 10 | DRIFT | drift correction of the sample rate converter, period in RATIO_1280. Wrong above 2560 MHz, cyw_radio_tune() disables it there | measured | PicoPad |
 | 0x9ad | `PHY_RATE_FRACTION` |  |  | fractional part of f / 5, 16 bits | measured | PicoPad; rom 0x8723e0 |
 | 0x9ae | `PHY_RATE` | 9:0 | WHOLE | f / 5. Sets the sample rate: 1 to 1.5 times this value gives 20 to 13.3 MS/s, higher values corrupt the data | measured | PicoPad; rom 0x8723e0 |
 | 0x9b1 | `PHY_RATIO_1280` | 12:0 | VALUE | 1280 / gcd(1280, f) | measured | PicoPad channels 1-11; rom 0x8723e0 |
@@ -326,11 +327,13 @@ Accessible only on the chip with `radio_r()`, `radio_w()` and `radio_m()`.
 |---|---|---|---|---|---|---|
 | 0x3d | `RADIO_TUNE_A` | 12 | MANUAL | cleared while tuning | measured | PicoPad |
 | 0x42 | `RADIO_VCO_CONTROL` |  |  | steps of the oscillator calibration, see cyw_radio_tune() | measured | PicoPad; rom 0x8720a4 |
-| 0x4e | `RADIO_LO_HI` |  |  | oscillator divider, 2^20 / 49.8667 per MHz, bits 31:16 | measured | PicoPad 2300-2600 MHz locks; rom 0x8714e4 |
+| 0x4e | `RADIO_LO_HI` |  |  | oscillator divider, 2^20 / 49.8667 per MHz, bits 31:16 | measured | PicoPad 2295-2886 MHz and Pico W 2257-2861 MHz; rom 0x8714e4 |
 | 0x4f | `RADIO_LO_LO` |  |  | bits 15:0 | measured | PicoPad; rom 0x8714e4 |
 | 0x51 | `RADIO_VCO_RESET` | 0 | RUN | write 0, then 1 before the calibration | measured | PicoPad; rom 0x8720a4 |
 | 0x55 | `RADIO_LO_MHZ` |  |  | frequency in MHz | measured | PicoPad |
-| 0x65 | `RADIO_LO_STATUS` | 0 | LOCKED | the oscillator is locked | measured | PicoPad; rom 0x8714e4 |
+| 0x65 | `RADIO_LO_STATUS` | 0 | LOCKED | reads 1 also outside the tuning range, see RESULT | measured | PicoPad; rom 0x8714e4 |
+| 0x65 | `RADIO_LO_STATUS` | 3:0 | RESULT | calibration: 5 good, 3 frequency too low, 15 too high; 3 and 15 also appear at some good frequencies above 2765 MHz | measured | PicoPad and Pico W |
+| 0x66 | `RADIO_VCO_CODE` |  |  | capacitor code found by the calibration, 4088 at the lowest frequency, 0 at the highest | measured | PicoPad and Pico W |
 | 0x72 | `RADIO_LOWPASS` |  |  | analog low-pass filter of the transmitter, 0x72 to 0x77. Does not affect the receiver | measured | PicoPad; rom 0x8719a8 |
 | 0x8a | `RADIO_VCO_CAL` | 8 | ON | oscillator calibration | measured | PicoPad; rom 0x8720a4 |
 | 0x91 | `RADIO_RC_CAL` | 0 | DONE | RC calibration finished | code | rom 0x871b28 |
