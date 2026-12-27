@@ -65,7 +65,7 @@ Add to `..._WRAP`, for example `CM3_WRAP + AI_RESETCTRL`.
 | address | name | bits | field | description | confidence | source |
 |---|---|---|---|---|---|---|
 | 0x408 | `AI_IOCTRL` | 0 | CLOCK | core clock on | public | cyw43-driver |
-| 0x408 | `AI_IOCTRL` | 1 | FORCE | clock forced on for the whole core | public | cyw43-driver |
+| 0x408 | `AI_IOCTRL` | 1 | FORCE | clock forced on for the whole core; in the MAC core, POWER and RX_STATE of the PHY need it | public | cyw43-driver; Pico W |
 | 0x408 | `AI_IOCTRL` | 2 | PHY_CLOCK | MAC core only: PHY clock on | code | rom 0x84f11c |
 | 0x408 | `AI_IOCTRL` | 3 | PHY_RESET | MAC core only: PHY held in reset | code | rom 0x84f11c, 0x84e5b8 |
 | 0x408 | `AI_IOCTRL` | 7:6 | WIDTH | MAC core only: channel width, 0 = 10, 1 = 20, 2 = 40 MHz | code | rom 0x84d178 |
@@ -233,6 +233,11 @@ Accessible only on the chip with `phy_r()`, `phy_w()` and `phy_m()`. The host ne
 | 0x487 | `PHY_POWER_II_HI` |  |  | sum of I*I; a result | measured | PicoPad; rom 0x872e5c |
 | 0x488 | `PHY_POWER_QQ_LO` |  |  | sum of Q*Q; a result | measured | PicoPad; rom 0x872e5c |
 | 0xa9a | `PHY_POWER_QQ_HI` |  |  | sum of Q*Q; a result | measured | PicoPad; rom 0x872e5c |
+| 0x5b1 | `PHY_RX_STATE` | 1 | BUSY | channel busy: energy above ENERGY_ON or a frame recognized. Up to date only with AI_IOCTRL.FORCE. Do not write this register, the bus can stop | measured | Pico W |
+| 0x5b1 | `PHY_RX_STATE` | 4 | ENERGY | energy above ENERGY_ON; drops for about 4 us every 16 us even during a steady signal | measured | Pico W |
+| 0x787 | `PHY_ENERGY_ON` | 15:8 | DBM | the channel is busy above this level, signed; only with automatic gain. 0xbb = -69 after the start | measured | Pico W |
+| 0x432 | `PHY_ENERGY_OFF` | 15:8 | DBM | the channel is free again below this level, signed. 0xb5 = -75 after the start | measured | Pico W |
+| 0x788 | `PHY_ENERGY` | 7 | BUSY | energy alone makes the channel busy and delays transmissions; on after the start | measured | Pico W |
 | 0x439 | `PHY_TX_DAC` | 10:7 | GAIN | DAC attenuator in bits 9:7: 7 = maximum, 0 = 4 dB more output; bit 10 has no effect | measured | Pico W; rom 0x873514 |
 | 0x43a | `PHY_TX_MANUAL` | 6 | DAC | use TX_DAC | code | rom 0x873514 |
 | 0x49c | `PHY_PLAYER` | 0 | ON | 1 during sample playback; the transmitter stays on until it is 0. A write takes effect only with the next PHY access | measured | PicoPad, Pico 2 W; rom 0x86ea6c, list 0x89dc12 |
@@ -310,7 +315,7 @@ Accessible only on the chip with `phy_r()`, `phy_w()` and `phy_m()`. The host ne
 | 0x9d3 | `PHY_NARROW` |  |  | bits 11 and 12: possibly a narrow-band interference filter | guess | rom 0x872a24 |
 | 0x9de | `PHY_IQ_FIX_A` |  |  | I/Q imbalance correction; 0 = off | code | rom 0x872e00 |
 | 0x9df | `PHY_IQ_FIX_B` |  |  | I/Q imbalance correction; 0 = off | code | rom 0x872e00 |
-| 0xa57 | `PHY_BUSY_LEVEL` |  |  | channel busy threshold | code | rom 0x86f8c0 |
+| 0xa57 | `PHY_DETECT_LEVEL` |  |  | detection threshold for frame starts; does not change the level of RX_STATE.BUSY | code | rom 0x86f8c0 |
 
 ## Radio 20692
 

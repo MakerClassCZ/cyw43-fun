@@ -59,8 +59,25 @@ void cyw_radio_zero(void);
 // seconds after power-up.
 int cyw_radio_temperature(void);
 // Current signal level: 16 * mean of I*I + Q*Q over count samples (up to 65535). 0 = below the
-// resolution; use more gain or more samples.
+// resolution; use more gain or more samples. Takes count / 20 us, the CPU waits.
 uint32_t cyw_radio_level(uint32_t count);
+
+// Channel busy check, for example before transmitting: cyw_radio_busy() returns true while a signal
+// is stronger than `dbm` or the receiver recognizes a Wi-Fi frame. Works only with
+// cyw_radio_gain_auto(), which is the default. Call cyw_radio_busy_level() first, after each
+// cyw_radio_start().
+// Useful levels are -90 and higher; receiver noise is at about -97. The scale is that of the signal
+// strength reported for received frames, not calibrated. Tested with signals from -90 to -63 dBm.
+// Measured on a Pico W: true about 7 us after a signal starts, 200 us bursts lasted 197 us, about 2%
+// true readings at 2490 MHz without a signal. Non-Wi-Fi signals below the level can also return
+// true, in about half of the readings, because the receiver searches them for a frame.
+// The level also applies to transmissions that wait for a free channel (MAC_BACKOFF and
+// MAC_TX_CONTROL_LISTEN_M): at -105 dBm no frame was sent. The default is -69.
+void cyw_radio_busy_level(int dbm);
+
+static inline bool cyw_radio_busy(void) {
+    return phy_r(PHY_RX_STATE) & PHY_RX_STATE_BUSY_M;
+}
 
 // Switches the shared antenna between Wi-Fi and Bluetooth. cyw_radio_start() selects Wi-Fi;
 // Bluetooth can then still receive, but its transmissions do not get out. With the antenna on

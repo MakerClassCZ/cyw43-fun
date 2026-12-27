@@ -327,19 +327,31 @@ void cyw_radio_gain_auto(void) {
 }
 
 uint32_t cyw_radio_level(uint32_t count) {
+    // Without the forced clock the measurement only advances during register accesses
+    uint32_t clock = REG32(MAC_WRAP + AI_IOCTRL);
+    REG32(MAC_WRAP + AI_IOCTRL) = clock | AI_IOCTRL_FORCE_M;
     phy_m(PHY_CLOCKS, 0x120, 0x120);
     phy_w(PHY_POWER_COUNT, count);
     phy_m(PHY_POWER_WAIT, 0xff, 0x20);
     phy_m(PHY_POWER, 2, 0);
     phy_m(PHY_POWER, 1, 1);
-    for (uint32_t i = 0; phy_r(PHY_POWER) & 1; i++) {
-        if (i > count / 8 + 100)
-            return 0;
+    uint32_t level = 0, i = 0;
+    while (phy_r(PHY_POWER) & 1 && ++i < count / 8 + 100)
         cyw_wait_us(1);
+    if (!(phy_r(PHY_POWER) & 1)) {
+        uint32_t a = phy_r(PHY_POWER_II_HI) << 16 | phy_r(PHY_POWER_II_LO),
+                 b = phy_r(PHY_POWER_QQ_HI) << 16 | phy_r(PHY_POWER_QQ_LO);
+        level = ((uint64_t)a + b) * 16 / count;
     }
-    uint32_t a = phy_r(PHY_POWER_II_HI) << 16 | phy_r(PHY_POWER_II_LO),
-             b = phy_r(PHY_POWER_QQ_HI) << 16 | phy_r(PHY_POWER_QQ_LO);
-    return ((uint64_t)a + b) * 16 / count;
+    REG32(MAC_WRAP + AI_IOCTRL) = clock;
+    return level;
+}
+
+void cyw_radio_busy_level(int dbm) {
+    REG32(MAC_WRAP + AI_IOCTRL) |= AI_IOCTRL_FORCE_M;  // else the state is updated late
+    // The same level for the end: at -94 and below, noise keeps the channel busy
+    phy_m(PHY_ENERGY_OFF, PHY_ENERGY_OFF_DBM_M, (dbm & 255) << PHY_ENERGY_OFF_DBM_S);
+    phy_m(PHY_ENERGY_ON, PHY_ENERGY_ON_DBM_M, (dbm & 255) << PHY_ENERGY_ON_DBM_S);
 }
 
 static void memory_on(void) {  // the memory of the samples gets its clocks

@@ -301,6 +301,8 @@ cyw_add_program(chip SOURCES chip.c WIFI STACK 9000 LIBRARIES chip_lwip)
 - `cyw_radio_capture()` records 410 us at 20 MS/s and can stop on an event such as the start of a Wi-Fi frame.
 - `cyw_radio_listen()` writes samples continuously at 40 MS/s into a 205 us ring buffer. The Wi-Fi CPU can read only part of them, even at 160 MHz.
 - `cyw_radio_dbm()` returns the signal strength with the narrow filter, from -100 to about -60 dBm. The scale is derived from receiver noise, not a calibrated source: absolute values can be off by 5 dB, differences were accurate within 1 dB.
+- `cyw_radio_level()` measures the received power in hardware, over up to 65535 samples at 20 MS/s. Useful for comparing channels.
+- `cyw_radio_busy()` returns true while the channel is busy: a signal above the level set with `cyw_radio_busy_level()`, or a Wi-Fi frame. It reacts about 7 us after a signal starts (measured on one Pico W). The level also decides when Wi-Fi frames wait for a free channel.
 - `cyw_radio_zero()` removes the DC offset in 2 ms. The offset changes with every start, gain and frequency; at high gain it can reach half of the range and hide weak frames. Call it after `cyw_radio_listen()` and after each gain or frequency change.
 - `cyw_radio_iq_fix()` corrects I/Q imbalance. It improves image rejection from 38–40 dB to at least 50 dB with a pair of values found for each board (measured on two boards). Useful for recordings and spectra, not needed for decoding frames.
 - The narrow filter mode always uses full input gain; gain steps only scale the output. A strong nearby transmitter overloads it at any setting, for example 0 dBm from an adjacent board.

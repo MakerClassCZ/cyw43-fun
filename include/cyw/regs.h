@@ -187,6 +187,17 @@
 #define PHY_POWER_II_HI          0x487u
 #define PHY_POWER_QQ_LO          0x488u
 #define PHY_POWER_QQ_HI          0xa9au
+#define PHY_RX_STATE             0x5b1u
+#define   PHY_RX_STATE_BUSY_M          0x2u
+#define   PHY_RX_STATE_ENERGY_M        0x10u
+#define PHY_ENERGY_ON            0x787u
+#define   PHY_ENERGY_ON_DBM_M          0xff00u
+#define   PHY_ENERGY_ON_DBM_S          8
+#define PHY_ENERGY_OFF           0x432u
+#define   PHY_ENERGY_OFF_DBM_M         0xff00u
+#define   PHY_ENERGY_OFF_DBM_S         8
+#define PHY_ENERGY               0x788u
+#define   PHY_ENERGY_BUSY_M            0x80u
 #define PHY_TX_DAC               0x439u
 #define   PHY_TX_DAC_GAIN_M            0x780u
 #define   PHY_TX_DAC_GAIN_S            7
@@ -318,7 +329,7 @@
 #define PHY_NARROW               0x9d3u
 #define PHY_IQ_FIX_A             0x9deu
 #define PHY_IQ_FIX_B             0x9dfu
-#define PHY_BUSY_LEVEL           0xa57u
+#define PHY_DETECT_LEVEL         0xa57u
 #define RADIO_TUNE_A             0x3du
 #define   RADIO_TUNE_A_MANUAL_M        0x1000u
 #define RADIO_VCO_CONTROL        0x42u

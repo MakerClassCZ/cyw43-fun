@@ -96,6 +96,11 @@ def radio(c):
         p.append(10 * np.log10(np.median([c.power() for _ in range(15)]) + 1e-9))
     s = np.diff(p[1:]) / 2
     ok("gain 3 dB a step", all(2.2 < x < 3.8 for x in s), [round(float(x), 1) for x in p])
+    x = [c.power(20000) for _ in range(10)]
+    ok("power meter ends in time", min(x) > 0, [round(float(i), 1) for i in x])
+    c.gain(None)
+    x = [c.busy(-110), c.busy(-30)]
+    ok("busy channel by level", x[0] > 0.9 and x[1] < 0.5, x)
     c.gain(24)
     x = [c.capture() for _ in range(3)]
     ok(

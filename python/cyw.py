@@ -693,6 +693,13 @@ class Chip:
     def power(c, n=4096):
         return c._mon(POWER, n) / 16
 
+    def busy(c, dbm=-85, n=1000):  # share of n reads with a busy channel, see cyw_radio_busy_level()
+        clock = REG["MAC_WRAP"] + REG["AI_IOCTRL"]
+        c.ops([(W32, clock, c.chip_r32(clock) | 2)])
+        for r in ("PHY_ENERGY_OFF", "PHY_ENERGY_ON"):
+            c.phy(r, (dbm & 255) << 8, 0xFF00)
+        return sum(v >> 1 & 1 for v in c.ops([(PHY_R, "PHY_RX_STATE", 0)] * n)) / n
+
     def capture(
         c, event=0, after=4096, timeout=0.05
     ):  # numpy array, oldest first; None = the event did not come
