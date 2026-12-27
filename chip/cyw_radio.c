@@ -112,6 +112,10 @@ int cyw_radio_start(void) {
         cyw_wait_us(10);
     NEED(3, i < 1000);
     NEED(4, (REG16(MAC_PHY_VERSION) >> 8 & 15) == 12);
+    // Rate of the MAC timers and slots; the reset value is for 88 MHz
+    uint32_t step = ((1u << 26) + CYW_BOX->mhz / 2) / CYW_BOX->mhz;
+    REG16(MAC_TIME_STEP_LO) = step;
+    REG16(MAC_TIME_STEP_HI) = step >> 16;
 
     CYW_ROM(ROM_PHY_PULSE, PH);
     CYW_ROM(ROM_PHY_PRE, PH);

@@ -192,7 +192,7 @@ Direct access after `cyw_radio_start()`. Before that the core is in reset, and a
 | 0x18001568 | `MAC_TX_MOVE` |  |  | write 0, then 0x826 to pass the frame at TX_FROM to the transmitter. Requires CAPTURE.ON_A = 1; cyw_radio_capture_stop() clears it | measured | PicoPad; Pico 2 W |
 | 0x1800156a | `MAC_TX_BYTES` |  |  | frame length including the PLCP header | measured | PicoPad; Pico 2 W |
 | 0x18001600 | `MAC_TIME_CONTROL` | 15 | ON | enables counting of TIME_LO | measured | Pico 2 W |
-| 0x1800162e | `MAC_TIME_STEP_LO` |  |  | 2^26 / Wi-Fi CPU clock in MHz, lower 16 bits. After cyw_radio_start() it is set for 88 MHz | measured | Pico 2 W |
+| 0x1800162e | `MAC_TIME_STEP_LO` |  |  | 2^26 / Wi-Fi CPU clock in MHz, lower 16 bits. Sets the rate of the MAC timers and the slot length. The reset value is for 88 MHz; cyw_radio_start() writes the right one | measured | Pico 2 W; Pico W |
 | 0x18001630 | `MAC_TIME_STEP_HI` |  |  | upper bits | measured | Pico 2 W |
 | 0x18001684 | `MAC_SLOT` |  |  | 510 + slot length in us; 20 after cyw_radio_start() | measured | Pico 2 W |
 | 0x18001688 | `MAC_IFS_CONTROL` |  |  | 0x0f07 = the MAC enforces interframe spacing and updates IFS_IDLE. 0 after cyw_radio_start() | measured | PicoPad |
