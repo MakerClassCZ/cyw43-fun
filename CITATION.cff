@@ -6,6 +6,7 @@ abstract: "A small SDK for running custom code on the processors of the CYW43439
 authors:
   - given-names: Vladimír
     family-names: Smitka
+    orcid: "https://orcid.org/0009-0005-9657-4723"
 version: 0.1.0
 license: MIT
 repository-code: "https://github.com/MakerClassCZ/cyw43-fun"
