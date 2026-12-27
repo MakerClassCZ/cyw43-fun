@@ -96,7 +96,8 @@ static bool on_air(uint32_t us) {  // false = it did not get there in this time
     while (!(REG16(MAC_TX_STATUS) & MAC_TX_STATUS_ON_AIR_M))
         if (cyw_time_us() - t > us) {
             REG16(MAC_TX_CONTROL) = 0;
-            return false;
+            if (!(REG16(MAC_TX_STATUS) & MAC_TX_STATUS_ON_AIR_M))
+                return false;
         }
     while (REG16(MAC_TX_STATUS) & MAC_TX_STATUS_ON_AIR_M && cyw_time_us() - t < us + 15000) {
     }
@@ -288,6 +289,8 @@ CYW_CALL(int, start, const uint8_t address[6], int dbm) {
     REG16(MAC_RX_EXPECT) = 0;
     REG16(MAC_TX_AUX) = 0xc0;
     REG16(MAC_IFS_CONTROL) = 0x0f07;
+    REG16(MAC_EIFS) = 42 * 8;  // 50 us between frames
+    REG16(MAC_BACKOFF_CONTROL) = MAC_BACKOFF_CONTROL_ON_M;
     cyw_radio_power(dbm);
     e = tune(1);
     runs = !e;
@@ -319,19 +322,24 @@ CYW_CALL(int, send, const uint8_t f[WMAC_MOST], uint32_t bytes, uint32_t fast) {
         rate_t r = !fast || k > 6 ? rate_1 : k > 4 ? rate_6 : rate_24;
         if (k == 2)
             p[7] |= AGAIN;
-        // The channel has to be free for 3 slots and some more, so that not all begin at once
-        uint32_t slots = 3 + (cyw_cycles() >> 3 & 15), t = cyw_time_us();
-        do
-            hear();
-        while ((REG16(MAC_IFS_IDLE) & MAC_IFS_IDLE_BUSY_M || REG16(MAC_IFS_IDLE) < slots) &&
-               cyw_time_us() - t < 50000);
-        if (hidden)
-            cyw_ccmp_send(aes_key, r.ofdm);
-        load(FRAME_AT, w, bytes, hidden ? PROOF : 0, r);
-        REG16(MAC_TX_CONTROL) = ANSWER | MAC_TX_CONTROL_LISTEN_M;
-        bool out = on_air(50000);
-        if (hidden)
-            cyw_ccmp_stop();
+        // A random number of free slots, so that two devices do not start at once; twice the range
+        // after each failure. If the channel gets busy after that, wait again: LISTEN alone would
+        // send right after the other frame, on top of its acknowledgement
+        uint32_t range = 16u << (k < 6 ? k - 1 : 5), t = cyw_time_us();
+        bool out;
+        do {
+            REG16(MAC_BACKOFF) = cyw_cycles() >> 3 & (range - 1);
+            do
+                hear();
+            while (REG16(MAC_BACKOFF) && cyw_time_us() - t < 50000);
+            if (hidden)
+                cyw_ccmp_send(aes_key, r.ofdm);
+            load(FRAME_AT, w, bytes, hidden ? PROOF : 0, r);
+            REG16(MAC_TX_CONTROL) = ANSWER | MAC_TX_CONTROL_LISTEN_M;
+            out = on_air(20);
+            if (hidden)
+                cyw_ccmp_stop();
+        } while (!out && cyw_time_us() - t < 50000);
         if (!out)
             continue;
         if (f[4] & 1)

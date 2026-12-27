@@ -1,6 +1,6 @@
 # ESP-NOW without vendor firmware
 
-ESP-NOW with neither the vendor firmware nor its microcode. `wlan.c` implements the Wi-Fi part: it receives frames at 1 to 54 Mb/s, acknowledges them after 10 us, waits for a free channel, transmits at 1 Mb/s and retries.
+ESP-NOW with neither the vendor firmware nor its microcode. `wlan.c` implements the Wi-Fi part: it receives frames at 1 to 54 Mb/s, acknowledges them after 10 us, waits for a free channel with random backoff, transmits at 1 Mb/s and retries.
 
 Encryption with the ESP-NOW PMK and LMK is optional. The remaining chip memory is free for your code, and no overclocking is needed.
 
@@ -11,6 +11,8 @@ It cannot run alongside normal Wi-Fi (use `examples/espnow` for that) and has no
 Copy `wlan.c`, `frame.h`, `espnow.c` and `bare.h` from this folder and `espnow.h` from `examples/espnow`. `wlan.c` passes only ESP-NOW frames up to 320 bytes to the Pico. For other Wi-Fi frames, up to 1552 bytes, start from `examples/wifi_bare/wmac.c`.
 
 ## Test results
+
+Random backoff was added after the measurements listed below. Two Pico W boards sending to each other at full speed lost no message (589 of 589) and 5 to 7% of transmissions had to be repeated. Before, up to 22 of 23 messages of one board were lost. A single sender is about 15% slower.
 
 Pico W and Pico 2 W on channel 6, against ESP-NOW from ESP-IDF on an ESP32-C6 and against each other:
 

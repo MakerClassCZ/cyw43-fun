@@ -177,7 +177,7 @@ Direct access after `cyw_radio_start()`. Before that the core is in reset, and a
 | 0x180014f0 | `MAC_PHY_PLL` | 6 | CAPTURE | set during a capture | measured | PicoPad |
 | 0x180014f0 | `MAC_PHY_PLL` | 13 | ON | the PLL is running | measured | PicoPad; rom 0x84e600 |
 | 0x18001500 | `MAC_TX_CONTROL` | 0 | START | transmits the frame selected by TX_MOVE. If written while a frame is being received, transmission starts 10 us after its end, as needed for an acknowledgement. Requires IFS_CONTROL | measured | PicoPad |
-| 0x18001500 | `MAC_TX_CONTROL` | 4 | LISTEN | with START: waits until the channel is free | measured | PicoPad |
+| 0x18001500 | `MAC_TX_CONTROL` | 4 | LISTEN | with START: waits until the channel is free and BACKOFF is 0. With BACKOFF 0 there is no spacing: the transmission starts right after the end of the other one, where its acknowledgement belongs | measured | PicoPad; Pico W |
 | 0x18001500 | `MAC_TX_CONTROL` | 14 | CHECKSUM | with START: appends the 4-byte checksum to the frame | measured | PicoPad |
 | 0x18001502 | `MAC_TX_AUX` |  |  | must be 0xc0; otherwise nothing is transmitted although ON_AIR is set. 0 after reset | measured | PicoPad |
 | 0x1800150c | `MAC_TX_RATE` |  |  | 0x40 = 1 to 11 Mb/s, 0x41 = OFDM; the data rate is set in the PLCP header | measured | PicoPad; Pico 2 W |
@@ -195,10 +195,11 @@ Direct access after `cyw_radio_start()`. Before that the core is in reset, and a
 | 0x1800162e | `MAC_TIME_STEP_LO` |  |  | 2^26 / Wi-Fi CPU clock in MHz, lower 16 bits. Sets the rate of the MAC timers and the slot length. The reset value is for 88 MHz; cyw_radio_start() writes the right one | measured | Pico 2 W; Pico W |
 | 0x18001630 | `MAC_TIME_STEP_HI` |  |  | upper bits | measured | Pico 2 W |
 | 0x18001684 | `MAC_SLOT` |  |  | 510 + slot length in us; 20 after cyw_radio_start() | measured | Pico 2 W |
+| 0x18001686 | `MAC_EIFS` |  |  | in 1/8 us: how long BACKOFF waits after a received frame, plus about 8 us. 0xb45 = 361 us after cyw_radio_start(), the spacing after a damaged frame; the MAC uses it after every frame here | measured | Pico W |
 | 0x18001688 | `MAC_IFS_CONTROL` |  |  | 0x0f07 = the MAC enforces interframe spacing and updates IFS_IDLE. 0 after cyw_radio_start() | measured | PicoPad |
 | 0x1800168a | `MAC_BACKOFF` |  |  | counts down to 0 by one per slot while the channel is free. TX_CONTROL.START waits for 0 only with LISTEN. Requires IFS_CONTROL and BACKOFF_CONTROL | measured | Pico 2 W |
-| 0x1800168c | `MAC_IFS_IDLE` | 14:0 | SLOTS | number of slots since the channel became free | measured | PicoPad |
-| 0x1800168c | `MAC_IFS_IDLE` | 15 | BUSY | the channel is busy | measured | PicoPad |
+| 0x1800168c | `MAC_IFS_IDLE` | 14:0 | COUNT | time within a slot: falls from 144 to 0 in 20 us and starts again, stands still while the channel is busy. Not a number of free slots | measured | Pico W |
+| 0x1800168c | `MAC_IFS_IDLE` | 15 | END | set for about 2 us at the end of each slot; does not show a busy channel | measured | Pico W |
 | 0x18001690 | `MAC_IFS_STATUS` | 8 | TX_BUSY | a transmission is in progress | code | rom 0x86d194 |
 | 0x1800169c | `MAC_BACKOFF_CONTROL` | 0 | ON | enables BACKOFF | measured | Pico 2 W |
 | 0x180016b4 | `MAC_ANT_A` | 1:0 | WIFI | with ANT_B: connects the shared antenna to Wi-Fi. Without it signals are 23 dB weaker | measured | PicoPad |

@@ -141,12 +141,13 @@
 #define MAC_TIME_STEP_LO         0x1800162eu
 #define MAC_TIME_STEP_HI         0x18001630u
 #define MAC_SLOT                 0x18001684u
+#define MAC_EIFS                 0x18001686u
 #define MAC_IFS_CONTROL          0x18001688u
 #define MAC_BACKOFF              0x1800168au
 #define MAC_IFS_IDLE             0x1800168cu
-#define   MAC_IFS_IDLE_SLOTS_M         0x7fffu
-#define   MAC_IFS_IDLE_SLOTS_S         0
-#define   MAC_IFS_IDLE_BUSY_M          0x8000u
+#define   MAC_IFS_IDLE_COUNT_M         0x7fffu
+#define   MAC_IFS_IDLE_COUNT_S         0
+#define   MAC_IFS_IDLE_END_M           0x8000u
 #define MAC_IFS_STATUS           0x18001690u
 #define   MAC_IFS_STATUS_TX_BUSY_M     0x100u
 #define MAC_BACKOFF_CONTROL      0x1800169cu
