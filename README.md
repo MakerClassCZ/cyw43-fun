@@ -1,5 +1,7 @@
 # cyw43-fun
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25691660.svg)](https://doi.org/10.5281/zenodo.25691660)
+
 A small SDK for running custom code on the CYW43439, the Wi-Fi/Bluetooth chip of the Raspberry Pi Pico W and Pico 2 W.
 
 The chip contains three programmable processors and a 2.4 GHz radio:
@@ -417,6 +419,10 @@ To build the examples, set `PICO_SDK_PATH` and run `cmake -S examples -B build -
 | `tests/bt.py` | connects from a Windows PC to `examples/bluetooth` or `tests/bt_echo` |
 
 Wi-Fi CPU memory map: vectors at 0, mailbox at 0xc0, 0x100 to 0x3ff reserved for the ROM, program from 0x400, stack below 0x7f7c0, then the log buffer and the Bluetooth CPU mailbox.
+
+## Citation
+
+The DOI [10.5281/zenodo.25691660](https://doi.org/10.5281/zenodo.25691660) covers all versions; each release also has a separate DOI on Zenodo. The citation data is in [CITATION.cff](CITATION.cff).
 
 ## Licence
 
