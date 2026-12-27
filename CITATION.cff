@@ -1,8 +1,8 @@
 cff-version: 1.2.0
-message: "If you use this library or what it knows about the chip, please cite it like this."
+message: "If you use this library or its chip documentation, please cite it as below."
 type: software
-title: "cyw43-fun: programs of your own in the Wi-Fi chip of the Raspberry Pi Pico W"
-abstract: "A small SDK that runs your own programs in the processors of the CYW43439, with or without the firmware of the vendor, and gives access to its 2.4 GHz radio: samples, Wi-Fi, IEEE 802.15.4 and Bluetooth packets, and the PSM of the MAC."
+title: "cyw43-fun: an SDK for running custom code on the CYW43439 Wi-Fi chip of the Raspberry Pi Pico W"
+abstract: "A small SDK for running custom code on the processors of the CYW43439 (Wi-Fi CPU, Bluetooth CPU and the PSM in the MAC), in place of the vendor firmware or alongside it, with direct access to the 2.4 GHz radio: raw samples and Wi-Fi, IEEE 802.15.4 and Bluetooth packets."
 authors:
   - given-names: Vladimír
     family-names: Smitka

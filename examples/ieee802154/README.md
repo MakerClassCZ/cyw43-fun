@@ -1,3 +1,3 @@
-# Thread and Zigbee frames on USB
+# IEEE 802.15.4 frames over USB
 
-Shows what the radio hears and sends text to another board. The commands are at the top of `main.c`; it sends nothing before you give it an address. The radio itself is the module [ieee802154](../../modules/ieee802154), take that for your own project.
+Prints received Thread and Zigbee frames on USB and sends text to another board. The commands are listed at the top of `main.c`. The board transmits only after you set its address. The radio code is in the module [ieee802154](../../modules/ieee802154), which you can use in your own project.

@@ -1,13 +1,15 @@
-# A Thread device with OpenThread
+# Thread device with OpenThread
 
-A Thread device with [OpenThread](https://github.com/openthread/openthread). OpenThread runs in the Pico and uses the chip as its radio. It joins a network you already have, as Thread 1.1, is never a router, and comes back by itself after a reset.
+[OpenThread](https://github.com/openthread/openthread) runs on the Pico and uses the Wi-Fi chip as its radio. The board joins an existing network as a Thread 1.1 end device, never as a router, and reconnects after a reset.
 
-The radio is the module [ieee802154](../../modules/ieee802154), which runs the Wi-Fi CPU at 160 MHz. That is overclocking.
+The radio module [ieee802154](../../modules/ieee802154) overclocks the Wi-Fi CPU to 160 MHz.
 
-Encryption and keys are the work of OpenThread and its Mbed TLS, both unchanged. The example adds the radio, the storage in the flash and the random numbers, which are made from the noise of the receiver and the oscillator of the Pico with SHA-256.
+## Building
 
-The network and its key stay in the flash as plain data, even when you flash another program, until you type `factoryreset`. Like the whole library it is meant for experiments and learning.
+Pass the path to OpenThread: `-DOPENTHREAD_PATH=/path/to/openthread`. Without it the example is skipped. Tested with commit b678a4f63 and the submodule `third_party/mbedtls/repo`.
 
-## Building it
+## Security
 
-It is only built if you say where OpenThread is: `-DOPENTHREAD_PATH=/path/to/openthread`. Tested with its commit b678a4f63 and the submodule `third_party/mbedtls/repo`.
+Encryption and key handling are done by unmodified OpenThread and its Mbed TLS. The example provides the radio, flash storage and random numbers, which are generated with SHA-256 from receiver noise and an oscillator in the Pico (the TRNG on RP2350).
+
+The network key is stored unencrypted in flash. It stays there even after you flash another program; erase it with `factoryreset`. The example is intended for experiments, not production use.

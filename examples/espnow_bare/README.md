@@ -1,15 +1,19 @@
-# ESP-NOW without the firmware of the chip
+# ESP-NOW without vendor firmware
 
-ESP-NOW, the short messages of ESP32 boards without a network, without the firmware of the Wi-Fi chip and without microcode of its maker. `wlan.c` is all of it: it reads Wi-Fi frames of 1 to 54 Mb/s, acknowledges those for us 10 us after their end, waits for a free channel, sends at 1 Mb/s and repeats.
+ESP-NOW with neither the vendor firmware nor its microcode. `wlan.c` implements the Wi-Fi part: it receives frames at 1 to 54 Mb/s, acknowledges them after 10 us, waits for a free channel, transmits at 1 Mb/s and retries.
 
-It encrypts with the PMK and LMK of ESP-NOW if you set them. The rest of the memory of the chip is yours, and no overclocking is needed.
+Encryption with the ESP-NOW PMK and LMK is optional. The remaining chip memory is free for your code, and no overclocking is needed.
 
-There is no access point in it, and it does not run next to normal Wi-Fi; `examples/espnow` does. Its address is made from the number of the flash.
+It cannot run alongside normal Wi-Fi (use `examples/espnow` for that) and has no access point mode. The MAC address is derived from the unique board ID.
 
-For ESP-NOW in your own project take `wlan.c`, `frame.h`, `espnow.c` and `bare.h` from here and `espnow.h` from `examples/espnow`. `wlan.c` hands only the frames of ESP-NOW to the Pico, up to 320 bytes. For other Wi-Fi frames start from `examples/wifi_bare/wmac.c`, which gets long frames too, up to 1552 bytes.
+## Usage
 
-## Tested
+Copy `wlan.c`, `frame.h`, `espnow.c` and `bare.h` from this folder and `espnow.h` from `examples/espnow`. `wlan.c` passes only ESP-NOW frames up to 320 bytes to the Pico. For other Wi-Fi frames, up to 1552 bytes, start from `examples/wifi_bare/wmac.c`.
 
-On a Pico W and a Pico 2 W, channel 6, against ESP-NOW of ESP-IDF on an ESP32-C6 and between the two Picos: 890 of 890 messages at 1 Mb/s were acknowledged, and 20 bytes with their acknowledgement take 1.3 ms. Encrypted messages went both ways with the ESP32-C6, 180 of 180. As on the ESP32, an old message that somebody sends again is not noticed.
+## Test results
 
-At 54 Mb/s a Pico W received 240 of 240 messages that were sent only once, from an ESP32-C6 set to 5 or 8 dBm. From 11 dBm on that board distorts its own signal: 147 of 160 at 11 dBm, 19 of 160 at 14, none at 17.
+Pico W and Pico 2 W on channel 6, against ESP-NOW from ESP-IDF on an ESP32-C6 and against each other:
+
+- 890 of 890 messages at 1 Mb/s were acknowledged. A 20-byte message with its acknowledgement takes 1.3 ms.
+- 180 of 180 encrypted messages were exchanged with the ESP32-C6. As on the ESP32, replayed messages are not detected.
+- At 54 Mb/s without retries, a Pico W received 240 of 240 messages from an ESP32-C6 set to 5 or 8 dBm. At higher power that board distorts its own signal: 147 of 160 were received at 11 dBm, 19 of 160 at 14 dBm and none at 17 dBm.

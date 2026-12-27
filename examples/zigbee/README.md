@@ -1,17 +1,19 @@
-# A Zigbee light
+# Zigbee light
 
-A Zigbee light, the LED of the board, with [avr-zigbee](https://github.com/dantudose/avr-zigbee). It joins the coordinator you already have and can be switched from both sides.
+Controls the LED of the board as a Zigbee light, using [avr-zigbee](https://github.com/dantudose/avr-zigbee). It joins an existing coordinator and can be switched from the coordinator or the board.
 
-The radio is the module [ieee802154](../../modules/ieee802154), which runs the Wi-Fi CPU at 160 MHz. That is overclocking.
+The radio module [ieee802154](../../modules/ieee802154) overclocks the Wi-Fi CPU to 160 MHz.
 
-It is an end device that always listens, and comes back by itself after a reset. It stays on the channel where it joined. `j` with another channel only gives up the network it has when it finds an open one there. The LED blinks when the coordinator asks the light to identify itself.
+The light is an always-listening end device and reconnects after a reset. It stays on the channel where it joined. The command `j` with another channel leaves the current network only if an open one is found there. The LED blinks on an identify request.
 
-Encryption is the work of avr-zigbee. The network and its key stay in the flash as plain data until you type `l`, which erases them.
+## Building
 
-## Building it
+Pass the path to avr-zigbee: `-DAVR_ZIGBEE_PATH=/path/to/avr-zigbee`, commit c447804. Without it the example is skipped.
 
-It is only built if you say where avr-zigbee is: `-DAVR_ZIGBEE_PATH=/path/to/avr-zigbee`, commit c447804.
+## Security
 
-## Tested
+Encryption is done by avr-zigbee. The network key is stored unencrypted in flash; erase it with the command `l`.
 
-With Zigbee2MQTT 2.14.4 and an ESP32-C6 as its adapter ([esp-coordinator](https://github.com/tostmann/esp-coordinator) 1.5.83): pairing, switching from both sides, identify, binding, reporting, and coming back after a restart of the board and after 40 s without the coordinator. Zigbee2MQTT calls the light "not supported", but makes a definition for it by itself. Not tested with ZHA or an adapter of another maker.
+## Test results
+
+Zigbee2MQTT 2.14.4 with an ESP32-C6 adapter ([esp-coordinator](https://github.com/tostmann/esp-coordinator) 1.5.83): pairing, switching from both sides, identify, binding, reporting, and reconnecting after a board restart and after 40 s without the coordinator. Zigbee2MQTT lists the light as "not supported" but generates a working definition. ZHA and other adapters were not tested.

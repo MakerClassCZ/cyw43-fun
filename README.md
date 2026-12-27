@@ -1,41 +1,44 @@
 # cyw43-fun
 
-A small SDK for running your own programs inside the Wi-Fi chip of the Raspberry Pi Pico W and Pico 2 W.
+A small SDK for running custom code on the CYW43439, the Wi-Fi/Bluetooth chip of the Raspberry Pi Pico W and Pico 2 W.
 
-The CYW43439 is a computer of its own: a Cortex-M3 at 96 MHz with 512 KB of RAM, a second one at 48 MHz with 160 KB, and a 2.4 GHz radio. Normally it runs a closed firmware. This library starts it without that firmware, so all of it is yours. Or it puts a smaller program next to the firmware, and Wi-Fi goes on.
+The chip contains three programmable processors and a 2.4 GHz radio:
 
-**A plain Pico W as a Thread or Zigbee device, with no extra hardware.** The Wi-Fi chip on the board becomes the radio. The examples join a Thread network you already have, or a Zigbee coordinator as a light, see [`examples/thread` and `examples/zigbee`](examples), and `examples/sniffer` shows both in Wireshark.
+| | clock | RAM | normally runs |
+|---|---|---|---|
+| Wi-Fi CPU, Cortex-M3 | 96 MHz | 512 KB | the Wi-Fi firmware |
+| Bluetooth CPU, Cortex-M3 | 48 MHz | 160 KB | the Bluetooth firmware |
+| PSM, a 16-bit controller in the Wi-Fi MAC | 96 MHz | 4096 words of shared memory | the Wi-Fi microcode |
 
-**Wi-Fi frames without the firmware of the vendor.** The chip can also send, receive and encrypt Wi-Fi frames with nothing but your own code in it: `examples/espnow_bare` talks to ESP32 boards over ESP-NOW, `examples/wifi_bare` joins a WPA2 network.
+cyw43-fun loads your programs into them from the Pico, either in place of the vendor firmware or, on the Wi-Fi CPU, alongside it with Wi-Fi still working. The PSM has cycle-exact timing and reads radio samples about three times faster than the Wi-Fi CPU, so it can watch the radio continuously.
 
-**It is for you if** you
+What you can do with it:
 
-- do not need Wi-Fi in your project and want the memory: a Pico W has 264 KB, the chip adds 512 KB,
-- do need Wi-Fi and want a part of the work, or all of it, done in the chip: up to about 185 KB for code and data,
-- have work that can run next to your program, and the results are small,
-- want HTTPS without its memory and work in the Pico: TLS can run in the chip,
-- want to see how the chip and its radio work: registers with names, raw samples at 20 or 40 MS/s, and a second small processor in the MAC, the PSM, for work that has to be exact to the cycle,
-- want a radio of your own at 2.4 GHz, receiving and transmitting: Thread and Zigbee frames and a receiver for SDR programs are among the examples,
-- want Bluetooth, and more memory next to it.
+- **Extra RAM and CPU time.** Up to 505 KB for a program without Wi-Fi, up to about 185 KB alongside it.
+- **Thread, Zigbee and Matter** on an unmodified Pico W, plus a Wireshark sniffer.
+- **HTTPS offload.** TLS runs in the chip and saves RAM and CPU time on the Pico.
+- **Wi-Fi frames without vendor firmware.** The examples include ESP-NOW and a WPA2 client.
+- **Raw radio access.** Receive samples at 20 or 40 MS/s, transmit at 40 MS/s, or use the board as an SDR receiver.
+- **Bluetooth** through BTstack with the Wi-Fi CPU free for your code, or custom GFSK packets without a stack.
 
-**It is not for you if** you
+Limits:
 
-- need Wi-Fi and Bluetooth or the radio at the same time: a program next to Wi-Fi has neither,
-- look for speed: at 96 MHz one RP2040 core at 200 MHz is about 1.5 times faster, and data go through a bus with 2 to 3 MB/s.
+- A program running alongside the Wi-Fi firmware cannot use Bluetooth or the radio directly.
+- The Wi-Fi CPU is slower than the Pico: one RP2040 core at 200 MHz is about 1.5 times faster. The bus between them carries 2 to 3 MB/s, so offloading suits work with small inputs and results.
 
-**Experimental and unofficial.** Not made or supported by Infineon or Raspberry Pi. Much of what it knows about the chip comes from measuring and reverse engineering, and functions can still change. Tested on a Pico W module (PicoPad) and a Pico 2 W with pico-sdk 2.3.1 and Wi-Fi firmware 7.95.49.
+**Experimental and unofficial.** Not made or supported by Infineon or Raspberry Pi. Much of the chip documentation here comes from measurement and reverse engineering, and the API may still change. Tested on a Pico W module (PicoPad) and a Pico 2 W with pico-sdk 2.3.1 and Wi-Fi firmware 7.95.49.
 
-**What can run together:**
+**Build modes:**
 
-| you build | Wi-Fi | Bluetooth | the radio yourself | memory for you |
-|---|---|---|---|---|
-| a program with `cyw_host` | no | yes, with the official firmware in the second processor | yes, takes turns with Bluetooth | up to 505 KB |
-| one more with `BT` | no | no | only the first program | 160 KB more |
-| a program with `WIFI` | yes | no | no | up to about 185 KB |
+| `cyw_add_program()` option | runs on | Wi-Fi | Bluetooth | direct radio access | memory |
+|---|---|---|---|---|---|
+| none, or `RADIO` | Wi-Fi CPU | no | yes, with the vendor firmware on the Bluetooth CPU | with `RADIO`; shares the antenna with Bluetooth | up to 505 KB |
+| `BT` | Bluetooth CPU | no | no | no | 160 KB |
+| `WIFI` | Wi-Fi CPU, alongside the firmware | yes | no | no | up to about 185 KB |
 
-## What it looks like
+## Example
 
-`chip.c` runs in the chip. It blinks the LED, which hangs on that chip:
+`chip.c` runs on the Wi-Fi chip and blinks the LED, which is connected to that chip:
 
 ```c
 #include "cyw_chip.h"
@@ -43,39 +46,39 @@ The CYW43439 is a computer of its own: a Cortex-M3 at 96 MHz with 512 KB of RAM,
 static uint32_t half_ms = 250, timer;
 static bool on;
 
-void cyw_loop(void) {                           // over and over
+void cyw_loop(void) {                           // called repeatedly
     if (cyw_every_ms(&timer, half_ms)) {
         on = !on;
         cyw_pin_out(CYW_LED, on);
     }
 }
 
-CYW_CALL(void, blink, uint32_t ms) {            // the Pico can call this
+CYW_CALL(void, blink, uint32_t ms) {            // callable from the Pico
     half_ms = ms;
     printf("now %lu ms\n", ms);
 }
 ```
 
-`main.c` runs in the Pico:
+`main.c` runs on the Pico:
 
 ```c
 #include "cyw/host.h"
-#include "chip.h"                               // made from chip.c
+#include "chip.h"                               // generated from chip.c
 
-cyw_check(cyw_run(&chip));                      // switches the chip on, loads chip.c and starts it
-cyw_check(chip_blink(100));                     // calls blink() in the chip
+cyw_check(cyw_run(&chip));                      // powers the chip up, loads chip.c and starts it
+cyw_check(chip_blink(100));                     // calls blink() on the chip
 cyw_print_log();                                // [chip] now 100 ms
 ```
 
-If the program in the chip crashes, you learn where:
+Crashes are reported with the source line and call stack:
 
 ```
 [chip] crashed at chip.c:31: nothing answers at address 0x30000000, called from chip.c:44, chip.c:52
 ```
 
-## Your first project
+## Getting started
 
-You need [pico-sdk](https://github.com/raspberrypi/pico-sdk) with its submodules (tested with 2.3.1), `arm-none-eabi-gcc`, CMake 3.20, Ninja and Python 3. The [Raspberry Pi Pico extension](https://marketplace.visualstudio.com/items?itemName=raspberry-pi.raspberry-pi-pico) of VS Code installs all of them except this library.
+You need [pico-sdk](https://github.com/raspberrypi/pico-sdk) with its submodules (tested with 2.3.1), `arm-none-eabi-gcc`, CMake 3.20, Ninja and Python 3. The [Raspberry Pi Pico extension](https://marketplace.visualstudio.com/items?itemName=raspberry-pi.raspberry-pi-pico) for VS Code installs all of them.
 
 ```
 git clone https://github.com/MakerClassCZ/cyw43-fun
@@ -85,17 +88,15 @@ cmake -B build -G Ninja
 cmake --build build
 ```
 
-Hold BOOTSEL while you plug the board in, and copy `build/blink.uf2` to the drive that shows up. The LED blinks, and the serial port of the board shows what both programs print.
+Hold BOOTSEL while plugging the board in, then copy `build/blink.uf2` to the drive that appears. The LED blinks, and the output of both programs appears on the USB serial port.
 
-- Without the extension, set `PICO_SDK_PATH` to the folder with pico-sdk first.
-- `CMakeLists.txt` holds the path of the library on your computer. Elsewhere, add `-DCYW43_FUN_PATH=/path/to/cyw43-fun`.
-- With the extension, open the folder in VS Code and use *Import Project*.
-- On Windows without the extension you also need the ready-made `picotool` and `pioasm` from [pico-sdk-tools](https://github.com/raspberrypi/pico-sdk-tools/releases), or pico-sdk wants a compiler for Windows to build them. Unpack them and set `picotool_DIR` and `pioasm_DIR` to the folders with `picotoolConfig.cmake` and `pioasmConfig.cmake`.
-- On Windows the path of the project and of pico-sdk must not have letters with accents.
+- With the VS Code extension, open the folder and use *Import Project*. Without it, set `PICO_SDK_PATH` first.
+- The generated `CMakeLists.txt` contains the local path to the library. On another computer, pass `-DCYW43_FUN_PATH=/path/to/cyw43-fun`.
+- On Windows without the extension, download prebuilt `picotool` and `pioasm` from [pico-sdk-tools](https://github.com/raspberrypi/pico-sdk-tools/releases) and set `picotool_DIR` and `pioasm_DIR` to the folders with `picotoolConfig.cmake` and `pioasmConfig.cmake`. Otherwise pico-sdk needs a Windows compiler to build them.
+- On Windows, the paths of the project and pico-sdk must not contain accented characters.
+- Warnings about missing lwIP and mbedTLS submodules can be ignored for this project.
 
-- pico-sdk prints a few warnings about lwIP and mbedTLS if you did not download these submodules. They do not matter here.
-
-To add the chip to a project you already have:
+To use the library in an existing project:
 
 ```cmake
 include(/path/to/cyw43-fun/cyw43_fun.cmake)     # after pico_sdk_init()
@@ -103,25 +104,25 @@ cyw_add_program(chip SOURCES chip.c)
 target_link_libraries(my_project cyw_host chip)
 ```
 
-Several files are fine too: `SOURCES chip.c filter.c`. It cannot be in one program with `pico_cyw43_arch`.
+`SOURCES` accepts multiple files. `cyw_host` cannot be linked together with `pico_cyw43_arch`; to keep Wi-Fi, see [Running alongside Wi-Fi](#running-alongside-wi-fi).
 
-## Writing for the chip
+## Writing chip code
 
-Everything is described in [chip/cyw_chip.h](chip/cyw_chip.h). In short:
+The full API is documented in [chip/cyw_chip.h](chip/cyw_chip.h).
 
-- `cyw_setup()` runs once, `cyw_loop()` over and over. Between two passes of `cyw_loop()` the calls from the Pico are served, so do not stay in it for long. During a call `cyw_loop()` stands still: what must go on belongs into `cyw_timer()`, for example measuring and `cyw_push()`.
-- `CYW_CALL()` makes a function the Pico can call, `CYW_SHARED()` a variable it can read and write, `CYW_QUEUE()` a queue of results it can collect. See the next chapter.
-- There is `printf()`, `memcpy()`, `memset()`, time (`cyw_time_ms()`, `cyw_time_us()`, `cyw_every_ms()`, `cyw_wait_ms()`, `cyw_wait_us()`, `cyw_cycles()`), the three pins and all registers. The functions of `math.h` and `string.h` work too. No `malloc()`, no `sprintf()`, no operating system, and `float` is calculated in software.
-- `cyw_timer(us, handler)` calls a function at regular times, even while `cyw_loop()` works. With it `cyw_sleep()` can stop the CPU until the next tick, and `cyw_sleep_until(condition)` until an interrupt has made something true. The time goes on meanwhile. How much power that saves is not measured. `cyw_irq()` is for other interrupts.
-- `cyw_dma_start(channel, to, from, bytes)` copies while the CPU does something else, `cyw_dma_busy()` says if it still runs. On the first processor it takes about six times as long as `memcpy()`, but costs almost no time of the CPU. On the second one it is the fastest way to the shared memory.
-- The ROM of the first processor has CRC32, MD5, SHA-1, SHA-256 and AES. They are about a third slower than good C code, but cost no memory: `#include "rom.h"` and `CYW_ROM(ROM_CRC32, (uint32_t)data, bytes, ~0u)`. Their arguments are in [docs/registers.md](docs/registers.md#rom-functions), an example is `rom_crypto()` in [tests/api/calls.c](tests/api/calls.c).
-- For the 512 KB just declare a big array. The program with its variables can have up to 505 KB. If it is more, the linker says by how much. `cyw_run()` always starts with fresh variables, so copy out what should survive.
+- **Main loop.** `cyw_setup()` runs once, then `cyw_loop()` repeatedly. Calls from the Pico are handled between two iterations of `cyw_loop()`, so keep each one short. `cyw_loop()` does not run during a call; put time-critical work in `cyw_timer()`.
+- **Standard library.** `printf()` and the functions of `string.h` and `math.h` work. There is no `malloc()`, `sprintf()` or operating system, and `float` is emulated in software.
+- **Time.** `cyw_time_ms()`, `cyw_time_us()`, `cyw_every_ms()`, `cyw_wait_ms()`, `cyw_wait_us()`, `cyw_cycles()`.
+- **Interrupts and sleep.** `cyw_timer(us, handler)` calls a function periodically, `cyw_irq()` handles other interrupts. `cyw_sleep()` stops the CPU until the next interrupt (calls from the Pico wait until then), `cyw_sleep_until(condition)` until an interrupt makes the condition true. The power saving has not been measured.
+- **DMA.** `cyw_dma_start(channel, to, from, bytes)` copies in the background, `cyw_dma_busy()` returns its state. On the Wi-Fi CPU it is about six times slower than `memcpy()` but uses almost no CPU time. On the Bluetooth CPU it is the fastest way to access Wi-Fi RAM.
+- **ROM functions.** The Wi-Fi CPU has CRC32, MD5, SHA-1, SHA-256 and AES in ROM. They are about a third slower than optimized C but take no RAM: `#include "rom.h"` and `CYW_ROM(ROM_CRC32, (uint32_t)data, bytes, ~0u)`. Arguments are listed in [docs/registers.md](docs/registers.md#rom-functions), and `rom_crypto()` in [tests/api/calls.c](tests/api/calls.c) is an example.
+- **Memory.** Code and static variables share 505 KB; the linker reports an overflow. `cyw_run()` reinitializes all variables.
 
-## Between the two sides
+## Host–chip communication
 
-The build reads `chip.c` and makes `chip.h` for the Pico, with a C function for everything below. The functions return `CYW_OK` (0) or an error, `cyw_strerror()` has the text. `chip` is the name from `cyw_add_program()`.
+The build generates `chip.h` from `chip.c`, with a host function for each declaration below. The `chip` prefix is the name passed to `cyw_add_program()`. All functions return `CYW_OK` (0) or an error code; `cyw_strerror()` converts it to text.
 
-| in `chip.c` | on the Pico |
+| `chip.c` | Pico |
 |---|---|
 | `CYW_CALL(int, sum, int a, int b)` | `chip_sum(1, 2, &result)` |
 | `CYW_CALL(void, get, const question_t *q, answer_t *a)` | `chip_get(&q, &a)` |
@@ -130,51 +131,56 @@ The build reads `chip.c` and makes `chip.h` for the Pico, with a C function for 
 | `CYW_SHARED(uint16_t, table[100]);` | `chip_read_table(first, how_many, to)`, `chip_write_table(first, how_many, from)` |
 | `CYW_QUEUE(line_t, lines, 8);` and `cyw_push(lines, &line);` | `int n = chip_pop_lines(to, most)`, `chip_lost_lines(&n)` |
 
-- A function has up to 4 arguments: integers up to 32 bits, `bool`, `float`, structures and arrays. Structures and arrays are copied. With `const` they go to the chip. Without it they come back, so write all of it. Pass `NULL` on the Pico for a result you do not need.
-- Put your own types and array sizes in a header, include it in `chip.c`, and name it after `HEADERS`. `chip.h` then includes it for the Pico:
+**Calls**
+
+- Up to 4 arguments: integers up to 32 bits, `bool`, `float`, structures and arrays. Structures and arrays are copied: `const` ones to the chip, the others back to the Pico, so the function must fill them completely. Pass `NULL` for results you do not need.
+- Declare shared types and array sizes in a header and list it after `HEADERS`; `chip.h` then includes it:
   ```cmake
   cyw_add_program(chip SOURCES chip.c HEADERS types.h)
   ```
-- Call the library from one core of the Pico and not from interrupts, it has no locks.
-- A call takes about 70 us and reading a small variable 12 us (Pico 2 W), next to Wi-Fi a call takes about 250 us. For many small results use a queue or an array.
-- Reading a variable does not stop the program, so a structure can be half old and half new. If its parts belong together, let a `CYW_CALL()` return it, as `cyw_loop()` stands still meanwhile. Interrupts go on: `cyw_timer()`, `cyw_irq()` and `cyw_wifi_on_packet()`. If one of them writes the structure, copy it between `cyw_lock()` and `cyw_unlock()`. A queue always gives whole items. `chip_pop_lines()` returns how many it took, 0 if there is nothing, or an error below 0. If the queue is full, `cyw_push()` returns false and the new item is lost.
-- Every function also comes in two parts, so the Pico can work in between:
+- Every call also has an asynchronous form:
   ```c
   chip_get_start(&q);
   while (!cyw_ready(&chip))
       draw();
   int error = chip_get_wait(&a);
   ```
-  `chip_get_start()` returns an error if the chip is still busy. Each `_wait` belongs to the `_start` of the same function.
-- Write `CYW_SHARED(volatile bool, stop)` if a function in the chip waits for the Pico to change it.
+  `chip_get_start()` returns an error if the chip is still busy. Pair each `_wait` with the `_start` of the same function.
+- A call takes about 70 us, or about 250 us alongside Wi-Fi. Reading a small variable takes 12 us (measured on a Pico 2 W). For many small results use a queue or an array.
+- The library is not thread-safe: call it from one core and not from interrupts.
 
-The rest is in [include/cyw/host.h](include/cyw/host.h):
+**Shared variables and queues**
+
+- Reads do not stop the chip, so a structure may be read while it is being updated. For a consistent copy, return it from a `CYW_CALL()`. If an interrupt handler (`cyw_timer()`, `cyw_irq()`, `cyw_wifi_on_packet()`) writes it, also copy it between `cyw_lock()` and `cyw_unlock()`.
+- Queue items are always complete. `chip_pop_lines()` returns the number of items, 0 if the queue is empty, or a negative error. When the queue is full, `cyw_push()` returns false and drops the new item.
+- Declare a flag that chip code polls as `CYW_SHARED(volatile bool, stop)`.
+
+**Control functions** from [include/cyw/host.h](include/cyw/host.h):
 
 | | |
 |---|---|
-| `cyw_run(&chip)`, `cyw_stop(&chip)` | starts and ends the program |
-| `cyw_set_timeout(&chip, 5000)` | how long the functions wait for the chip, 1000 ms at first |
-| `cyw_wait(&chip, 20000)` | after `_start`: waits with a limit of its own |
-| `cyw_print_log()` | what the programs printed, and where they crashed; call it now and then |
-| `cyw_check(error)` | stays here and repeats the reason if something went wrong |
-| `cyw_bus_error()` | after your own `cyw_r32()`, `cyw_read()` and so on: did the chip answer |
-| `cyw_wifi_set_mhz(192)`, `cyw_bt_set_mhz(120)` | faster processors than 96 and 48 MHz, before `cyw_run()` |
-| `cyw_up()`, `cyw_down()` | switches the chip off and on; switches it off |
-| `cyw_pin_out(CYW_LED, true)`, `cyw_pin_in(CYW_USB_POWER)` | the LED and the two other pins of the chip from the Pico, when the chip is on; not with `cyw_wifi` |
+| `cyw_run(&chip)`, `cyw_stop(&chip)` | start and stop a program |
+| `cyw_set_timeout(&chip, 5000)` | call timeout, 1000 ms by default |
+| `cyw_wait(&chip, 20000)` | wait for a `_start` call with a separate timeout |
+| `cyw_print_log()` | print chip output and crash reports; call it regularly |
+| `cyw_check(error)` | on an error, stop and keep printing the reason |
+| `cyw_bus_error()` | check whether direct accesses such as `cyw_r32()` and `cyw_read()` succeeded |
+| `cyw_wifi_set_mhz(192)`, `cyw_bt_set_mhz(120)` | set the CPU clocks before `cyw_run()` |
+| `cyw_up()`, `cyw_down()` | power-cycle the chip; power it off |
+| `cyw_pin_out(CYW_LED, true)`, `cyw_pin_in(CYW_USB_POWER)` | access the three chip pins from the Pico while the chip is powered; not with `cyw_wifi` |
 
-The higher clocks are overclocking. 192 and 120 MHz worked on the two boards tested, at room temperature. The Bluetooth CPU can also change its clock while its program runs, but above 48 MHz `cyw_dma_start()` returns false; a new clock for the Wi-Fi CPU restarts the chip. Above 96 MHz the radio is a bit less clean, which only matters for fast Wi-Fi rates.
+**Overclocking.** The default clocks are 96 MHz (Wi-Fi CPU) and 48 MHz (Bluetooth CPU); anything above is overclocking. 192 and 120 MHz worked on both test boards at room temperature. Changing the Wi-Fi CPU clock restarts the chip. The Bluetooth CPU clock can be changed at run time, but `cyw_dma_start()` returns false there above 48 MHz. Above 96 MHz radio signal quality drops slightly, which only matters at high Wi-Fi data rates.
 
-### If it goes wrong
+### Troubleshooting
 
-- **"the program crashed"**: call `cyw_print_log()`. The line can be one off, the compiler moves code around, and small functions can be missing among the callers. Then `cyw_run()` starts the program again.
-- A null pointer (addresses 0 to 0x7f) and a full stack also count as a crash. They are noticed just after the line that did it. A big local array can jump over the guard at the end of the stack.
-- **"no answer in time"**: the function takes longer than `cyw_set_timeout()` allows, `cyw_loop()` does not return, or the CPU hangs. That happens after a write to most addresses where nothing lives, and nobody can say on which line; a `printf()` in front of the suspect helps. If it was only slow, you can wait again; until it ends, other calls return "the program still works on the call before".
-- **"the chip does not answer on the bus any more"**: every read gives an old value now. The usual cause is one access of the Pico to a part of the chip that is still in reset, such as the MAC before `cyw_radio_start()`. Only `cyw_up()` helps, next to Wi-Fi `cyw43_arch_deinit()` and `cyw43_arch_init()`. An address where nothing lives is not noticed.
-- `cyw_run()` brings back a program that hangs, but not after it touched the MAC, PHY or radio registers before `cyw_radio_start()`. `cyw_up()` cures everything: it switches the power off and on, which takes 0.08 s. Then load all programs again.
+- **"the program crashed"**: call `cyw_print_log()`, then `cyw_run()` to restart. Compiler optimization can shift the reported line by one and hide small functions from the call stack. Null pointer accesses (addresses 0 to 0x7f) and stack overflows are detected just after the line that caused them. A large local array can skip over the stack guard.
+- **"no answer in time"**: the call takes longer than `cyw_set_timeout()` allows, `cyw_loop()` does not return, or the CPU hangs. Writing to an unmapped address usually hangs the CPU without a crash report; narrow it down with `printf()`. If the call is only slow, wait again; until it finishes, other calls return "the program still works on the call before".
+- **"the chip does not answer on the bus any more"**: reads return stale data. The usual cause is a host access to a block still in reset, such as the MAC before `cyw_radio_start()`. Recover with `cyw_up()`, or alongside Wi-Fi with `cyw43_arch_deinit()` and `cyw43_arch_init()`. Accesses to unmapped addresses are not detected.
+- `cyw_run()` can restart a hung program, unless it accessed MAC, PHY or radio registers before `cyw_radio_start()`. In that case use `cyw_up()`, which takes 0.08 s, and load all programs again.
 
-## The second processor
+## Using the Bluetooth CPU
 
-It is meant for Bluetooth. Add `BT`, and the same source is built for it:
+Add `BT` to build a program for the Bluetooth CPU. The same source can be built for both:
 
 ```cmake
 cyw_add_program(wifi SOURCES work.c)
@@ -182,66 +188,69 @@ cyw_add_program(bt SOURCES work.c BT)
 ```
 ```c
 cyw_check(cyw_run(&wifi));
-cyw_check(cyw_run(&bt));                        // both run now
+cyw_check(cyw_run(&bt));                        // both are now running
 wifi_primes_start(0, 1000);
 bt_primes_start(1000, 2000);
 wifi_primes_wait(&a);
 bt_primes_wait(&b);
 ```
 
-`examples/two_cpus` counts primes on both: 0.36 s, one core of the RP2040 at 125 MHz takes 0.78 to 0.80 s for the same.
+`examples/two_cpus` counts primes on both CPUs in 0.36 s. One RP2040 core at 125 MHz needs 0.78 to 0.80 s.
 
-- It takes one program after each `cyw_up()`.
-- It has 128 KB for the program and 32 KB more in the section `.ram2`. It also sees the 512 KB of the first one. To share an array, let the first program own it as `CYW_SHARED(uint32_t, shared[1000])`, pass its address to a function of the second one, `bt_fill(wifi_shared, 1000)`, and use `CYW_WIFI_RAM(address)` there.
-- That shared memory is slow for it: a read in a loop takes 16 cycles at 48 MHz, the first processor needs 8 at 96 MHz. So it is good for calculations, not for going through big arrays. Read whole 32-bit words, and copy what you need more than once.
-- The Pico must not read its own RAM while it works, that gives old data or stops the bus. So `CYW_SHARED()`, `CYW_QUEUE()`, structures and arrays are not for `BT`; the build tells you.
-- Do not switch its interrupts off (`cpsid i`), others then wait for its memory.
-- `cyw_bt_random()` is a hardware random number generator, not checked for cryptography.
+- Only one program can be loaded after each `cyw_up()`.
+- 128 KB is available for the program and 32 KB in the section `.ram2`.
+- `CYW_SHARED()`, `CYW_QUEUE()`, and structures or arrays as call arguments are not supported, because the Pico cannot safely read the Bluetooth RAM while the CPU runs. The build reports an error.
+- It can access Wi-Fi RAM. Declare an array as `CYW_SHARED(uint32_t, shared[1000])` in the Wi-Fi program, pass its address with `bt_fill(wifi_shared, 1000)`, and access it through `CYW_WIFI_RAM(address)`.
+- Wi-Fi RAM is slow from here: a read in a loop takes 16 cycles at 48 MHz, against 8 cycles at 96 MHz on the Wi-Fi CPU. Use 32-bit accesses and copy data you read repeatedly.
+- Do not disable interrupts (`cpsid i`); it blocks other accesses to its memory.
+- `cyw_bt_random()` reads a hardware random number generator. It has not been evaluated for cryptographic use.
 
-## Bluetooth next to your program
+## Bluetooth with BTstack
 
-The second processor can run its official firmware instead. The Pico then has normal Bluetooth, classic and LE, and the first processor with its 512 KB is still yours.
+The Bluetooth CPU can run its vendor firmware while your program uses the Wi-Fi CPU and its 512 KB. The Pico then has standard Bluetooth Classic and LE through BTstack.
 
 ```c
-CYW_HCI_BUFFER(hci);                            // in chip.c: 8 KB for the packets
+CYW_HCI_BUFFER(hci);                            // in chip.c: 8 KB packet buffer
 ```
 ```c
 cyw_check(cyw_run(&chip));
-cyw_btstack_init(&context, chip_hci);           // from here on BTstack as usual
+cyw_btstack_init(&context, chip_hci);           // then use BTstack normally
 hci_power_control(HCI_POWER_ON);
 ```
 ```cmake
 target_link_libraries(my_project cyw_btstack pico_btstack_ble pico_btstack_classic pico_async_context_poll chip)
 ```
 
-In `examples/bluetooth` the first processor watches the 13 Wi-Fi channels, and the Pico offers the result over LE (try nRF Connect) and over classic (pair it and open its serial port). Without BTstack, link `cyw_bluetooth` and use `cyw_hci_send()` and `cyw_hci_recv()` from [cyw/bluetooth.h](include/cyw/bluetooth.h).
+In `examples/bluetooth`, the Wi-Fi CPU scans the 13 Wi-Fi channels and the Pico serves the result over LE (for example to nRF Connect) and a Classic serial port. To use another stack, link `cyw_bluetooth` and call `cyw_hci_send()` and `cyw_hci_recv()` from [cyw/bluetooth.h](include/cyw/bluetooth.h).
 
-### Your own packets on the Bluetooth radio
+- The firmware is taken from your pico-sdk. BTstack is its submodule `lib/btstack` and has a separate licence.
+- Wi-Fi and Bluetooth share the antenna. `cyw_radio_start()` switches it to Wi-Fi; Bluetooth then still receives, but its transmissions do not get out. Call `cyw_radio_antenna(false)` to return it, and hold it only briefly.
+- Call the library from the same context as BTstack.
+- If a PC cannot connect over Bluetooth Classic, increase the page scan activity with `gap_set_page_scan_activity()`, as in the example.
 
-With the firmware running, the Bluetooth radio can also carry packets that are not Bluetooth: 1 Mb/s GFSK on a frequency and with an access address of your choice, up to 250 bytes, with a CRC. Two Picos talk this way without pairing and without a Bluetooth stack.
+### Custom packets and LE advertisements
+
+With the vendor firmware running, the Bluetooth radio can also send and receive raw 1 Mb/s GFSK packets with a chosen frequency and access address, up to 250 bytes and a CRC. No pairing or Bluetooth stack is involved.
 
 ```c
 cyw_check(cyw_up());
 cyw_check(cyw_bt_firmware(0x70000));
-cyw_check(cyw_bt_air_send(2460, 0x5a3c9617, "hello", 5));    // on one Pico: repeated until the next call
+cyw_check(cyw_bt_air_send(2460, 0x5a3c9617, "hello", 5));    // sender: repeats until the next call
 ```
 ```c
-cyw_check(cyw_bt_air_listen(2460, 0x5a3c9617));              // on the other
-int n = cyw_bt_air_recv(text, sizeof text);                  // length, or CYW_E_TIMEOUT: nothing new
+cyw_check(cyw_bt_air_listen(2460, 0x5a3c9617));              // receiver
+int n = cyw_bt_air_recv(text, sizeof text);                  // length, or CYW_E_TIMEOUT if nothing new
 ```
 
-A message is repeated 1600 times a second up to 36 bytes and 800 times at 60 (longer ones were not counted) until you send the next one or stop, and the receiver returns each message once. The radio sends or listens, not both; the power is fixed. `examples/bt_air` is a chat between two Picos over their USB serial ports. From a PC the same is `c.bt_air_send()`, `c.bt_air_listen()` and `c.bt_air_recv()` in `python/cyw.py`. The functions are in [cyw/bluetooth.h](include/cyw/bluetooth.h), with `cyw_bluetooth`, not together with BTstack.
+A message is repeated until it is replaced or stopped: 1600 times per second up to 36 bytes, 800 times at 60 bytes (longer messages were not measured). The receiver returns each message once. The radio is half-duplex and the transmit power is fixed. `examples/bt_air` is a serial chat between two Picos. `python/cyw.py` has the same functions as `c.bt_air_send()`, `c.bt_air_listen()` and `c.bt_air_recv()`.
 
-The same radio sends and hears ordinary Bluetooth LE advertisements, also without a stack: `cyw_bt_adv_send()`, `cyw_bt_adv_listen()` and `cyw_bt_adv_recv()`. `examples/bt_adv` is a beacon that a phone or a PC shows as `cyw43-fun`, and it lists the devices it hears. It cannot connect; for that use BTstack.
+`cyw_bt_adv_send()`, `cyw_bt_adv_listen()` and `cyw_bt_adv_recv()` send and receive standard LE advertisements. `examples/bt_adv` advertises as `cyw43-fun` and lists nearby devices. Connections require BTstack.
 
-- The firmware comes from your copy of pico-sdk. BTstack is its submodule `lib/btstack` and has its own licence.
-- The antenna is shared. After `cyw_radio_start()` Wi-Fi has it, and then Bluetooth receives but **nobody hears it**. Give it back with `cyw_radio_antenna(false)` and take it only for short moments.
-- Call the library from the same place as BTstack, it has no locks.
-- If a PC does not connect over classic Bluetooth, let the board listen more often, see `gap_set_page_scan_activity()` in the example.
+Both APIs are in [cyw/bluetooth.h](include/cyw/bluetooth.h). Link `cyw_bluetooth`; they cannot be combined with BTstack.
 
-## Next to Wi-Fi
+## Running alongside Wi-Fi
 
-With `WIFI` your program runs beside the normal Wi-Fi firmware, in the time and memory that it leaves over. The Pico uses `pico_cyw43_arch` and lwIP as always.
+With `WIFI`, the program shares the Wi-Fi CPU with the vendor firmware and uses the time and memory it leaves free. The Pico keeps using `pico_cyw43_arch` and lwIP.
 
 ```cmake
 cyw_add_program(chip SOURCES chip.c WIFI STACK 4096)
@@ -249,157 +258,166 @@ target_link_libraries(my_project cyw_wifi pico_cyw43_arch_lwip_threadsafe_backgr
 ```
 ```c
 cyw43_arch_init();
-cyw43_arch_enable_sta_mode();                   // switches the chip on
-cyw_check(cyw_run(&chip));                      // then, before or after joining a network
+cyw43_arch_enable_sta_mode();                   // powers the chip up
+cyw_check(cyw_run(&chip));                      // before or after joining a network
 ```
 
-Calls, shared variables, queues, `printf()`, `cyw_timer()` and the crash report work as described above. A crash ends only your program, Wi-Fi goes on. New are the packets:
+Calls, shared variables, queues, `printf()`, `cyw_timer()` and crash reports work as in the other modes. A crash stops only your program; Wi-Fi keeps running. The chip can also process network packets:
 
 ```c
-bool cyw_wifi_on_packet(const uint8_t *frame, uint32_t bytes) {   // every received Ethernet frame, before the Pico gets it
-    ...                                                      // true = mine, the Pico does not see it
+bool cyw_wifi_on_packet(const uint8_t *frame, uint32_t bytes) {   // every received Ethernet frame
+    ...                                                      // true = consumed, not passed to the Pico
 }
 cyw_wifi_send_packet(frame, bytes);
 ```
 
-So the chip can answer the network while the Pico is busy or stopped. `tests/beside` does that for UDP port 7777.
+This lets the chip answer network requests while the Pico is busy or stopped. `tests/beside` does so for UDP port 7777.
 
-- `cyw_wifi_on_packet()` and the handler of `cyw_timer()` run in an interrupt. Be quick there; a crash there takes Wi-Fi down as well.
-- `cyw_loop()` should end with `cyw_sleep()`. Packets, calls and the timer wake it.
-- A program that never comes back from a call cannot be stopped. `cyw_run()` then returns an error until you do `cyw43_arch_deinit()` and `cyw43_arch_init()`.
-- Start a large program early, before or right after joining, and leave it there: later the free memory can be in smaller pieces. The firmware keeps 56 KB, with less `cyw_run()` says that the program is too big. `cyw_stack_left()` tells you how much of the stack was never used.
-- During the build a small loader goes into a copy of the firmware from your pico-sdk. Only version 7.95.49 is supported, another one stops the build. Do not publish the build folder, the firmware has its own licence.
-- Not together with Bluetooth, the radio, `cyw_irq()` or `cyw_up()`.
+- `cyw_wifi_on_packet()` and the `cyw_timer()` handler run in interrupt context. Keep them short; a crash there also stops Wi-Fi.
+- End `cyw_loop()` with `cyw_sleep()`. Packets, calls and the timer wake it.
+- A program stuck in a call cannot be stopped. `cyw_run()` returns an error until you call `cyw43_arch_deinit()` and `cyw43_arch_init()`.
+- Load large programs before or right after joining a network, because free memory becomes fragmented. 56 KB is reserved for the firmware; if less would remain, `cyw_run()` reports that the program is too big. `cyw_stack_left()` returns the amount of stack never used.
+- The build adds a small loader to a copy of the firmware from your pico-sdk. Only version 7.95.49 is supported; any other version stops the build. Do not publish the build folder, the firmware has a separate licence.
+- Bluetooth, direct radio access, `cyw_irq()` and `cyw_up()` are not available in this mode.
 
-## Libraries of others
+## Third-party libraries
 
-`cyw_add_library()` compiles any C sources for the chip, and `LIBRARIES` links them to your program:
+`cyw_add_library()` compiles C sources for the chip, and `LIBRARIES` links them:
 
 ```cmake
 cyw_add_library(chip_lwip SOURCES ${lwip_sources} INCLUDES chip ${PICO_SDK_PATH}/lib/lwip/src/include OPTIONS -Os)
 cyw_add_program(chip SOURCES chip.c WIFI STACK 9000 LIBRARIES chip_lwip)
 ```
 
-**[`examples/tls`](examples/tls)** is built like this from lwIP, [BearSSL](https://www.bearssl.org) and [micro-ecc](https://github.com/kmackay/micro-ecc): the Pico gives the chip a host name and exchanges plain text with it, and the chip does DNS, TCP, TLS 1.2 and the check of the certificate, next to its Wi-Fi firmware. For your own project take `tunnel.h`, it fits everything that runs over TLS.
+[`examples/tls`](examples/tls) uses this to run lwIP, BearSSL and micro-ecc on the chip as a TLS 1.2 client. Its `tunnel.h` can be reused for any protocol over TLS.
 
-## The radio
+## Radio
 
-`cyw_add_program(chip SOURCES chip.c RADIO)` adds [chip/cyw_radio.h](chip/cyw_radio.h), where every function is described:
+`cyw_add_program(chip SOURCES chip.c RADIO)` adds direct radio access. All functions are documented in [chip/cyw_radio.h](chip/cyw_radio.h).
 
-- `cyw_radio_temperature()`: the temperature of the chip from its own sensor, in degrees Celsius. With the Wi-Fi firmware of pico-sdk the same number is the variable `phy_tempsense`, read with `cyw43_ioctl()` while the radio is on.
-- `cyw_radio_iq_fix()`: the receiver shows every signal once more on the other side of the tuned frequency, about 38 to 40 dB weaker. A pair of numbers found for the board takes it to 50 dB or more (two boards measured, with the carrier of the Bluetooth radio of a second board as the signal). For recordings and spectra; reading frames does not need it.
-- Tuning from 2390 to 2500 MHz, gain by hand or automatic, a narrow filter for signals up to about 2 MHz wide, signal strength. With the narrow filter `cyw_radio_dbm()` turns it into dBm, from -100 to about -60. The zero of that scale comes from the noise of the receiver and not from a calibrated source, so it can be 5 dB off; differences were right within 1 dB.
-- `cyw_radio_zero()`: puts the zero of the samples back to the middle, in 2 ms. After each start it is somewhere else, and a high gain moves it by up to half of the range, so weak frames can get lost. Call it after `cyw_radio_listen()`, and again after another gain or frequency.
-- `cyw_radio_capture()` records 410 us at 20 MS/s and can stop at an event such as the start of a Wi-Fi frame.
-- `cyw_radio_listen()` lets a ring of 205 us run at 40 MS/s without a break. Your program reads what it needs meanwhile, also at 160 MHz only a part of it.
-- `cyw_radio_play_...()` transmits your own samples at 40 MS/s, about -4 to 10 dBm (measured on one board). From pieces of 1 us the CPU can put together a signal of any length.
-- Long Wi-Fi frames can go straight into the RAM of the chip: [chip/cyw_rx.h](chip/cyw_rx.h) switches the DMA of the receiver on. Without it only the first 512 bytes of a frame can be read. It is a building block and not a Wi-Fi driver, `tests/rx.c` shows how to use it. In a test network all 2683 frames of 600 to 1500 bytes at 24 Mb/s arrived, 1216 at a Pico W and 1467 at a Pico 2 W; two of them had a wrong checksum.
-- The AES of WPA2 is done by the MAC while the frame is on air: [chip/cyw_ccmp.h](chip/cyw_ccmp.h) decrypts long frames on their way to the RAM and encrypts what is sent. It is known right at the end of a frame if it was good, so it can be acknowledged in time at 96 MHz too. `examples/wifi_bare` uses it.
+**Receiving**
 
-**The PSM.** The MAC has a small processor of its own, and `PSM` runs your program there too:
+- Tuning from 2390 to 2500 MHz, manual or automatic gain, and a narrow filter for signals up to about 2 MHz wide.
+- `cyw_radio_capture()` records 410 us at 20 MS/s and can stop on an event such as the start of a Wi-Fi frame.
+- `cyw_radio_listen()` writes samples continuously at 40 MS/s into a 205 us ring buffer. The Wi-Fi CPU can read only part of them, even at 160 MHz.
+- `cyw_radio_dbm()` returns the signal strength with the narrow filter, from -100 to about -60 dBm. The scale is derived from receiver noise, not a calibrated source: absolute values can be off by 5 dB, differences were accurate within 1 dB.
+- `cyw_radio_zero()` removes the DC offset in 2 ms. The offset changes with every start, gain and frequency; at high gain it can reach half of the range and hide weak frames. Call it after `cyw_radio_listen()` and after each gain or frequency change.
+- `cyw_radio_iq_fix()` corrects I/Q imbalance. It improves image rejection from 38–40 dB to at least 50 dB with a pair of values found for each board (measured on two boards). Useful for recordings and spectra, not needed for decoding frames.
+- The narrow filter mode always uses full input gain; gain steps only scale the output. A strong nearby transmitter overloads it at any setting, for example 0 dBm from an adjacent board.
+
+**Transmitting**
+
+- `cyw_radio_play_...()` transmits custom samples at 40 MS/s, at about -4 to 10 dBm (measured on one board). The CPU can join 1 us segments into a signal of any length.
+- The sample memory is shared between receiving and transmitting. Switching takes 10 to 50 us.
+- You are responsible for complying with local radio regulations. The library only rejects carriers outside 2400 to 2483 MHz. This is not a certified transmitter; its spectrum was only compared with an ESP32-C5 and checked with another Pico W.
+
+**Wi-Fi frames**
+
+- [chip/cyw_rx.h](chip/cyw_rx.h) receives long frames into RAM by DMA; without it only the first 512 bytes are readable. In a test network all 2683 frames of 600 to 1500 bytes at 24 Mb/s arrived (1216 on a Pico W, 1467 on a Pico 2 W), two of them with a wrong checksum. See `tests/rx.c`.
+- [chip/cyw_ccmp.h](chip/cyw_ccmp.h) uses the MAC hardware for WPA2 AES encryption and decryption. The result is known at the end of the frame, early enough to acknowledge it at 96 MHz. See `examples/wifi_bare`.
+
+**Other**
+
+- `cyw_radio_temperature()` reads the chip temperature sensor in degrees Celsius. With the pico-sdk Wi-Fi firmware, read the variable `phy_tempsense` with `cyw43_ioctl()` while the radio is on.
+- `cyw_radio_start()` calls functions in the chip ROM and refuses to run if the ROM fingerprint does not match. The channel table is extracted from the Wi-Fi firmware in your pico-sdk during the build.
+
+### PSM
+
+The PSM handles tasks that need exact timing or continuous sample processing while the Wi-Fi CPU does something else. It has its own instruction set; the library includes an assembler:
 
 ```cmake
 cyw_add_program(chip SOURCES chip.c RADIO PSM peak.psm)
 ```
 
-It is a 16-bit one with its own assembler language, and it reads samples three times as fast as the CPU does. So it can look at the radio all the time while the CPU does something else, or change what is sent at an exact moment. [chip/cyw_psm.h](chip/cyw_psm.h) loads, starts, pauses and stops it, [docs/psm.md](docs/psm.md) describes the processor. `examples/psm` shows how strong the strongest moment of every 100 ms was, from about 4 million looks a second at 96 MHz.
-
-Good to know:
-
-- What you send, where, how strong and how long has to be allowed in your country, and that is up to you. The library only refuses a carrier outside 2400 to 2483 MHz. This is not a certified transmitter: the spectrum was only compared with an ESP32-C5 and looked at with another Pico W.
-- The memory of the samples is shared, so it is either receiving or transmitting. Changing takes some 10 to 50 us.
-- With the narrow filter the input always works at its full gain, the steps only change the numbers after it. A strong sender close by is too much for it at every step: 0 dBm from the next board on the table was.
-- `cyw_radio_start()` calls functions in the ROM of the chip. It checks a fingerprint of the ROM first and refuses another one. The channel table is cut out of the Wi-Fi firmware in your copy of pico-sdk during the build.
+[chip/cyw_psm.h](chip/cyw_psm.h) loads, starts, pauses and stops the program. [docs/psm.md](docs/psm.md) describes the processor and the assembler. `examples/psm` reports the peak signal level of every 100 ms, checking about 4 million samples per second at 96 MHz.
 
 ## Protocols
 
-The library knows the chip, not what is sent over it. Protocols are in the examples, and what several of them share is a module.
-
-**[modules/ieee802154](modules/ieee802154)** is the radio of Thread and Zigbee: it receives, acknowledges, waits for a free channel, sends and repeats. One line adds it to your project, its functions are in its README:
+[modules/ieee802154](modules/ieee802154) implements the IEEE 802.15.4 radio used by Thread and Zigbee: receiving, acknowledgements, clear channel assessment, transmitting and retries. To add it to a project:
 
 ```cmake
 include(${CYW_ROOT}/modules/ieee802154/ieee802154.cmake)
 target_link_libraries(my_project cyw_host cyw_154)
 ```
 
-Each example has a README with what it needs, how it was tested and what it cannot do. Those with \* run the Wi-Fi CPU at 160 MHz, which is overclocking.
+The examples below have READMEs with requirements, test results and limitations. Those marked \* overclock the Wi-Fi CPU to 160 MHz.
 
 | Wi-Fi | |
 |---|---|
-| [`espnow`](examples/espnow) | ESP-NOW, the short messages of ESP32 boards, with the normal Wi-Fi firmware and next to a Wi-Fi network. Needs nothing of this library |
-| [`espnow_bare`](examples/espnow_bare) | the same without the firmware, also encrypted. The rest of the chip is yours |
-| [`wifi_bare`](examples/wifi_bare) | a client of a WPA2 network without the firmware: 1 MB in about 1.4 s. An experiment, for a product take the driver of pico-sdk |
+| [`espnow`](examples/espnow) | ESP-NOW with the standard Wi-Fi firmware, also while connected to a network. Does not need this library |
+| [`espnow_bare`](examples/espnow_bare) | ESP-NOW without vendor firmware, with optional encryption |
+| [`wifi_bare`](examples/wifi_bare) | WPA2 client without vendor firmware, 1 MB in about 1.4 s. An experiment; for products use the pico-sdk driver |
 
 | Thread and Zigbee | |
 |---|---|
-| [`ieee802154`](examples/ieee802154) \* | shows the frames on USB and sends text to another board |
-| [`sniffer`](examples/sniffer) \* | shows them live in [Wireshark](https://www.wireshark.org) |
-| [`sniffer_dual`](examples/sniffer_dual) \* | the same for two channels at once, 10 MHz apart |
-| [`thread`](examples/thread) \* | a device in your Thread network, with [OpenThread](https://github.com/openthread/openthread) |
-| [`zigbee`](examples/zigbee) \* | a light for your Zigbee coordinator, with [avr-zigbee](https://github.com/dantudose/avr-zigbee) |
-| [`matter`](examples/matter) \* | a Matter light on Thread, for example for Home Assistant, with [matter-c](https://github.com/esp-dev/matter-c) |
+| [`ieee802154`](examples/ieee802154) \* | prints received frames on USB and sends text to another board |
+| [`sniffer`](examples/sniffer) \* | live capture in [Wireshark](https://www.wireshark.org) |
+| [`sniffer_dual`](examples/sniffer_dual) \* | live capture of two channels 10 MHz apart |
+| [`thread`](examples/thread) \* | Thread end device with [OpenThread](https://github.com/openthread/openthread) |
+| [`zigbee`](examples/zigbee) \* | Zigbee light with [avr-zigbee](https://github.com/dantudose/avr-zigbee) |
+| [`matter`](examples/matter) \* | Matter light over Thread with [matter-c](https://github.com/esp-dev/matter-c), for example for Home Assistant |
 
 | Signals | |
 |---|---|
-| [`sdr`](examples/sdr) \* | a receiver for SDR++, GNU Radio and others, 250 000 samples a second without a gap |
-| [`psm`](examples/psm) | how strong the strongest moment of every 100 ms was, a small program for the PSM |
+| [`sdr`](examples/sdr) \* | SDR receiver for SDR++, GNU Radio and others, 250 000 samples per second without gaps |
+| [`psm`](examples/psm) | peak signal level measured by the PSM |
 
-## Look around from Python
+## Python
 
-Flash `examples/monitor` and install `pyserial` and `numpy`. Then a PC can read and write everything in the chip:
+Flash `examples/monitor` and install `pyserial` and `numpy` to access the chip from a PC:
 
 ```python
 from cyw import Chip                            # python/cyw.py
 c = Chip("COM5"); c.up(96)
-hex(c.r32("CC_CHIP_ID"))                        # registers by name or by address
+hex(c.r32("CC_CHIP_ID"))                        # registers by name or address
 c.radio(); c.tune(2437); c.gain(24)
-c.temperature()                                 # of the chip, degrees Celsius
-c.iq_fix(4, 26)                                 # less of the mirror image, a pair for each board: cyw_radio.h
+c.temperature()                                 # chip temperature in degrees Celsius
+c.iq_fix(4, 26)                                 # I/Q correction, values differ per board: cyw_radio.h
 iq = c.capture()                                # 8192 complex samples, 410 us
 c.capture(event=26)                             # stops at the start of a Wi-Fi frame
 c.get("PHY_GAIN_DIG.STEP")
 ```
 
-It also runs your programs, without a program for the Pico and without CMake. Build one with `python tools/chip_build.py blink.c`:
+It can also load chip programs, without CMake or a Pico program. Build one with `python tools/chip_build.py blink.c`:
 
 ```python
-p = c.load("blink.bin")                         # or c.bt_load() for one built with --bt
+p = c.load("blink.bin")                         # or c.bt_load() for a program built with --bt
 p.blink(100)                                    # crashes are reported here too
 print(p.log())
 p.read("table")                                 # a global variable as bytes; also p.write("table", data)
-p.pop("lines")                                  # what waits in a queue
+p.pop("lines")                                  # items waiting in a queue
 ```
 
-`chip_build.py` makes `blink.bin` and `blink.json`. Keep them together, the names and lines are in the second one. After `c.load()` the monitor is gone, so registers of the radio and `c.capture()` come back with `c.up()`.
+`chip_build.py` creates `blink.bin` and `blink.json`; keep them together, the second one holds names and line numbers. `c.load()` replaces the monitor code on the chip. To use radio registers and `c.capture()` again, call `c.up()`.
 
-## Examples and files
+## Repository
 
-Build the examples: `cmake -S examples -B build -G Ninja -DPICO_BOARD=pico_w`, then `cmake --build build`. They need `PICO_SDK_PATH`.
+To build the examples, set `PICO_SDK_PATH` and run `cmake -S examples -B build -G Ninja -DPICO_BOARD=pico_w`, then `cmake --build build`.
 
 | | |
 |---|---|
-| `examples/led`, `espnow`, `espnow_bare`, `wifi_bare`, `two_cpus`, `bluetooth`, `bt_air`, `bt_adv`, `tls`, `monitor`, `psm`, `ieee802154`, `sniffer`, `sniffer_dual`, `thread`, `zigbee`, `matter`, `sdr` | described above |
-| `include/cyw/`, `host/` | the Pico side |
-| `chip/` | the chip side |
-| `modules/` | ready programs for the chip that several examples share |
-| `docs/registers.md` | what is known about the registers, and how sure each entry is |
-| `docs/psm.md` | the processor inside the MAC and its language; the assembler is `tools/psm.py` |
-| `regs/` | the same as tables; `tools/gen_regs.py` makes the headers and the document |
-| `template/` | what `new_project.py` copies |
-| `tests/board.py` | checks a board that runs the monitor, about a minute |
-| `tests/air.py` | checks the radio with two boards that run the monitor: each sends short tones, the other one listens |
-| `tests/psm.py` | checks the assembler, and with a board that runs the monitor the PSM |
-| `tests/rx.c` | long Wi-Fi frames through the DMA, shows how to use `cyw_rx.h` |
-| `tests/beside.py` | checks a program next to Wi-Fi, with `tests/beside` on the board |
-| `tests/api`, `tests/host_log` | checks everything between the two sides; `host_log` prints the result on USB |
+| `include/cyw/`, `host/` | Pico side of the library |
+| `chip/` | chip side of the library |
+| `modules/` | chip programs shared by several examples |
+| `examples/` | the examples above, and `led`, a basic one |
+| `docs/registers.md` | known registers, with a confidence level for each entry |
+| `docs/psm.md` | PSM and its assembler, `tools/psm.py` |
+| `regs/` | register tables; `tools/gen_regs.py` generates the headers and the document |
+| `template/` | project template for `new_project.py` |
+| `tests/board.py` | board test through the monitor, about a minute |
+| `tests/air.py` | radio test with two boards running the monitor |
+| `tests/psm.py` | tests of the assembler and, with a board running the monitor, the PSM |
+| `tests/rx.c` | receiving long Wi-Fi frames by DMA |
+| `tests/beside.py` | test of the `WIFI` mode, with `tests/beside` on the board |
+| `tests/api`, `tests/host_log` | host–chip communication tests; `host_log` prints the result on USB |
 | `tests/bt.py` | connects from a Windows PC to `examples/bluetooth` or `tests/bt_echo` |
 
-The memory of the first processor: vectors at 0, the mailbox at 0xc0, 0x100 to 0x3ff belongs to the ROM, your program from 0x400, the stack below 0x7f7c0, above it what the programs print and the mailbox of the second processor.
+Wi-Fi CPU memory map: vectors at 0, mailbox at 0xc0, 0x100 to 0x3ff reserved for the ROM, program from 0x400, stack below 0x7f7c0, then the log buffer and the Bluetooth CPU mailbox.
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). Three files on the Pico side follow code of pico-sdk and also keep its licence, see [LICENSE-pico-sdk.txt](LICENSE-pico-sdk.txt). In `examples/matter` the patch for matter-c and `identity.h` are Apache-2.0, see [LICENSE-Apache-2.0.txt](examples/matter/LICENSE-Apache-2.0.txt).
+MIT, see [LICENSE](LICENSE). Three files on the Pico side are based on pico-sdk code and also keep its licence, see [LICENSE-pico-sdk.txt](LICENSE-pico-sdk.txt). In `examples/matter`, the matter-c patch and `identity.h` are Apache-2.0, see [LICENSE-Apache-2.0.txt](examples/matter/LICENSE-Apache-2.0.txt).
 
-There is no firmware of the vendor here. The build takes it from your copy of pico-sdk, and it ends up in your UF2 file. It has its own licence, and with `WIFI` it is changed there. Think of that before you give such a UF2 file to others.
+This repository contains no vendor firmware. The build takes it from your pico-sdk and includes it in the UF2 file; in `WIFI` mode it is also modified. Check the firmware licence before distributing such a UF2 file.
 
 The name is a nod to [ch32fun](https://github.com/cnlohr/ch32fun).

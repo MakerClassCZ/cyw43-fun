@@ -1,20 +1,28 @@
-# A Matter light on Thread
+# Matter light over Thread
 
-A Matter light on Thread, the LED of the board, with [matter-c](https://github.com/esp-dev/matter-c) on top of the Thread example. Home Assistant or another controller adds it with the code 2333-171-2339 and switches it. Type the Thread network on USB first, as in `examples/thread`; adding over Bluetooth is not there.
+Controls the LED of the board as a Matter light, using [matter-c](https://github.com/esp-dev/matter-c) on top of the Thread example. The radio module [ieee802154](../../modules/ieee802154) overclocks the Wi-Fi CPU to 160 MHz.
 
-The radio is the module [ieee802154](../../modules/ieee802154), which runs the Wi-Fi CPU at 160 MHz. That is overclocking.
+## Usage
 
-The board can be added in the first 15 minutes after its start (restart it for another 15), and remembers its controllers in the flash.
+This is a separate CMake project; the build commands are at the top of its `CMakeLists.txt`.
 
-## Tested
+1. Enter the Thread network over USB, as in `examples/thread`. Commissioning over Bluetooth is not supported.
+2. Add the device to Home Assistant or another controller with the code 2333-171-2339 within 15 minutes after start. Restart the board to open another 15-minute window.
 
-On a Pico W and a Pico 2 W with Home Assistant 2026.8.1 (Matter server with SDK 2025.7.0) and with a controller made of matter.js 0.18.2: adding takes 9 to 19 s, a command 40 to 110 ms, and the board is back by itself after a restart; the first command after a restart took 13 s. Adding with an iPhone through the app of Home Assistant did not work, and the reason is not known. Apple Home and Google Home were not tried. It takes about 600 KB of flash, 71 KB of heap when idle and 105 KB while it is added.
+Paired controllers are stored in flash.
 
-Since the PSM does a part of the work of the radio, it was only tested as a Thread device: it joined and answered pings, but no controller has added it.
+## Limitations
 
-## Good to know
+- Every board uses the same code, PIN (20202021) and key: the public development identity of the Matter SDK (test vendor FFF1). The controller must accept test devices; Home Assistant does.
+- matter-c is at an early stage and not certified. It presents a colour light, so the controller shows brightness and colour, but the LED only turns on and off.
+- matter-c does not support Thread. `matter-c.patch` adds the Network Commissioning and Thread Network Diagnostics clusters and fixes one bug. Apply it to commit 02d521e: `git -C matter-c apply matter-c.patch`. The patch and `identity.h` are Apache-2.0, see `examples/matter/LICENSE-Apache-2.0.txt`.
+- It uses about 600 KB of flash and 71 KB of heap, or 105 KB of heap during commissioning.
 
-- Every board has the same code, the same PIN (20202021) and the same key: the public development identity of the Matter SDK (test vendor FFF1). A controller must be set to accept test devices; Home Assistant is.
-- matter-c is young and not certified, and its light is a colour light: the controller shows brightness and colour, the LED only knows on and off.
-- matter-c has no Thread yet. `matter-c.patch` adds it (the clusters Network Commissioning and Thread Network Diagnostics) and repairs one error: `git -C matter-c apply matter-c.patch` on its commit 02d521e. The patch and `identity.h` are under Apache-2.0 like their sources, see `examples/matter/LICENSE-Apache-2.0.txt`.
-- It is a project of its own, the build is at the top of its `CMakeLists.txt`.
+## Test results
+
+Pico W and Pico 2 W with Home Assistant 2026.8.1 (Matter server with SDK 2025.7.0) and a controller based on matter.js 0.18.2:
+
+- Commissioning takes 9 to 19 s, a command 40 to 110 ms. The board reconnects after a restart; the first command then took 13 s.
+- Commissioning from an iPhone through the Home Assistant app failed for an unknown reason. Apple Home and Google Home were not tested.
+
+These tests were done before the radio module used the PSM. Since then only the Thread connection has been tested (joining and pings), not a Matter controller.

@@ -1,7 +1,7 @@
-# A receiver for SDR programs
+# SDR receiver
 
-A receiver for SDR programs, 250 000 samples a second without a gap.
+Streams 250 000 samples per second without gaps to SDR programs.
 
-Start `python examples/sdr/rtl_tcp.py PORT`, and choose the source RTL-TCP at 127.0.0.1 in SDR++, GNU Radio or others.
+Run `python examples/sdr/rtl_tcp.py PORT` and select an RTL-TCP source at 127.0.0.1 in SDR++, GNU Radio or another program.
 
-Two boards on one USB hub lose samples, as one takes half of what USB can carry.
+One board uses about half of the USB bandwidth, so two boards on the same hub lose samples.
