@@ -1,6 +1,6 @@
 # cyw43-fun
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25691660.svg)](https://doi.org/10.5281/zenodo.25691660)
+[![build](https://github.com/MakerClassCZ/cyw43-fun/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/MakerClassCZ/cyw43-fun/actions/workflows/build.yml) [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25691660.svg)](https://doi.org/10.5281/zenodo.25691660)
 
 A small SDK for running custom code on the CYW43439, the Wi-Fi/Bluetooth chip of the Raspberry Pi Pico W and Pico 2 W.
 
