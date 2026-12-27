@@ -1,34 +1,35 @@
-// CCMP, the AES of WPA2, done by the MAC while a Wi-Fi frame comes in or goes out. The CPU sees
-// only the frame that is readable, and encryption costs no time. It works at 96 MHz too.
+// Hardware CCMP (WPA2 AES) encryption and decryption in the MAC, performed while a Wi-Fi frame is
+// received or transmitted. It takes no CPU time and works at 96 MHz.
 //
-// The frames have a header of 24 bytes (no QoS, no fourth address), then the 8 bytes with their
-// number and the key id. The MAC takes the number from there. It does not look for old numbers and
-// does not count for you: never send the same number twice with one key.
+// Frames must have a 24-byte header (no QoS, no fourth address) followed by the 8-byte CCMP header
+// with the packet number and key ID. The MAC reads the packet number from there, but neither
+// detects replays nor increments it. Never send two frames with the same packet number and key.
 //
-// Receiving works together with cyw_rx.h, so only for frames of more than 512 bytes:
+// Receiving requires cyw_rx.h, so it works only for frames longer than 512 bytes:
 //
-//     ... a frame for us, longer than 512 bytes, its first 24 bytes are in the shared memory
+//     ... a frame for this device, longer than 512 bytes, its first 24 bytes are in shared memory
 //     cyw_ccmp_go_on(key, ofdm);             // instead of cyw_rx_go_on()
-//     ... the acknowledgement is loaded, MAC_RX_STATUS says that the frame has ended
-//     good = cyw_ccmp_end(MAC_TX_CONTROL_START_M | MAC_TX_CONTROL_CHECKSUM_M);  // sends it if good
-//     while (!cyw_rx_there()) ...            // up to 60 us, else cyw_rx_start() again
+//     ... the acknowledgement is loaded, MAC_RX_STATUS reports the end of the frame
+//     good = cyw_ccmp_end(MAC_TX_CONTROL_START_M | MAC_TX_CONTROL_CHECKSUM_M);  // sends it if valid
+//     while (!cyw_rx_there()) ...            // up to 60 us; on timeout call cyw_rx_start() again
 //     cyw_ccmp_stop();
 //
-// In the room the content is readable, the number is still before it and the 8 bytes of the proof
-// after it. The checksum of the frame no longer fits, and the proof has done its work.
+// The buffer then contains the CCMP header, the decrypted payload and the 8-byte MIC, which has
+// already been verified. The frame checksum no longer matches.
 //
 // Sending:
 //
 //     cyw_ccmp_send(key, ofdm);              // before MAC_TX_MOVE
-//     ... send the frame with its number and the readable content. MAC_TX_BYTES without the 8
-//         bytes of the proof, the MAC adds them; but the length in the PLCP header counts them
+//     ... send the frame with its CCMP header and plaintext payload. The MAC appends the 8-byte MIC:
+//         exclude it from MAC_TX_BYTES, but include it in the length in the PLCP header
 //     cyw_ccmp_stop();
 #pragma once
 #include "cyw_rx.h"
 
-// key: the 16 bytes as they are. ofdm: 6 to 54 Mb/s, false: 1 to 11 Mb/s
+// key: 16 bytes in their original order. ofdm: true for 6 to 54 Mb/s, false for 1 to 11 Mb/s
 void cyw_ccmp_go_on(const uint16_t key[8], bool ofdm);
-// answer: for MAC_TX_CONTROL if the proof is right, 0 = do not answer. False: wrong key or changed
+// answer: value written to MAC_TX_CONTROL if the MIC is valid, 0 = no acknowledgement. Returns
+// false if the MIC is invalid (wrong key or modified frame).
 bool cyw_ccmp_end(uint32_t answer);
 void cyw_ccmp_send(const uint16_t key[8], bool ofdm);
 void cyw_ccmp_stop(void);

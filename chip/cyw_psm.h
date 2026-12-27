@@ -1,43 +1,46 @@
-// The PSM: a third processor in the chip, the controller inside the MAC. It is a 16-bit one, does
-// one instruction a cycle at the clock of the Wi-Fi CPU, and reaches the samples of the radio and
-// the registers of the MAC much faster than that CPU does. It is worth it where much is read and
-// little comes out. docs/psm.md has its language, and how long things take.
+// Loads and controls programs on the PSM, the 16-bit controller inside the Wi-Fi MAC. It executes
+// one instruction per cycle at the Wi-Fi CPU clock and accesses radio samples and MAC registers
+// much faster than the CPU. It suits tasks that read many samples and produce little output.
+// docs/psm.md describes the assembly language and instruction timing.
 //
 //     cyw_add_program(chip SOURCES chip.c RADIO PSM peak.psm)
 //
 //     #include "cyw_psm.h"
-//     #include "peak.psm.h"                      // made from peak.psm: peak_psm[], peak_LIMIT
-//     cyw_radio_start();                         // the PSM needs it
+//     #include "peak.psm.h"                      // generated from peak.psm: peak_psm[], peak_LIMIT
+//     cyw_radio_start();                         // required by the PSM
 //     cyw_psm_load(peak_psm, sizeof peak_psm);
 //     cyw_psm_put(peak_LIMIT, 100);              // LIMIT = [2] in peak.psm
 //     cyw_psm_start();
 //
-// There is one PSM, so one program at a time. Use these functions from one place, not from
-// cyw_loop() and an interrupt at once.
+// Only one PSM program can run at a time. These functions are not reentrant: do not call them from
+// both cyw_loop() and an interrupt handler.
 #pragma once
 #include "cyw_radio.h"
 
-enum { CYW_PSM_SHARED = 4096 };  // 16-bit words of the memory that both sides see
+enum { CYW_PSM_SHARED = 4096 };  // size of the memory shared with the CPU, in 16-bit words
 
-// Stops the program before, puts this one in and sets the shared memory to 0. CYW_OK,
-// CYW_E_TOO_BIG (8192 instructions fit) or CYW_E_RADIO: no cyw_radio_start() yet
+// Stops the current program, loads a new one and clears the shared memory. Returns CYW_OK,
+// CYW_E_TOO_BIG (the limit is 8192 instructions) or CYW_E_RADIO if cyw_radio_start() has not been
+// called.
 int cyw_psm_load(const uint32_t *program, uint32_t bytes);
-// Runs it from its first instruction, also again after cyw_psm_stop(). REPORT is 0 then
+// Runs the program from its first instruction and resets REPORT to 0. Also restarts it after
+// cyw_psm_stop().
 void cyw_psm_start(void);
 
-// The bus of the MAC can hang for good when the PSM is stopped while it reads samples. So these two
-// ask the program first, and it rests at a good moment, see .rest in docs/psm.md.
-// Pause before you send or change the capture, too. False: it did not rest within 1 ms.
-// Without a running program it is true at once, so code that sends needs no question.
+// Stopping the PSM during a sample read can hang the MAC bus. cyw_psm_pause() and cyw_psm_stop()
+// therefore ask the program to pause at a safe point, see .rest in docs/psm.md.
+// Also pause the program before transmitting or changing the capture. cyw_psm_pause() returns false
+// if the program did not pause within 1 ms, and true immediately if no program is running.
 bool cyw_psm_pause(void);
 void cyw_psm_resume(void);
-void cyw_psm_stop(void);  // for good; a program that never rests is stopped where it is
+void cyw_psm_stop(void);  // a program that does not reach .rest is stopped wherever it is
 
-// The register REPORT of the program. The quickest way to see that something is new: count there.
-// 0 before the first cyw_psm_load(), so cyw_loop() may ask at any time
+// Reads the REPORT register of the program. This is the fastest way to detect new results: let the
+// program increment it. Returns 0 before the first cyw_psm_load(), so it can be called at any time.
 uint32_t cyw_psm_report(void);
 
-// Shared memory, after cyw_psm_load(). Address in 16-bit words. The PSM may lose a cycle meanwhile
+// Shared memory access, after cyw_psm_load(). Addresses are in 16-bit words. An access can delay
+// the PSM by one cycle.
 void cyw_psm_put(uint32_t at, uint32_t value);
 uint32_t cyw_psm_get(uint32_t at);
 void cyw_psm_write(uint32_t at, uint32_t n, const uint16_t *from);

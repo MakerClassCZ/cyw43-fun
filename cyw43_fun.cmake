@@ -1,24 +1,25 @@
-# cyw43-fun for CMake. include() this after pico_sdk_init(). It gives you:
+# CMake integration of cyw43-fun. Include it after pico_sdk_init(). It provides:
 #
-#   cyw_host        library: the chip from the side of the Pico, cyw/host.h
-#   cyw_wifi        library: the same next to the normal Wi-Fi of pico_cyw43_arch, for programs with WIFI
-#   cyw_bluetooth   library: the Bluetooth firmware, cyw/bluetooth.h
-#   cyw_btstack     library: BTstack on top of it
+#   cyw_host        library: host-side API, cyw/host.h
+#   cyw_wifi        library: host-side API for WIFI programs, together with pico_cyw43_arch
+#   cyw_bluetooth   library: vendor Bluetooth firmware, cyw/bluetooth.h
+#   cyw_btstack     library: BTstack on top of cyw_bluetooth
 #
 #   cyw_add_program(name SOURCES a.c ... [BT] [WIFI [STACK bytes]] [RADIO [PSM p.psm ...]] [OPTIONS -O3 ...] [INCLUDES dir ...]
 #                   [HEADERS types.h ...] [LIBRARIES lib ...])
-#       builds a program for the chip and makes it a library `name` with the header name.h
-#         BT       for the Bluetooth CPU instead of the Wi-Fi CPU
-#         WIFI     next to the Wi-Fi firmware, needs cyw_wifi; STACK is 4096 if you do not say
-#         RADIO    with the radio, cyw_radio.h
-#         PSM      programs for the controller of the MAC, cyw_psm.h; each gives a header p.psm.h
-#         OPTIONS  for the compiler
-#         INCLUDES folders with headers
-#         HEADERS  types that both sides use, for structures in CYW_CALL() and CYW_SHARED()
+#       builds a chip program and creates the library `name` with the generated header name.h
+#         BT       build for the Bluetooth CPU instead of the Wi-Fi CPU
+#         WIFI     run alongside the Wi-Fi firmware, requires cyw_wifi; STACK defaults to 4096
+#         RADIO    include radio support, cyw_radio.h
+#         PSM      PSM programs, cyw_psm.h; each generates a header p.psm.h
+#         OPTIONS  compiler options
+#         INCLUDES include directories
+#         HEADERS  headers with types shared by the host and the chip, for CYW_CALL() and CYW_SHARED()
+#         LIBRARIES  libraries created by cyw_add_library()
 #
 #   cyw_add_library(name SOURCES a.c ... [OPTIONS ...] [INCLUDES dir ...])
-#       compiles code of others for the chip, for LIBRARIES of cyw_add_program(). A program gets the INCLUDES and OPTIONS
-#       of its libraries too.
+#       compiles third-party code for the chip, for LIBRARIES of cyw_add_program(). Programs inherit the INCLUDES and
+#       OPTIONS of their libraries.
 include_guard(GLOBAL)
 set(CYW_ROOT ${CMAKE_CURRENT_LIST_DIR})
 if(NOT TARGET pico_stdlib)

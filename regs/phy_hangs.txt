@@ -1,4 +1,4 @@
-# PHY registers where a write stopped the bus while the Wi-Fi firmware had started the radio (PicoPad, tests with firmware 7.95.49). With cyw_radio_start() none of them does
+# PHY registers where a write hung the bus with the radio started by the Wi-Fi firmware (PicoPad, firmware 7.95.49). None of them does after cyw_radio_start()
 0x004
 0x005
 0x019

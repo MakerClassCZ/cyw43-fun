@@ -9,44 +9,44 @@ GSPI,0x08,STATUS,0,NO_DATA,the data of a read were not ready,public,datasheet
 GSPI,0x08,STATUS,2,OVERFLOW,the last write came too fast,public,datasheet
 GSPI,0x14,TEST,,,reads 0xFEEDBEAD when the bus works,public,datasheet
 GSPI,0x1d,RESPONSE_DELAY_F1,,,padding bytes before the data of a function 1 read,public,cyw43-driver
-F1,0x1000a,WINDOW_LOW,,,"address bits 15:8 of the 32 KB window, only bit 7 counts",public,cyw43-driver
+F1,0x1000a,WINDOW_LOW,,,address bits 15:8 of the 32 KB window; only bit 7 is used,public,cyw43-driver
 F1,0x1000b,WINDOW_MID,,,address bits 23:16,public,cyw43-driver
 F1,0x1000c,WINDOW_HIGH,,,address bits 31:24,public,cyw43-driver
 F1,0x1000e,CLOCK_CSR,,,clock requests and state,public,cyw43-driver
-F1,0x1000e,CLOCK_CSR,3,ALP_REQ,ask for the slow clock (crystal),public,cyw43-driver
-F1,0x1000e,CLOCK_CSR,4,HT_REQ,ask for the fast clock (PLL),public,cyw43-driver
-F1,0x1000e,CLOCK_CSR,6,ALP_ON,slow clock runs,public,cyw43-driver
-F1,0x1000e,CLOCK_CSR,7,HT_ON,fast clock runs,public,cyw43-driver
+F1,0x1000e,CLOCK_CSR,3,ALP_REQ,request the slow clock (crystal),public,cyw43-driver
+F1,0x1000e,CLOCK_CSR,4,HT_REQ,request the fast clock (PLL),public,cyw43-driver
+F1,0x1000e,CLOCK_CSR,6,ALP_ON,slow clock running,public,cyw43-driver
+F1,0x1000e,CLOCK_CSR,7,HT_ON,fast clock running,public,cyw43-driver
 CC,0x000,CHIP_ID,15:0,ID,43439 (0xa9af),measured,PicoPad; brcmsmac
 CC,0x000,CHIP_ID,19:16,REV,chip revision (5 on the PicoPad),measured,PicoPad; brcmsmac
 CC,0x060,GPIO_IN,,,"level of the GPIO pins of the chip; on a Pico W 0 = LED, 1 = power supply mode, 2 = USB power",measured,PicoPad; brcmsmac
 CC,0x064,GPIO_OUT,,,output level,measured,PicoPad; brcmsmac
 CC,0x068,GPIO_OE,,,output enable,measured,PicoPad; brcmsmac
-CC,0x06c,GPIO_CONTROL,,,who drives the pin; 0 = the two registers above,public,brcmsmac
-CC,0xc40,PIN_GROUP,,,"which 8 pins CC_PIN_FUNCTION is about: 0 = pins 0 to 7, 1 = the next ones",measured,Pico 2 W; bcmdhd (gci_indirect_addr)
-CC,0xe00,PIN_FUNCTION,,,"what the pins are connected to, 4 bits per pin; 1 = the GPIO registers. After a reset it is 0 and the LED stays dark, whatever the GPIO registers say",measured,Pico 2 W; bcmdhd (gci_chipctrl)
+CC,0x06c,GPIO_CONTROL,,,pin driver selection; 0 = the two registers above,public,brcmsmac
+CC,0xc40,PIN_GROUP,,,"group of 8 pins that CC_PIN_FUNCTION refers to: 0 = pins 0 to 7, 1 = the next 8",measured,Pico 2 W; bcmdhd (gci_indirect_addr)
+CC,0xe00,PIN_FUNCTION,,,"pin function, 4 bits per pin; 1 = GPIO registers. 0 after reset, so the LED stays off regardless of the GPIO registers",measured,Pico 2 W; bcmdhd (gci_chipctrl)
 CC,0xc7c,BT_CTRL,8,AWAKE,the Bluetooth firmware is awake,public,cybt_shared_bus of pico-sdk; PicoPad
-CC,0xc7c,BT_CTRL,24,FW_READY,"the Bluetooth firmware runs, about 0.29 s after its start",public,cybt_shared_bus of pico-sdk; PicoPad
-CC,0xd68,BT_BUFFER,,,address of the packet buffer in the Wi-Fi RAM; write it before the Bluetooth firmware starts,public,cybt_shared_bus of pico-sdk; PicoPad
-CC,0xd6c,BT_HOST_CTRL,1,DATA_VALID,change it after a packet is written or read,public,cybt_shared_bus of pico-sdk; PicoPad
+CC,0xc7c,BT_CTRL,24,FW_READY,"the Bluetooth firmware is running, about 0.29 s after its start",public,cybt_shared_bus of pico-sdk; PicoPad
+CC,0xd68,BT_BUFFER,,,address of the packet buffer in Wi-Fi RAM; must be written before the Bluetooth firmware starts,public,cybt_shared_bus of pico-sdk; PicoPad
+CC,0xd6c,BT_HOST_CTRL,1,DATA_VALID,toggle after writing or reading a packet,public,cybt_shared_bus of pico-sdk; PicoPad
 CC,0xd6c,BT_HOST_CTRL,17,WAKE_BT,keep the Bluetooth firmware awake,public,cybt_shared_bus of pico-sdk; PicoPad
-CC,0xd6c,BT_HOST_CTRL,24,HOST_READY,the host may be sent packets,public,cybt_shared_bus of pico-sdk; PicoPad
-CC,0x1e0,CLOCK,1,REQ,"ask for the fast clock; without it the clock of the Wi-Fi CPU stops while it sleeps (wfi), and its SysTick timer with it",measured,PicoPad
-PMU,0x600,CONTROL,10,PLL_UPDATE,take over new PLL values; works only before the PLL starts,measured,PicoPad; field name from the public sbchipc.h
-PMU,0x614,TIMER,,,"counts the internal slow oscillator: about 33 kHz +-30 % (datasheet), 34.8 kHz on one Pico 2 W; not for measuring time",measured,Pico 2 W; datasheet
-PMU,0x618,MIN_RES,,,resources that always run,public,brcmsmac
-PMU,0x61c,MAX_RES,,,resources that may run. 0x7fffffff = everything,measured,PicoPad
+CC,0xd6c,BT_HOST_CTRL,24,HOST_READY,the host is ready to receive packets,public,cybt_shared_bus of pico-sdk; PicoPad
+CC,0x1e0,CLOCK,1,REQ,request the fast clock; without it the Wi-Fi CPU clock and its SysTick timer stop during sleep (wfi),measured,PicoPad
+PMU,0x600,CONTROL,10,PLL_UPDATE,apply new PLL values; works only before the PLL starts,measured,PicoPad; field name from the public sbchipc.h
+PMU,0x614,TIMER,,,"counts the internal slow oscillator: about 33 kHz +-30 % (datasheet), 34.8 kHz on one Pico 2 W; not suitable for timekeeping",measured,Pico 2 W; datasheet
+PMU,0x618,MIN_RES,,,resources that are always enabled,public,brcmsmac
+PMU,0x61c,MAX_RES,,,resources that may be enabled. 0x7fffffff = all,measured,PicoPad
 PMU,0x61c,MAX_RES,20,PHY_A,needed for the PHY clock,measured,PicoPad
 PMU,0x61c,MAX_RES,21,PHY_B,needed for the PHY clock,measured,PicoPad
 PMU,0x61c,MAX_RES,28,HT_START,needed for the fast clock,measured,PicoPad
 PMU,0x61c,MAX_RES,29,HT_AVAIL,needed for the fast clock,measured,PicoPad
 PMU,0x61c,MAX_RES,30,MACPHY_CLOCK,needed for the PHY clock,measured,PicoPad
 PMU,0x660,PLL_ADDR,,,selects one of the PLL control words,public,brcmsmac
-PMU,0x664,PLL_DATA,,,"words 4 and 5 hold the dividers of the 960 MHz oscillator, one byte each. Word 4: bits 7:0 the Wi-Fi CPU, 15:8 the buses and the MAC. With all of them at 5 the receiver fails",measured,PicoPad; Pico 2 W
+PMU,0x664,PLL_DATA,,,"words 4 and 5 hold the dividers of the 960 MHz oscillator, one byte each. Word 4: bits 7:0 for the Wi-Fi CPU, 15:8 for the buses and the MAC. The receiver fails with all dividers set to 5",measured,PicoPad; Pico 2 W
 CORE,0x000,CC_BASE,,,"chipcommon and PMU, wrapper at 0x18100000",public,cyw43-driver
-CORE,0x1000,MAC_BASE,,,"d11: MAC, and the way to PHY and radio, wrapper at 0x18101000",public,Nexmon
+CORE,0x1000,MAC_BASE,,,"d11: MAC and access to PHY and radio, wrapper at 0x18101000",public,Nexmon
 CORE,0x2000,SDIO_BASE,,,"host interface, wrapper at 0x18102000",public,cyw43-driver
-CORE,0x2040,SDIO_MAILBOX,1,INT_ACK,the host interrupts the Wi-Fi firmware; it does nothing more than wake up,measured,brcmfmac (sdio.c of Linux); Pico 2 W
+CORE,0x2040,SDIO_MAILBOX,1,INT_ACK,the host interrupts the Wi-Fi firmware; this only wakes it up,measured,brcmfmac (sdio.c of Linux); Pico 2 W
 CORE,0x3000,CM3_BASE,,,"the Cortex-M3, wrapper at 0x18103000",public,cyw43-driver
 CORE,0x4000,SOCSRAM_BASE,,,"RAM, ROM and ROM patches, wrapper at 0x18104000",public,cyw43-driver
 CORE,0x100000,CC_WRAP,,,wrapper of chipcommon,public,cyw43-driver
@@ -54,105 +54,105 @@ CORE,0x101000,MAC_WRAP,,,wrapper of the MAC,public,cyw43-driver
 CORE,0x103000,CM3_WRAP,,,wrapper of the CPU,public,cyw43-driver
 CORE,0x104000,SOCSRAM_WRAP,,,wrapper of the memory,public,cyw43-driver
 WRAP,0x408,AI_IOCTRL,0,CLOCK,core clock on,public,cyw43-driver
-WRAP,0x408,AI_IOCTRL,1,FORCE,clock forced through all of the core,public,cyw43-driver
+WRAP,0x408,AI_IOCTRL,1,FORCE,clock forced on for the whole core,public,cyw43-driver
 WRAP,0x408,AI_IOCTRL,2,PHY_CLOCK,MAC core only: PHY clock on,code,rom 0x84f11c
 WRAP,0x408,AI_IOCTRL,3,PHY_RESET,MAC core only: PHY held in reset,code,"rom 0x84f11c, 0x84e5b8"
 WRAP,0x408,AI_IOCTRL,7:6,WIDTH,"MAC core only: channel width, 0 = 10, 1 = 20, 2 = 40 MHz",code,rom 0x84d178
 WRAP,0x800,AI_RESETCTRL,0,RESET,core in reset,public,cyw43-driver
 SOCSRAM,0x010,BANK_INDEX,,,selects a RAM bank for BANK_PDA,public,cyw43-driver
-SOCSRAM,0x028,PATCH_CONTROL,31,ON,"ROM patches: 8-byte pieces of ROM are read from RAM instead. Off after power-up, the Wi-Fi firmware turns it on",measured,PicoPad; firmware 0x17016
+SOCSRAM,0x028,PATCH_CONTROL,31,ON,"enables ROM patches: 8-byte blocks of ROM are replaced by RAM contents. Off after power-up, enabled by the Wi-Fi firmware",measured,PicoPad; firmware 0x17016
 SOCSRAM,0x02c,PATCH_BASE,,,address of the replacements in RAM,code,firmware 0x1702a
-SOCSRAM,0x030,PATCH_INDEX,,,"line of the patch table, bit 31 = busy",code,firmware 0x16ff4
-SOCSRAM,0x034,PATCH_LINE,,,content of the line,code,firmware 0x16ff4
-SOCSRAM,0x044,BANK_PDA,,,power-down of the selected bank; 0 = keeps running,public,cyw43-driver
+SOCSRAM,0x030,PATCH_INDEX,,,"patch table index, bit 31 = busy",code,firmware 0x16ff4
+SOCSRAM,0x034,PATCH_LINE,,,contents of the patch table entry,code,firmware 0x16ff4
+SOCSRAM,0x044,BANK_PDA,,,power-down of the selected bank; 0 = stays powered,public,cyw43-driver
 MAC,0x120,CONTROL,,,MAC control; 0x04000400 after reset,code,rom 0x84d844
-MAC,0x120,CONTROL,1,RUN,"the PSM runs; see `cyw_psm.h`",measured,PicoPad
-MAC,0x120,CONTROL,2,FROM_START,"the PSM goes to its first instruction; set it together with RUN, then only RUN",measured,PicoPad
-MAC,0x120,CONTROL,8,SHARED,"switches the shared memory of the PSM on",measured,PicoPad
-MAC,0x128,INTSTATUS,0,SUSPENDED,the MAC microcode has stopped itself,code,rom 0x84ff44
-MAC,0x130,SAMPLE_ADDR,,,"byte address in the sample memory (8192 words, normally MAC templates and transmit queues). The capture and the player share it",measured,PicoPad
-MAC,0x134,SAMPLE_DATA,,,"a read returns one word and moves the address on; 15.6 to 20 CPU cycles",measured,PicoPad
-MAC,0x160,MEM_ADDR,,,"address in 32-bit words for MEM_DATA; bits 19:16: 0 = program of the PSM (16384 words), 1 = its shared memory (2048); bit 24 moves on with each write, bit 25 with each read. Read it back before using MEM_DATA",measured,PicoPad; bcm-v4 wiki
-MAC,0x164,MEM_DATA,,,"the word there; in shared memory 16 bits alone work too, at 0x164 and 0x166",measured,PicoPad; bcm-v4 wiki
-MAC,0x180,TIME_LO,,,"microseconds, once TIME_CONTROL is on and TIME_STEP is right. The Wi-Fi standard calls it TSF",measured,Pico 2 W
-MAC,0x1e0,CLOCK,1,REQ,ask for the fast clock,measured,PicoPad; rom 0x84d57c
-MAC,0x1e0,CLOCK,17,ON,the MAC has the fast clock,measured,PicoPad; rom 0x84d57c
-MAC,0x200,DMA0,,,"transmit queue 0, 64-bit descriptors. Control bit 2 = loopback, copies memory to memory without the CPU",measured,PicoPad
-MAC,0x220,RX_DMA,0,ON,"receive queue 0: long frames into the RAM, chip/cyw_rx.c",measured,PicoPad; brcmsmac
-MAC,0x220,RX_DMA,7:1,OFFSET,"so many bytes stay free at the beginning of the room",measured,PicoPad; brcmsmac
-MAC,0x220,RX_DMA,11,NO_PARITY,"no parity bits in the ring",measured,PicoPad; brcmsmac
-MAC,0x224,RX_DMA_STOP,,,"address of the place in the ring where it stops, the lower 16 bits",measured,PicoPad; brcmsmac
-MAC,0x228,RX_DMA_RING,,,"address of the ring. A place is 4 words: flags (bit 28 = the last one, go round), bytes of the room, its address, 0",measured,PicoPad; brcmsmac
-MAC,0x22c,RX_DMA_RING_HIGH,,,"the upper half of the address, 0",measured,PicoPad; brcmsmac
-MAC,0x230,RX_DMA_STATUS,11:0,AT,"the place it works on, the lower bits of its address. Moves on when a frame is in the RAM",measured,PicoPad; brcmsmac
-MAC,0x3d8,RADIO_ADDR,,,number of a radio register,measured,PicoPad; rom 0x86c064
-MAC,0x3da,RADIO_DATA,,,its value,measured,PicoPad; rom 0x86c064
+MAC,0x120,CONTROL,1,RUN,the PSM is running; see `cyw_psm.h`,measured,PicoPad
+MAC,0x120,CONTROL,2,FROM_START,"resets the PSM to its first instruction; set it together with RUN, then write RUN alone",measured,PicoPad
+MAC,0x120,CONTROL,8,SHARED,enables the PSM shared memory,measured,PicoPad
+MAC,0x128,INTSTATUS,0,SUSPENDED,the MAC microcode has suspended itself,code,rom 0x84ff44
+MAC,0x130,SAMPLE_ADDR,,,"byte address in the sample memory (8192 words, normally used for MAC templates and transmit queues). Shared by capture and playback",measured,PicoPad
+MAC,0x134,SAMPLE_DATA,,,a read returns one word and increments the address; takes 15.6 to 20 CPU cycles,measured,PicoPad
+MAC,0x160,MEM_ADDR,,,"32-bit word address for MEM_DATA; bits 19:16: 0 = PSM program memory (16384 words), 1 = PSM shared memory (2048 words); bit 24 increments after each write, bit 25 after each read. Read it back before using MEM_DATA",measured,PicoPad; bcm-v4 wiki
+MAC,0x164,MEM_DATA,,,data at the selected address; shared memory also supports 16-bit accesses at 0x164 and 0x166,measured,PicoPad; bcm-v4 wiki
+MAC,0x180,TIME_LO,,,"microseconds, if TIME_CONTROL is on and TIME_STEP is set correctly. Called TSF in the Wi-Fi standard",measured,Pico 2 W
+MAC,0x1e0,CLOCK,1,REQ,request the fast clock,measured,PicoPad; rom 0x84d57c
+MAC,0x1e0,CLOCK,17,ON,the MAC is running on the fast clock,measured,PicoPad; rom 0x84d57c
+MAC,0x200,DMA0,,,"transmit queue 0, 64-bit descriptors. Control bit 2 = loopback, for memory-to-memory copies without the CPU",measured,PicoPad
+MAC,0x220,RX_DMA,0,ON,"receive queue 0: DMA of long frames to RAM, chip/cyw_rx.c",measured,PicoPad; brcmsmac
+MAC,0x220,RX_DMA,7:1,OFFSET,number of bytes left free at the start of the buffer,measured,PicoPad; brcmsmac
+MAC,0x220,RX_DMA,11,NO_PARITY,disables descriptor parity,measured,PicoPad; brcmsmac
+MAC,0x224,RX_DMA_STOP,,,"address of the descriptor where the DMA stops, lower 16 bits",measured,PicoPad; brcmsmac
+MAC,0x228,RX_DMA_RING,,,"address of the descriptor ring. A descriptor has 4 words: flags (bit 28 = last descriptor, wrap around), buffer size in bytes, buffer address, 0",measured,PicoPad; brcmsmac
+MAC,0x22c,RX_DMA_RING_HIGH,,,"upper half of the address, 0",measured,PicoPad; brcmsmac
+MAC,0x230,RX_DMA_STATUS,11:0,AT,"current descriptor, lower bits of its address. Advances when a frame has been written to RAM",measured,PicoPad; brcmsmac
+MAC,0x3d8,RADIO_ADDR,,,radio register number,measured,PicoPad; rom 0x86c064
+MAC,0x3da,RADIO_DATA,,,radio register value,measured,PicoPad; rom 0x86c064
 MAC,0x3e0,PHY_VERSION,11:8,TYPE,PHY type; 12 (LCN20) here,measured,PicoPad; rom 0x84e668
-MAC,0x3fc,PHY_ADDR,,,number of a PHY register,measured,PicoPad; rom 0x86bf78
-MAC,0x3fe,PHY_DATA,,,its value,measured,PicoPad; rom 0x86bf78
-MAC,0x402,RX_TO,,,"where in the shared memory the next Wi-Fi frame goes, in 16-bit words. There lie 2 bytes nobody needs, the 6 of the PLCP header, and the frame",measured,PicoPad; Pico 2 W
-MAC,0x404,RX_MOST,,,"no more bytes than this; at most 512. Longer ones: chip/cyw_rx.h",measured,PicoPad; Pico 2 W
-MAC,0x408,RX_QUEUE,,,"0x40 = take the frame that is coming. Right when HEADER is there or later, else it stops after 2 bytes. 0x14 = throw it away; done when bit 2 is 0 again. 2 = the frame may go on to the DMA, too; write it while the frame comes in, at its end it is too late. 1 = put the words of RX_HEADER before it: then it moves, and what has not come in yet is cut off",measured,PicoPad; Pico 2 W
-MAC,0x40e,RX_HEADER,,,"where in the shared memory the words lie that go before a frame to the DMA, in 16-bit words",measured,PicoPad
-MAC,0x410,RX_HEADER_WORDS,,,"how many, 16 bits each; 12 was tried",measured,PicoPad
-MAC,0x414,RX_RSSI,7:0,DBM,"strength of the frame that has just ended, signed. The Wi-Fi firmware reports the same",measured,Pico 2 W; PicoPad
-MAC,0x418,RX_BYTES,,,"bytes that are in so far, 6 of the PLCP header included; at most 510, there it stops until bytes are taken away",measured,PicoPad; Pico 2 W
-MAC,0x41a,RX_STATUS,11,HEADER,the PLCP header is read,measured,PicoPad; Pico 2 W
-MAC,0x41a,RX_STATUS,12,SIGNAL,a frame is on air,measured,PicoPad; Pico 2 W
-MAC,0x448,RX_LONG,,,"2 lets RX_QUEUE = 2 and 1 bring frames to the DMA; what else it does is not known",measured,PicoPad
-MAC,0x454,RX_EXPECT,,,"0 = the length comes from the PLCP header. Else the length with these 6 bytes, a smaller number cuts the frame off",measured,Pico 2 W
-MAC,0x492,CAPTURE,1,ON_A,"capture into the sample memory, set with ON_B",measured,PicoPad
-MAC,0x492,CAPTURE,4,ON_B,"capture into the sample memory, set with ON_A",measured,PicoPad
-MAC,0x492,CAPTURE,5,ONCE,1 = stop at the end; 0 = go round,measured,PicoPad
-MAC,0x492,CAPTURE,11,PLAY,"with ON_A: the sample memory from PLAY_START to PLAY_END goes to the transmitter, round and round, once PHY_PLAY is on. Write 0 to the register before",measured,"PicoPad, Pico 2 W; idea from nexmon and Schulz 2018"
-MAC,0x492,CAPTURE,12,PLAY_ONCE,"with PLAY: play once",guess,"nexmon for BCM4339, not tried"
-MAC,0x4c4,PSM_REPORT,,,"register spr062 of the PSM, here REPORT: a plain word that both sides read and write",measured,PicoPad
-MAC,0x4c6,PSM_ASK,,,"register spr063 of the PSM, here ASK: the same",measured,PicoPad
-MAC,0x4f0,PHY_PLL,5,REQ,PLL for the PHY on,measured,PicoPad; rom 0x84e600
-MAC,0x4f0,PHY_PLL,6,CAPTURE,set for a capture,measured,PicoPad
-MAC,0x4f0,PHY_PLL,13,ON,the PLL runs,measured,PicoPad; rom 0x84e600
-MAC,0x500,TX_CONTROL,0,START,"sends what TX_MOVE names. Written while a frame still comes in, it starts when that has ended for 10 us: an acknowledgement. Needs IFS_CONTROL",measured,PicoPad
-MAC,0x500,TX_CONTROL,4,LISTEN,"with START: waits until nobody is on air",measured,PicoPad
-MAC,0x500,TX_CONTROL,14,CHECKSUM,"with START: puts the 4 bytes of the checksum behind the frame",measured,PicoPad
-MAC,0x502,TX_AUX,,,"0xc0 or nothing is heard, though ON_AIR says so. 0 after a reset",measured,PicoPad
-MAC,0x50c,TX_RATE,,,"0x40 = 1 to 11 Mb/s, 0x41 = OFDM; the rate itself is in the PLCP header",measured,PicoPad; Pico 2 W
-MAC,0x50e,TX_STATUS,7,ON_AIR,the frame is being sent,measured,PicoPad; Pico 2 W
-MAC,0x514,TX_OFDM,,,"for OFDM: 2, bits 10:8 = coding (0 = 1/2, 1 = 2/3, 2 = 3/4), 13:11 = BPSK, QPSK, 16-QAM, 64-QAM",measured,Pico 2 W
-MAC,0x54c,TX_FROM,,,"where the frame lies in the sample memory, in 32-bit words",measured,PicoPad
+MAC,0x3fc,PHY_ADDR,,,PHY register number,measured,PicoPad; rom 0x86bf78
+MAC,0x3fe,PHY_DATA,,,PHY register value,measured,PicoPad; rom 0x86bf78
+MAC,0x402,RX_TO,,,"shared memory address for the next Wi-Fi frame, in 16-bit words. The data starts with 2 unused bytes and the 6-byte PLCP header, followed by the frame",measured,PicoPad; Pico 2 W
+MAC,0x404,RX_MOST,,,"maximum number of bytes to store, at most 512. For longer frames see chip/cyw_rx.h",measured,PicoPad; Pico 2 W
+MAC,0x408,RX_QUEUE,,,"0x40 = store the incoming frame. Write it when HEADER is set or later, otherwise reception stops after 2 bytes. 0x14 = discard the frame; done when bit 2 reads 0. 2 = also pass the frame to the DMA; must be written during reception, before the frame ends. 1 = prepend the words of RX_HEADER and start the transfer; data not yet received is cut off",measured,PicoPad; Pico 2 W
+MAC,0x40e,RX_HEADER,,,"shared memory address of the words prepended to a frame for the DMA, in 16-bit words",measured,PicoPad
+MAC,0x410,RX_HEADER_WORDS,,,number of 16-bit words to prepend; tested with 12,measured,PicoPad
+MAC,0x414,RX_RSSI,7:0,DBM,"signal strength of the last received frame, signed. The Wi-Fi firmware reports the same value",measured,Pico 2 W; PicoPad
+MAC,0x418,RX_BYTES,,,"number of bytes received so far, including the 6-byte PLCP header. Stops at 510 until data is removed",measured,PicoPad; Pico 2 W
+MAC,0x41a,RX_STATUS,11,HEADER,the PLCP header has been received,measured,PicoPad; Pico 2 W
+MAC,0x41a,RX_STATUS,12,SIGNAL,a frame is being received,measured,PicoPad; Pico 2 W
+MAC,0x448,RX_LONG,,,2 = allows RX_QUEUE = 2 and 1 to pass frames to the DMA; other effects are unknown,measured,PicoPad
+MAC,0x454,RX_EXPECT,,,0 = use the length from the PLCP header. Otherwise the expected length including these 6 bytes; a smaller value truncates the frame,measured,Pico 2 W
+MAC,0x492,CAPTURE,1,ON_A,capture into the sample memory; set together with ON_B,measured,PicoPad
+MAC,0x492,CAPTURE,4,ON_B,capture into the sample memory; set together with ON_A,measured,PicoPad
+MAC,0x492,CAPTURE,5,ONCE,1 = stop at the end; 0 = wrap around,measured,PicoPad
+MAC,0x492,CAPTURE,11,PLAY,with ON_A: transmits the sample memory from PLAY_START to PLAY_END in a loop once PHY_PLAY is on. Write 0 to the register first,measured,"PicoPad, Pico 2 W; idea from nexmon and Schulz 2018"
+MAC,0x492,CAPTURE,12,PLAY_ONCE,with PLAY: play once,guess,"nexmon for BCM4339, not tested"
+MAC,0x4c4,PSM_REPORT,,,"PSM register spr062, named REPORT in this library: a general-purpose word readable and writable from both sides",measured,PicoPad
+MAC,0x4c6,PSM_ASK,,,"PSM register spr063, named ASK in this library: same as PSM_REPORT",measured,PicoPad
+MAC,0x4f0,PHY_PLL,5,REQ,enables the PLL for the PHY,measured,PicoPad; rom 0x84e600
+MAC,0x4f0,PHY_PLL,6,CAPTURE,set during a capture,measured,PicoPad
+MAC,0x4f0,PHY_PLL,13,ON,the PLL is running,measured,PicoPad; rom 0x84e600
+MAC,0x500,TX_CONTROL,0,START,"transmits the frame selected by TX_MOVE. If written while a frame is being received, transmission starts 10 us after its end, as needed for an acknowledgement. Requires IFS_CONTROL",measured,PicoPad
+MAC,0x500,TX_CONTROL,4,LISTEN,with START: waits until the channel is free,measured,PicoPad
+MAC,0x500,TX_CONTROL,14,CHECKSUM,with START: appends the 4-byte checksum to the frame,measured,PicoPad
+MAC,0x502,TX_AUX,,,must be 0xc0; otherwise nothing is transmitted although ON_AIR is set. 0 after reset,measured,PicoPad
+MAC,0x50c,TX_RATE,,,"0x40 = 1 to 11 Mb/s, 0x41 = OFDM; the data rate is set in the PLCP header",measured,PicoPad; Pico 2 W
+MAC,0x50e,TX_STATUS,7,ON_AIR,a frame is being transmitted,measured,PicoPad; Pico 2 W
+MAC,0x514,TX_OFDM,,,"OFDM settings: 2, bits 10:8 = coding rate (0 = 1/2, 1 = 2/3, 2 = 3/4), 13:11 = BPSK, QPSK, 16-QAM, 64-QAM",measured,Pico 2 W
+MAC,0x54c,TX_FROM,,,"address of the frame in the sample memory, in 32-bit words",measured,PicoPad
 MAC,0x552,CAPTURE_START,,,first word of the capture,measured,PicoPad
 MAC,0x554,CAPTURE_END,,,last word,measured,PicoPad
-MAC,0x556,CAPTURE_POS,,,word written last; the oldest sample is the one after it,measured,PicoPad
-MAC,0x55a,PLAY_START,,,"first word to play; used when the player jumps back",measured,"PicoPad; name from nexmon"
-MAC,0x55c,PLAY_END,,,"last word to play; compared all the time. For a jump write this one first, then PLAY_START",measured,"PicoPad; name from nexmon"
-MAC,0x568,TX_MOVE,,,"0, then 0x826 = the frame from there to the transmitter. CAPTURE.ON_A has to be 1, cyw_radio_capture_stop() clears it",measured,PicoPad; Pico 2 W
-MAC,0x56a,TX_BYTES,,,"its length, the PLCP header included",measured,PicoPad; Pico 2 W
-MAC,0x600,TIME_CONTROL,15,ON,TIME_LO counts,measured,Pico 2 W
-MAC,0x62e,TIME_STEP_LO,,,"2^26 / clock of the Wi-Fi CPU in MHz, lower 16 bits. It is right for 88 MHz after our start",measured,Pico 2 W
+MAC,0x556,CAPTURE_POS,,,index of the last word written; the oldest sample follows it,measured,PicoPad
+MAC,0x55a,PLAY_START,,,first word to play; used when playback wraps around,measured,PicoPad; name from nexmon
+MAC,0x55c,PLAY_END,,,"last word to play; compared continuously. To jump, write this register first, then PLAY_START",measured,PicoPad; name from nexmon
+MAC,0x568,TX_MOVE,,,"write 0, then 0x826 to pass the frame at TX_FROM to the transmitter. Requires CAPTURE.ON_A = 1; cyw_radio_capture_stop() clears it",measured,PicoPad; Pico 2 W
+MAC,0x56a,TX_BYTES,,,frame length including the PLCP header,measured,PicoPad; Pico 2 W
+MAC,0x600,TIME_CONTROL,15,ON,enables counting of TIME_LO,measured,Pico 2 W
+MAC,0x62e,TIME_STEP_LO,,,"2^26 / Wi-Fi CPU clock in MHz, lower 16 bits. After cyw_radio_start() it is set for 88 MHz",measured,Pico 2 W
 MAC,0x630,TIME_STEP_HI,,,upper bits,measured,Pico 2 W
-MAC,0x684,SLOT,,,"510 + length of a slot in us; 20 after our start",measured,Pico 2 W
-MAC,0x688,IFS_CONTROL,,,"0x0f07 = the MAC keeps the pauses between frames and counts IFS_IDLE. 0 after our start",measured,PicoPad
-MAC,0x68a,BACKOFF,,,"counts down to 0, one for each slot in which nobody is on air. TX_CONTROL.START with LISTEN waits for the 0, without LISTEN it does not. Needs IFS_CONTROL and BACKOFF_CONTROL",measured,Pico 2 W
-MAC,0x68c,IFS_IDLE,14:0,SLOTS,"slots in which nobody was on air",measured,PicoPad
-MAC,0x68c,IFS_IDLE,15,BUSY,somebody is on air,measured,PicoPad
-MAC,0x690,IFS_STATUS,8,TX_BUSY,a transmission runs,code,rom 0x86d194
-MAC,0x69c,BACKOFF_CONTROL,0,ON,BACKOFF counts,measured,Pico 2 W
-MAC,0x6b4,ANT_A,1:0,WIFI,"with ANT_B: the antenna shared with Bluetooth goes to Wi-Fi. Without it signals are 23 dB weaker",measured,PicoPad
+MAC,0x684,SLOT,,,510 + slot length in us; 20 after cyw_radio_start(),measured,Pico 2 W
+MAC,0x688,IFS_CONTROL,,,0x0f07 = the MAC enforces interframe spacing and updates IFS_IDLE. 0 after cyw_radio_start(),measured,PicoPad
+MAC,0x68a,BACKOFF,,,counts down to 0 by one per slot while the channel is free. TX_CONTROL.START waits for 0 only with LISTEN. Requires IFS_CONTROL and BACKOFF_CONTROL,measured,Pico 2 W
+MAC,0x68c,IFS_IDLE,14:0,SLOTS,number of slots since the channel became free,measured,PicoPad
+MAC,0x68c,IFS_IDLE,15,BUSY,the channel is busy,measured,PicoPad
+MAC,0x690,IFS_STATUS,8,TX_BUSY,a transmission is in progress,code,rom 0x86d194
+MAC,0x69c,BACKOFF_CONTROL,0,ON,enables BACKOFF,measured,Pico 2 W
+MAC,0x6b4,ANT_A,1:0,WIFI,with ANT_B: connects the shared antenna to Wi-Fi. Without it signals are 23 dB weaker,measured,PicoPad
 MAC,0x6b8,ANT_B,7:6,WIFI,see ANT_A,measured,PicoPad
-MAC,0x7c0,CRYPTO,,,"the way to the radio (0x100) or from it to the DMA (0x8300, chip/cyw_rx.c; chip/cyw_ccmp.c with AES): one at a time. WEP, TKIP and AES of 802.11 frames, up to 0x7d6. Works only on data on the way to or from the radio, not from memory to memory; for your data use ROM_AES_ENCRYPT",measured,brcmsmac; PicoPad
-MAC,0x7c0,CRYPTO,15,WRONG,"after a frame that was decrypted: the proof is wrong. Also 0 if the AES never ran, look at AES_STATE",measured,brcmsmac; PicoPad
-MAC,0x7c2,AES_NUMBER_AT,,,"where in the frame its number is, in bytes, with the 6 of the PLCP header",measured,PicoPad
-MAC,0x7c4,KEY,,,"the key, 8 times 16 bits, one after the other",measured,PicoPad
-MAC,0x7c6,AES_MODE,,,0x110 for CCMP; the bits are not known,measured,PicoPad
-MAC,0x7c8,KEY_AT,,,"place for the next write to KEY, probably; 0 before a key",code,PicoPad
-MAC,0x7d0,AES_CONTROL,,,"0x305 starts, 0x309 and then 0x300 stop it",measured,PicoPad
-MAC,0x7d0,AES_CONTROL,5,OFDM,"the frame has 6 to 54 Mb/s; with the wrong value it does not run",measured,PicoPad
-MAC,0x7d2,AES_STATE,,,"0 after a frame that went through; 3 and 0x8000 were seen when it did not run",measured,PicoPad
-PHY,0x440,RX_ENABLE,0,ON,receiver runs,code,rom 0x86e95c
+MAC,0x7c0,CRYPTO,,,"data path to the radio (0x100) or from the radio to the DMA (0x8300, chip/cyw_rx.c; with AES chip/cyw_ccmp.c), one at a time. WEP, TKIP and AES for 802.11 frames, up to 0x7d6. Works only on data going to or from the radio, not from memory to memory; use ROM_AES_ENCRYPT for other data",measured,brcmsmac; PicoPad
+MAC,0x7c0,CRYPTO,15,WRONG,"after decrypting a frame: the MIC is invalid. Also 0 if AES did not run, check AES_STATE",measured,brcmsmac; PicoPad
+MAC,0x7c2,AES_NUMBER_AT,,,"byte offset of the packet number in the frame, including the 6-byte PLCP header",measured,PicoPad
+MAC,0x7c4,KEY,,,"key, written as 8 consecutive 16-bit words",measured,PicoPad
+MAC,0x7c6,AES_MODE,,,0x110 for CCMP; the individual bits are unknown,measured,PicoPad
+MAC,0x7c8,KEY_AT,,,probably the index of the next write to KEY; set to 0 before writing a key,code,PicoPad
+MAC,0x7d0,AES_CONTROL,,,"0x305 starts AES, 0x309 followed by 0x300 stops it",measured,PicoPad
+MAC,0x7d0,AES_CONTROL,5,OFDM,set for frames at 6 to 54 Mb/s; with the wrong value AES does not run,measured,PicoPad
+MAC,0x7d2,AES_STATE,,,0 after a frame was processed; 3 and 0x8000 were observed when AES did not run,measured,PicoPad
+PHY,0x440,RX_ENABLE,0,ON,receiver on,code,rom 0x86e95c
 PHY,0x440,RX_ENABLE,2,HOLD,held during calibration,code,rom 0x86fdd4
 PHY,0x44a,DC_CAL,0,START,start of the DC offset calibration,code,rom 0x86fdd4
-PHY,0x472,GAIN_START,7:0,DB,gain in dB the AGC starts from; 0x51,code,rom 0x86f2e8
-PHY,0x481,POWER,0,GO,start of a power measurement; reads 0 when done,measured,PicoPad; rom 0x872e5c
-PHY,0x482,POWER_WAIT,7:0,TIME,wait before the measurement,code,rom 0x872e5c
+PHY,0x472,GAIN_START,7:0,DB,initial AGC gain in dB; 0x51,code,rom 0x86f2e8
+PHY,0x481,POWER,0,GO,starts a power measurement; reads 0 when done,measured,PicoPad; rom 0x872e5c
+PHY,0x482,POWER_WAIT,7:0,TIME,delay before the measurement,code,rom 0x872e5c
 PHY,0x483,POWER_COUNT,,,number of samples,measured,PicoPad; rom 0x872e5c
 PHY,0x484,POWER_IQ_LO,,,sum of I*Q; a result,code,rom 0x872e5c
 PHY,0x485,POWER_IQ_HI,,,sum of I*Q; a result,code,rom 0x872e5c
@@ -160,150 +160,150 @@ PHY,0x486,POWER_II_LO,,,sum of I*I; a result,measured,PicoPad; rom 0x872e5c
 PHY,0x487,POWER_II_HI,,,sum of I*I; a result,measured,PicoPad; rom 0x872e5c
 PHY,0x488,POWER_QQ_LO,,,sum of Q*Q; a result,measured,PicoPad; rom 0x872e5c
 PHY,0xa9a,POWER_QQ_HI,,,sum of Q*Q; a result,measured,PicoPad; rom 0x872e5c
-PHY,0x439,TX_DAC,10:7,GAIN,"attenuator of the converter in bits 9:7: 7 = most, 0 = 4 dB more; bit 10 changes nothing",measured,"Pico W; rom 0x873514"
+PHY,0x439,TX_DAC,10:7,GAIN,"DAC attenuator in bits 9:7: 7 = maximum, 0 = 4 dB more output; bit 10 has no effect",measured,Pico W; rom 0x873514
 PHY,0x43a,TX_MANUAL,6,DAC,use TX_DAC,code,rom 0x873514
-PHY,0x49c,PLAYER,0,ON,"1 while samples are played; the transmitter stays on until it is 0. The write only works with the next access to the PHY",measured,"PicoPad, Pico 2 W; rom 0x86ea6c, list 0x89dc12"
+PHY,0x49c,PLAYER,0,ON,1 during sample playback; the transmitter stays on until it is 0. A write takes effect only with the next PHY access,measured,"PicoPad, Pico 2 W; rom 0x86ea6c, list 0x89dc12"
 PHY,0x4b0,MANUAL_A,12,SWITCH,use GAIN_FRONT SWITCH,measured,PicoPad; rom 0x872534
-PHY,0x4b0,MANUAL_A,7,TX,"use TX_GAIN_A and TX_GAIN_B",code,rom 0x873514
+PHY,0x4b0,MANUAL_A,7,TX,use TX_GAIN_A and TX_GAIN_B,code,rom 0x873514
 PHY,0x4b0,MANUAL_A,10,LNA2,use GAIN_FRONT LNA2,measured,PicoPad; rom 0x872534
 PHY,0x4b0,MANUAL_A,2:0,DC,"7 = use the manual DC offset, with GAIN_FRONT DC",measured,PicoPad; rom 0x87000c
 PHY,0x4b1,GAIN_FRONT,0,DC,use the manual DC offset,measured,PicoPad; rom 0x87000c
 PHY,0x4b1,GAIN_FRONT,15,SWITCH,input switch,measured,PicoPad; rom 0x872484
-PHY,0x4b1,GAIN_FRONT,13:11,LNA2,6 dB a step,measured,PicoPad; rom 0x872484
-PHY,0x4b5,TX_GAIN_A,7:0,GM,transmit gain; 0x18,measured,"Pico 2 W; rom 0x873514"
-PHY,0x4b5,TX_GAIN_A,15:8,PGA,transmit gain; 0x7f,measured,"Pico 2 W; rom 0x873514"
-PHY,0x4bb,DC_Q,,,"manual DC offset of Q: size, bit 8 = up; about 23 a step at gain_narrow(5)",measured,PicoPad; rom 0x87000c
-PHY,0x4bc,DC_I,,,"the same of I",measured,PicoPad; rom 0x87000c
+PHY,0x4b1,GAIN_FRONT,13:11,LNA2,6 dB per step,measured,PicoPad; rom 0x872484
+PHY,0x4b5,TX_GAIN_A,7:0,GM,transmit gain; 0x18,measured,Pico 2 W; rom 0x873514
+PHY,0x4b5,TX_GAIN_A,15:8,PGA,transmit gain; 0x7f,measured,Pico 2 W; rom 0x873514
+PHY,0x4bb,DC_Q,,,"manual DC offset of Q: magnitude, bit 8 = positive; about 23 per step at gain_narrow(5)",measured,PicoPad; rom 0x87000c
+PHY,0x4bc,DC_I,,,same for I,measured,PicoPad; rom 0x87000c
 PHY,0x4f9,MANUAL_B,7,LNA1,use GAIN_LNA1,measured,PicoPad; rom 0x872534
-PHY,0x4fa,GAIN_LNA1,11:8,STEP,6 dB a step,measured,PicoPad; rom 0x872484
-PHY,0x4fb,TX_GAIN_B,7:0,PAD,transmit gain; 0x0f,measured,"Pico 2 W; rom 0x873514"
-PHY,0x4fb,TX_GAIN_B,15:8,PA,transmit gain; one bit = one of eight equal stages. 0xff,measured,"Pico W and Pico 2 W; rom 0x873514"
+PHY,0x4fa,GAIN_LNA1,11:8,STEP,6 dB per step,measured,PicoPad; rom 0x872484
+PHY,0x4fb,TX_GAIN_B,7:0,PAD,transmit gain; 0x0f,measured,Pico 2 W; rom 0x873514
+PHY,0x4fb,TX_GAIN_B,15:8,PA,transmit gain; each bit enables one of eight equal stages. 0xff,measured,Pico W and Pico 2 W; rom 0x873514
 PHY,0x53c,GAIN_MID,3:0,GM,"mixer stage, 6 dB: 0, 1, 3",measured,PicoPad; rom 0x872484
-PHY,0x53c,GAIN_MID,12:9,TIA,"3 dB a step, 0 to 11",measured,PicoPad; rom 0x872484
+PHY,0x53c,GAIN_MID,12:9,TIA,"3 dB per step, 0 to 11",measured,PicoPad; rom 0x872484
 PHY,0x53d,MANUAL_C,0,GM,use GAIN_MID GM,measured,PicoPad; rom 0x872534
 PHY,0x53d,MANUAL_C,3,TIA,use GAIN_MID TIA,measured,PicoPad; rom 0x872534
-PHY,0x547,PLAY,0,ON,"1 = the player of the MAC sends its samples, 40 MS/s. Bit 1 is always 1",measured,"PicoPad, Pico 2 W"
-PHY,0x631,DIG_FILTER,2,IQ,"transmitter: use the I/Q correction of PHY_TAB_TX entries 96, 97",measured,"Pico W; rom 0x872a24"
-PHY,0x631,DIG_FILTER,3,SWAP,"transmitter: I and Q swapped, the spectrum is mirrored",measured,Pico W
-PHY,0x631,DIG_FILTER,4,CARRIER,"transmitter: use the carrier correction of PHY_TAB_TX entry 98",measured,Pico W
-PHY,0x63f,TONE,0,START,"start of the PHY's own player: up to 256 samples from table 0x15",measured,"PicoPad; rom 0x872334, 0x86ea6c"
-PHY,0x63f,TONE,1,STOP,stop of it,measured,"PicoPad; rom 0x86eb6c"
-PHY,0x63f,TONE,2,DOUBLE,plays with 80 MS/s,measured,Pico W
-PHY,0x640,TONE_LOOPS,,,loops minus 1; 0xffff = endless,code,"rom 0x872334; name from brcmsmac"
-PHY,0x641,TONE_WAIT,,,wait between the loops,code,"rom 0x872334; name from brcmsmac"
-PHY,0x642,TONE_COUNT,7:0,LAST,samples minus 1,code,"rom 0x872334; name from brcmsmac"
+PHY,0x547,PLAY,0,ON,"1 = transmits the samples played by the MAC, 40 MS/s. Bit 1 is always 1",measured,"PicoPad, Pico 2 W"
+PHY,0x631,DIG_FILTER,2,IQ,"transmitter: use the I/Q correction of PHY_TAB_TX entries 96, 97",measured,Pico W; rom 0x872a24
+PHY,0x631,DIG_FILTER,3,SWAP,"transmitter: swaps I and Q, which mirrors the spectrum",measured,Pico W
+PHY,0x631,DIG_FILTER,4,CARRIER,transmitter: use the carrier correction of PHY_TAB_TX entry 98,measured,Pico W
+PHY,0x63f,TONE,0,START,starts the internal PHY player: up to 256 samples from table 0x15,measured,"PicoPad; rom 0x872334, 0x86ea6c"
+PHY,0x63f,TONE,1,STOP,stops the internal PHY player,measured,PicoPad; rom 0x86eb6c
+PHY,0x63f,TONE,2,DOUBLE,plays at 80 MS/s,measured,Pico W
+PHY,0x640,TONE_LOOPS,,,loops minus 1; 0xffff = endless,code,rom 0x872334; name from brcmsmac
+PHY,0x641,TONE_WAIT,,,delay between loops,code,rom 0x872334; name from brcmsmac
+PHY,0x642,TONE_COUNT,7:0,LAST,samples minus 1,code,rom 0x872334; name from brcmsmac
 PHY,0x657,SFO_A,11:0,RATIO,0.8 f / 2 rounded; f in MHz,measured,PicoPad channels 1-11; rom 0x8733d4
 PHY,0x658,SFO_B,,,0x500000 / f / 2 rounded,measured,PicoPad channels 1-11; rom 0x8733d4
-PHY,0x6d6,PLAY_SOURCE,1:0,WHAT,0 while samples are played; 1 when stopped,code,"rom 0x86ea6c, 0x86eb6c"
-PHY,0x6da,CLOCKS,13,CAPTURE,clock of the capture,measured,PicoPad
-PHY,0x6da,CLOCKS,8,POWER_A,clock of the power measurement,code,rom 0x871060
-PHY,0x6da,CLOCKS,5,POWER_B,clock of the power measurement,code,rom 0x871060
-PHY,0x6da,CLOCKS,3,PLAY_A,clock of the player,code,"rom 0x86ea6c, list 0x89dc12"
-PHY,0x6da,CLOCKS,7,PLAY_B,"clock of the player, set with bit 15",code,"rom 0x872334, list 0x89dc12"
+PHY,0x6d6,PLAY_SOURCE,1:0,WHAT,0 during sample playback; 1 when stopped,code,"rom 0x86ea6c, 0x86eb6c"
+PHY,0x6da,CLOCKS,13,CAPTURE,capture clock,measured,PicoPad
+PHY,0x6da,CLOCKS,8,POWER_A,power measurement clock,code,rom 0x871060
+PHY,0x6da,CLOCKS,5,POWER_B,power measurement clock,code,rom 0x871060
+PHY,0x6da,CLOCKS,3,PLAY_A,playback clock,code,"rom 0x86ea6c, list 0x89dc12"
+PHY,0x6da,CLOCKS,7,PLAY_B,"playback clock, set together with bit 15",code,"rom 0x872334, list 0x89dc12"
 PHY,0x6da,CLOCKS,15,PLAY_C,see PLAY_B,code,"rom 0x872334, list 0x89dc12"
 PHY,0x7d0,CAP_CONTROL,0,ON,capture block on,measured,PicoPad
-PHY,0x7d0,CAP_CONTROL,1,CLEAR,pulse: clears its state,measured,PicoPad
-PHY,0x7d1,CAP_SOURCE,5:0,WHAT,"8 = 20 MS/s, I in bits 12:0, Q in 28:16, less within 0.5 MHz of the middle. 1 = 40 MS/s, I in 12:0, Q in 25:13, no gap in the middle. 37 = what goes to the transmitter, 80 MS/s, Q in 12:0, I in 25:13",measured,"PicoPad, Pico W"
-PHY,0x7d1,CAP_SOURCE,13:12,RATE,"0 = that of the source, 1 = 80, 2 = 40, 3 = 20 MS/s. Samples are repeated or left out, not averaged",measured,"PicoPad, Pico W"
-PHY,0x7d4,CAP_EVENTS,4:0,START,event that starts the capture; 0x12 = at once,measured,PicoPad
-PHY,0x7d4,CAP_EVENTS,9:5,STOP,"event that stops it, 0 = none; list below",measured,PicoPad
+PHY,0x7d0,CAP_CONTROL,1,CLEAR,pulse: clears the capture state,measured,PicoPad
+PHY,0x7d1,CAP_SOURCE,5:0,WHAT,"8 = 20 MS/s, I in bits 12:0, Q in 28:16, attenuated within 0.5 MHz of the center. 1 = 40 MS/s, I in 12:0, Q in 25:13, no notch at the center. 37 = transmitter input, 80 MS/s, Q in 12:0, I in 25:13",measured,"PicoPad, Pico W"
+PHY,0x7d1,CAP_SOURCE,13:12,RATE,"0 = source rate, 1 = 80, 2 = 40, 3 = 20 MS/s. Samples are repeated or dropped, not averaged",measured,"PicoPad, Pico W"
+PHY,0x7d4,CAP_EVENTS,4:0,START,event that starts the capture; 0x12 = immediately,measured,PicoPad
+PHY,0x7d4,CAP_EVENTS,9:5,STOP,"event that stops the capture, 0 = none; see the list below",measured,PicoPad
 PHY,0x7d4,CAP_EVENTS,15,ONE,always 1,code,read only
 PHY,0x7d5,CAP_START,0,GO,start,measured,PicoPad
-PHY,0x7d6,CAP_UNKNOWN,,,"no effect on the sample rate with 1, 2, 3, 7, 100",measured,PicoPad
-PHY,0x7d8,CAP_AFTER_LO,,,samples still taken after the stop event,measured,PicoPad
-PHY,0x7d9,CAP_AFTER_HI,,,upper 16 bits of it,code,read only
-PHY,0x7dc,CAP_LATCH,3,LOAD,"1, write CAP_AFTER, 0",measured,PicoPad
-PHY,0x7dc,CAP_LATCH,4,ANY_START,"events 27, 28: do not compare the value (start)",code,read only
-PHY,0x7dc,CAP_LATCH,5,ANY_STOP,"events 27, 28: do not compare the value (stop)",code,read only
+PHY,0x7d6,CAP_UNKNOWN,,,"1, 2, 3, 7 and 100 did not change the sample rate",measured,PicoPad
+PHY,0x7d8,CAP_AFTER_LO,,,number of samples recorded after the stop event,measured,PicoPad
+PHY,0x7d9,CAP_AFTER_HI,,,upper 16 bits,code,read only
+PHY,0x7dc,CAP_LATCH,3,LOAD,"write 1, write CAP_AFTER, write 0",measured,PicoPad
+PHY,0x7dc,CAP_LATCH,4,ANY_START,"events 27, 28: ignore the compare value (start)",code,read only
+PHY,0x7dc,CAP_LATCH,5,ANY_STOP,"events 27, 28: ignore the compare value (stop)",code,read only
 PHY,0x7dd,CAP_COMPARE,,,"values for events 27 and 28; 7:0 start, 15:8 stop",code,read only
-PHY,0x7e9,CAP_STATE,0,BUSY,write 0x161 to arm; reads 1 while waiting or running,measured,PicoPad
+PHY,0x7e9,CAP_STATE,0,BUSY,write 0x161 to arm; reads 1 while waiting or recording,measured,PicoPad
 PHY,0x965,DC_CONTROL,3:2,MODE,DC offset compensation,code,rom 0x86fdd4
-PHY,0x975,DC_LOOPS,3:1,OFF,DC loops off,code,rom 0x870060
+PHY,0x975,DC_LOOPS,3:1,OFF,disables the DC loops,code,rom 0x870060
 PHY,0x978,DC_DONE,,,0xff = DC calibration finished; a result,code,rom 0x86fdd4
 PHY,0x979,GAIN_EIGHTH,0,MANUAL,use STEP,measured,PicoPad; rom 0x872484
 PHY,0x979,GAIN_EIGHTH,8:1,STEP,always 0 in the vendor's tables,code,rom 0x872484
-PHY,0x980,RESAMPLE_A_HI,,,2^16 * 245760 / f; bits 23:16. The sample clock comes from the carrier,measured,PicoPad channels 1-11; rom 0x873ce0
+PHY,0x980,RESAMPLE_A_HI,,,2^16 * 245760 / f; bits 23:16. The sample clock is derived from the carrier,measured,PicoPad channels 1-11; rom 0x873ce0
 PHY,0x981,RESAMPLE_A_LO,,,bits 15:0,measured,PicoPad channels 1-11; rom 0x873ce0
-PHY,0x984,RESAMPLE_B_HI,,,same value again,measured,PicoPad channels 1-11; rom 0x873ce0
-PHY,0x985,RESAMPLE_B_LO,,,same value again,measured,PicoPad channels 1-11; rom 0x873ce0
+PHY,0x984,RESAMPLE_B_HI,,,same value,measured,PicoPad channels 1-11; rom 0x873ce0
+PHY,0x985,RESAMPLE_B_LO,,,same value,measured,PicoPad channels 1-11; rom 0x873ce0
 PHY,0x986,RATIO_F,,,"f / gcd(f, 1920)",measured,PicoPad channels 1-11; rom 0x873ce0
 PHY,0x987,RATIO_2,,,2,code,rom 0x873ce0
-PHY,0x9a5,TABLE_ACCESS,1,ON,"set around reads and writes of PHY tables. If it stays set, the transmitter often does not start and capture source 1 runs twice as fast",measured,"PicoPad; rom 0x8721cc, 0x874960"
+PHY,0x9a5,TABLE_ACCESS,1,ON,"set during accesses to PHY tables. If it stays set, the transmitter often does not start and capture source 1 runs at twice the rate",measured,"PicoPad; rom 0x8721cc, 0x874960"
 PHY,0x9ac,GAIN_DIG,0,MANUAL,use STEP,measured,PicoPad; rom 0x872534
-PHY,0x9ac,GAIN_DIG,9:6,STEP,digital gain; 3 dB a step,measured,PicoPad; rom 0x872484
-PHY,0x9ad,RATE_FRACTION,,,"fraction of f / 5, 16 bits",measured,PicoPad; rom 0x8723e0
-PHY,0x9ae,RATE,9:0,WHOLE,"f / 5. Sets the sample rate: 1 to 1.5 times this value gives 20 to 13.3 MS/s, above that the data breaks",measured,PicoPad; rom 0x8723e0
+PHY,0x9ac,GAIN_DIG,9:6,STEP,digital gain; 3 dB per step,measured,PicoPad; rom 0x872484
+PHY,0x9ad,RATE_FRACTION,,,"fractional part of f / 5, 16 bits",measured,PicoPad; rom 0x8723e0
+PHY,0x9ae,RATE,9:0,WHOLE,"f / 5. Sets the sample rate: 1 to 1.5 times this value gives 20 to 13.3 MS/s, higher values corrupt the data",measured,PicoPad; rom 0x8723e0
 PHY,0x9b1,RATIO_1280,12:0,VALUE,"1280 / gcd(1280, f)",measured,PicoPad channels 1-11; rom 0x8723e0
-PHY,0x9d3,NARROW,,,"bits 11 and 12: narrow-band interference filter, possibly",guess,rom 0x872a24
+PHY,0x9d3,NARROW,,,bits 11 and 12: possibly a narrow-band interference filter,guess,rom 0x872a24
 PHY,0x9de,IQ_FIX_A,,,I/Q imbalance correction; 0 = off,code,rom 0x872e00
 PHY,0x9df,IQ_FIX_B,,,I/Q imbalance correction; 0 = off,code,rom 0x872e00
-PHY,0xa57,BUSY_LEVEL,,,threshold for a busy channel,code,rom 0x86f8c0
+PHY,0xa57,BUSY_LEVEL,,,channel busy threshold,code,rom 0x86f8c0
 RADIO,0x3d,TUNE_A,12,MANUAL,cleared while tuning,measured,PicoPad
 RADIO,0x42,VCO_CONTROL,,,"steps of the oscillator calibration, see cyw_radio_tune()",measured,PicoPad; rom 0x8720a4
 RADIO,0x4e,LO_HI,,,"oscillator divider, 2^20 / 49.8667 per MHz, bits 31:16",measured,PicoPad 2300-2600 MHz locks; rom 0x8714e4
 RADIO,0x4f,LO_LO,,,bits 15:0,measured,PicoPad; rom 0x8714e4
-RADIO,0x51,VCO_RESET,0,RUN,0 then 1 before the calibration,measured,PicoPad; rom 0x8720a4
+RADIO,0x51,VCO_RESET,0,RUN,"write 0, then 1 before the calibration",measured,PicoPad; rom 0x8720a4
 RADIO,0x55,LO_MHZ,,,frequency in MHz,measured,PicoPad
 RADIO,0x65,LO_STATUS,0,LOCKED,the oscillator is locked,measured,PicoPad; rom 0x8714e4
-RADIO,0x72,LOWPASS,,,"analog low-pass of the transmitter, 0x72 to 0x77. No effect on what is received",measured,"PicoPad; rom 0x8719a8"
+RADIO,0x72,LOWPASS,,,"analog low-pass filter of the transmitter, 0x72 to 0x77. Does not affect the receiver",measured,PicoPad; rom 0x8719a8
 RADIO,0x8a,VCO_CAL,8,ON,oscillator calibration,measured,PicoPad; rom 0x8720a4
 RADIO,0x91,RC_CAL,0,DONE,RC calibration finished,code,rom 0x871b28
 RADIO,0xa0,VCO_CAL_B,9:8,ON,oscillator calibration,measured,PicoPad; rom 0x8720a4
-RADIO,0xa9,TIA_C_A,,,"0xa9 to 0xb5: capacitor of the TIA for GAIN_MID TIA 0 to 12. 0xb6 and 0xc3 start two more rows like it",code,rom 0x871fe0
-RADIO,0xca,TIA_C_7,,,"the one for TIA 7 in the third row; 0x20, with 0x70 the filter is narrow",measured,"PicoPad, Pico W"
-RADIO,0xd7,TIA_2_7,,,"second stage of the TIA for TIA 7, row 0xd0 to 0xdc; 0x40, narrow 0x20. 0 = no signal",measured,"PicoPad, Pico W"
-RADIO,0xdd,TIA_R,,,"0xdd to 0xe9: resistor of the TIA for each step",code,rom 0x871fe0
-RADIO,0xe4,TIA_R_7,,,"the one for TIA 7; 0x5a, narrow 0x1a. 0 = no signal",measured,"PicoPad, Pico W"
-PHYTAB,0x0d,TAB_GAIN,,,"76 words: [21] switch, [20:17] LNA1, [16:14] LNA2, [13:7] line of TAB_GAIN2",code,rom 0x8902b0
+RADIO,0xa9,TIA_C_A,,,0xa9 to 0xb5: TIA capacitor for GAIN_MID TIA 0 to 12. Two similar rows start at 0xb6 and 0xc3,code,rom 0x871fe0
+RADIO,0xca,TIA_C_7,,,"TIA capacitor for TIA 7 in the third row; 0x20, or 0x70 for the narrow filter",measured,"PicoPad, Pico W"
+RADIO,0xd7,TIA_2_7,,,"second TIA stage for TIA 7, row 0xd0 to 0xdc; 0x40, or 0x20 for the narrow filter. 0 = no signal",measured,"PicoPad, Pico W"
+RADIO,0xdd,TIA_R,,,0xdd to 0xe9: TIA resistor for each step,code,rom 0x871fe0
+RADIO,0xe4,TIA_R_7,,,"TIA resistor for TIA 7; 0x5a, or 0x1a for the narrow filter. 0 = no signal",measured,"PicoPad, Pico W"
+PHYTAB,0x0d,TAB_GAIN,,,"76 words: [21] switch, [20:17] LNA1, [16:14] LNA2, [13:7] index into TAB_GAIN2",code,rom 0x8902b0
 PHYTAB,0x12,TAB_GAIN2,,,"96 words: [3:0] GM, [10:7] TIA, [22:19] digital",code,rom 0x8903e0
-PHYTAB,0x15,TAB_TONE,,,"256 words for the player of the PHY: I in bits 19:10, Q in 9:0",measured,"PicoPad; rom 0x86ea6c"
-PHYTAB,0x00,TAB_TX,,,"16 bits each; 0x63 and 0x73 = digital transmit gain, over 152 it clips and 54 Mb/s frames break; 96, 97 = I/Q correction; 98 = carrier correction, bytes I and Q",measured,"Pico 2 W; rom 0x873514"
-BT,0x204164,HOOK,,,"RAM: function pointer, called by the ROM in its idle loop when not 0; starts firmware and programs",measured,cybt_shared_bus of pico-sdk; PicoPad
+PHYTAB,0x15,TAB_TONE,,,"256 words for the internal PHY player: I in bits 19:10, Q in 9:0",measured,PicoPad; rom 0x86ea6c
+PHYTAB,0x00,TAB_TX,,,"16-bit entries; 0x63 and 0x73 = digital transmit gain, values over 152 clip and corrupt 54 Mb/s frames; 96, 97 = I/Q correction; 98 = carrier correction, bytes I and Q",measured,Pico 2 W; rom 0x873514
+BT,0x204164,HOOK,,,RAM: function pointer called by the ROM idle loop if not 0; used to start firmware and programs,measured,cybt_shared_bus of pico-sdk; PicoPad
 BT,0x320000,CLOCK,3:0,DIV,"CPU clock: 0 = 48 MHz, 1 = 32, 2 = 24, 3 = 16, 4 = 12, 5 = 6, 6 = 4, 7 = 1; 8 to 15 = 24",measured,PicoPad
 BT,0x320004,CLOCK_SOURCE,0,PLL,"1 = PLL, 0 = crystal",code,ROM
 BT,0x321004,PLL_CONTROL,1:0,ON,"3 = on, 0 = off",code,ROM
-BT,0x321008,PLL_MULTIPLY,17:0,N,"CPU clock = 37.4 MHz * N / 65536 with bit 24 set, 0x1488e = 48 MHz; can change while the CPU runs. 120 MHz worked, 136 crashed. Above 48 MHz the CPU hangs when it writes to the Wi-Fi RAM during a long DMA copy",measured,ROM; PicoPad; Pico 2 W
-BT,0x329000,WDOG_LOAD,,,"watchdog; the ROM sets 48000000 cycles = 1 s",code,ROM
+BT,0x321008,PLL_MULTIPLY,17:0,N,"CPU clock = 37.4 MHz * N / 65536 with bit 24 set, 0x1488e = 48 MHz; can be changed while the CPU runs. 120 MHz worked, 136 MHz crashed. Above 48 MHz the CPU hangs when it writes to Wi-Fi RAM during a long DMA copy",measured,ROM; PicoPad; Pico 2 W
+BT,0x329000,WDOG_LOAD,,,watchdog; the ROM sets 48000000 cycles = 1 s,code,ROM
 BT,0x329008,WDOG_CONTROL,,,0 = watchdog off,measured,PicoPad
-BT,0x352600,RNG_CONTROL,0,ON,hardware random number generator; the ROM switches it on,code,ROM
+BT,0x352600,RNG_CONTROL,0,ON,hardware random number generator; enabled by the ROM,code,ROM
 BT,0x352604,RNG_STATUS,,,0x200fffff = ready,measured,PicoPad
-BT,0x352608,RNG_DATA,,,a new 32 bit random number with every read,measured,PicoPad
-BT,0x3186a4,LE_CHANNEL,,,"frequency of the baseband while an LE test runs: 0x80 + MHz - 2402; the radio follows it, without bit 7 it goes to 2402 MHz",measured,"Pico W, PicoPad"
-BT,0x318b68,LE_HEADER,,,"header of the packet to send: its first byte in bits 7:0, the length of the data in 15:8; 252 bytes were received whole",measured,"Pico W, PicoPad"
-BT,0x318b6c,LE_CONTROL,11,EMPTY,"the LE test sends packets without data, header 0",measured,"Pico W, PicoPad"
-BT,0x318b6c,LE_CONTROL,20,WHITEN_SEND,"whitening of the packets sent. Every LE test command clears it",measured,"Pico W, PicoPad; ROM"
-BT,0x318b6c,LE_CONTROL,21,WHITEN_HEARD,the same for the packets received,measured,"Pico W, PicoPad; ROM"
-BT,0x318b70,LE_ACCESS_ADDRESS,,,"access address of the packets, to send and to receive; any value, two boards only hear each other with the same. Off before the first LE test: an access then can block the bus. The firmware writes 0x71764129 a moment after it answers an LE test command",measured,"Pico W, PicoPad"
-BT,0x318b98,LE_HEADER_NOW,,,"header of the packet that arrives right now, 0 between packets; not a place to read the length from",measured,"Pico W, PicoPad"
-BT,0x318ba4,LE_CRC_START,,,"start value of the CRC-24 of the packets, to send and to receive; 0x555555 in the LE test",measured,"Pico W, PicoPad"
-BT,0x318bf4,LE_WHITEN_INDEX,,,"start of the whitening: the channel index, 37, 38, 39 for advertising on 2402, 2426, 2480 MHz. The frequency does not follow it",measured,"Pico W, PicoPad; ROM"
-BT,0x370800,LE_SEND,,,"the data of the packet to send, up to 0x3708ff; sent as it is at that moment, also half changed",measured,"Pico W, PicoPad"
-BT,0x370a00,LE_HEARD,,,"the data of the last packet received, also one with a wrong CRC; then the three CRC bytes in the first whole word after it, bits reversed. Read only, word by word: a block read stops the bus",measured,"Pico W, PicoPad"
-BT,0x600104,RADIO_MHZ,,,"frequency of the Bluetooth radio: MHz - 2400, bit 7 = receive; a carrier follows a write at once",measured,Pico W
-BT,0x60010c,RADIO_POWER,,,"power step of the carrier of the vendor command FC14: 0 = most, 7 = about 36 dB less. Does not keep a value during an LE test",measured,"Pico W, PicoPad"
-BT,0x640894,WLAN_PWRUP,,,3 = power for the way to the Wi-Fi RAM; the host writes it before it loads the firmware,public,cybt_shared_bus of pico-sdk; PicoPad
-BT,0x300000,DMA,,,"base of a PL081 DMA controller: channels 0 to 2 at +0x100, +0x120, +0x140; the Wi-Fi CPU reaches it at +0x19000000",measured,ARM PrimeCell PL081 manual; PicoPad
-BT,0x300008,DMA_DONE_CLEAR,,,write 1 << channel to clear the end-of-copy interrupt,measured,ARM PrimeCell PL081 manual; PicoPad
+BT,0x352608,RNG_DATA,,,returns a new 32-bit random number on every read,measured,PicoPad
+BT,0x3186a4,LE_CHANNEL,,,baseband frequency during an LE test: 0x80 + MHz - 2402. The radio follows it; without bit 7 it tunes to 2402 MHz,measured,"Pico W, PicoPad"
+BT,0x318b68,LE_HEADER,,,"header of the transmitted packet: first byte in bits 7:0, data length in 15:8; packets of 252 bytes were received correctly",measured,"Pico W, PicoPad"
+BT,0x318b6c,LE_CONTROL,11,EMPTY,"the LE test transmits packets without data, header 0",measured,"Pico W, PicoPad"
+BT,0x318b6c,LE_CONTROL,20,WHITEN_SEND,whitening of transmitted packets. Cleared by every LE test command,measured,"Pico W, PicoPad; ROM"
+BT,0x318b6c,LE_CONTROL,21,WHITEN_HEARD,whitening of received packets. Cleared by every LE test command,measured,"Pico W, PicoPad; ROM"
+BT,0x318b70,LE_ACCESS_ADDRESS,,,"access address for transmitting and receiving. Any value works, but both boards must use the same. The block is off before the first LE test, and an access then can hang the bus. The firmware writes 0x71764129 shortly after it responds to an LE test command",measured,"Pico W, PicoPad"
+BT,0x318b98,LE_HEADER_NOW,,,"header of the packet being received, 0 between packets; not suitable for reading the packet length",measured,"Pico W, PicoPad"
+BT,0x318ba4,LE_CRC_START,,,"initial value of the packet CRC-24, for transmitting and receiving; 0x555555 in the LE test",measured,"Pico W, PicoPad"
+BT,0x318bf4,LE_WHITEN_INDEX,,,"whitening seed: the channel index; 37, 38, 39 for advertising on 2402, 2426, 2480 MHz. Does not change the frequency",measured,"Pico W, PicoPad; ROM"
+BT,0x370800,LE_SEND,,,"data of the transmitted packet, up to 0x3708ff. Transmitted without buffering, so a packet can contain partially updated data",measured,"Pico W, PicoPad"
+BT,0x370a00,LE_HEARD,,,"data of the last received packet, including packets with a wrong CRC. The three CRC bytes follow in the next full word, bit-reversed. Read-only; read it word by word, a block read hangs the bus",measured,"Pico W, PicoPad"
+BT,0x600104,RADIO_MHZ,,,"Bluetooth radio frequency: MHz - 2400, bit 7 = receive; a transmitted carrier changes immediately",measured,Pico W
+BT,0x60010c,RADIO_POWER,,,"carrier power step for vendor command FC14: 0 = maximum, 7 = about 36 dB less. Not retained during an LE test",measured,"Pico W, PicoPad"
+BT,0x640894,WLAN_PWRUP,,,3 = powers the interface to Wi-Fi RAM; written by the host before it loads the firmware,public,cybt_shared_bus of pico-sdk; PicoPad
+BT,0x300000,DMA,,,"base of a PL081 DMA controller: channels 0 to 2 at +0x100, +0x120, +0x140; accessible from the Wi-Fi CPU at +0x19000000",measured,ARM PrimeCell PL081 manual; PicoPad
+BT,0x300008,DMA_DONE_CLEAR,,,write 1 << channel to clear the transfer-complete interrupt,measured,ARM PrimeCell PL081 manual; PicoPad
 BT,0x300010,DMA_ERROR_CLEAR,,,write 1 << channel,public,ARM PrimeCell PL081 manual
-BT,0x300014,DMA_DONE,,,a bit per channel: the copy has ended,measured,ARM PrimeCell PL081 manual; PicoPad
-BT,0x300030,DMA_CONFIG,0,ON,switches the controller on,measured,ARM PrimeCell PL081 manual; PicoPad
-BT,0x300100,DMA_FROM,,,"channel 0, source; addresses as the Bluetooth CPU sees them",measured,ARM PrimeCell PL081 manual; PicoPad
+BT,0x300014,DMA_DONE,,,one bit per channel: transfer complete,measured,ARM PrimeCell PL081 manual; PicoPad
+BT,0x300030,DMA_CONFIG,0,ON,enables the controller,measured,ARM PrimeCell PL081 manual; PicoPad
+BT,0x300100,DMA_FROM,,,"channel 0, source address as seen by the Bluetooth CPU",measured,ARM PrimeCell PL081 manual; PicoPad
 BT,0x300104,DMA_TO,,,"channel 0, destination",measured,ARM PrimeCell PL081 manual; PicoPad
-BT,0x300108,DMA_NEXT,,,"channel 0, address of the next four words from, to, next, control; 0 = last",measured,ARM PrimeCell PL081 manual; PicoPad
-BT,0x30010c,DMA_CONTROL,,,"channel 0: 11:0 transfers, 14:12 and 17:15 burst, 20:18 and 23:21 width (0 = byte, 2 = word), 26 and 27 addresses grow, 31 interrupt",measured,ARM PrimeCell PL081 manual; PicoPad
-BT,0x300110,DMA_CHANNEL,0,ON,"channel 0: starts it, 0 again when finished; bits 14 and 15 let its interrupts through",measured,ARM PrimeCell PL081 manual; PicoPad
-BT,0x318354,AES_IN,,,"4 words, the 16 bytes in reverse order, up to 0x318360",measured,ROM; PicoPad
-BT,0x318bf8,AES_KEY,,,"4 words, the 16 bytes of an AES-128 key in reverse order; answers only after RADIO_WAKE",measured,ROM; PicoPad
+BT,0x300108,DMA_NEXT,,,"channel 0, address of the next descriptor (from, to, next, control); 0 = last",measured,ARM PrimeCell PL081 manual; PicoPad
+BT,0x30010c,DMA_CONTROL,,,"channel 0: 11:0 transfer count, 14:12 and 17:15 burst size, 20:18 and 23:21 width (0 = byte, 2 = word), 26 and 27 address increment, 31 interrupt",measured,ARM PrimeCell PL081 manual; PicoPad
+BT,0x300110,DMA_CHANNEL,0,ON,"channel 0: starts the transfer, reads 0 when finished; bits 14 and 15 unmask its interrupts",measured,ARM PrimeCell PL081 manual; PicoPad
+BT,0x318354,AES_IN,,,"4 words, 16 bytes in reverse order, up to 0x318360",measured,ROM; PicoPad
+BT,0x318bf8,AES_KEY,,,"4 words, the AES-128 key in reverse byte order; accessible only after RADIO_WAKE",measured,ROM; PicoPad
 BT,0x318c08,AES_CONTROL,,,"set 0xc00010 to encrypt one block, clear it after reading the result",measured,ROM; PicoPad
-BT,0x318c2c,AES_OUT,,,"4 words, the 16 bytes in reverse order",measured,ROM; PicoPad
-BT,0x318c40,AES_STATUS,24,DONE,"the result is ready, 13 us after the start; tables in software are as fast",measured,ROM; PicoPad
-BT,0x320028,RADIO_WAKE,,,"write 0x200 to wake the Bluetooth radio block with AES; it stays awake. From the Wi-Fi CPU only while a program runs on the Bluetooth CPU",measured,PicoPad
-BT,0x320050,RADIO_SLEEP,0,ASLEEP,"0 about 0.1 ms after RADIO_WAKE; while 1, reads of 0x318000 give nonsense",measured,PicoPad
-BT,0x32a000,TIMER1_LOAD,,,"SP804 timer, counts down at 1 MHz whatever the CPU clock is; interrupt 17",measured,ARM PrimeCell SP804 manual; PicoPad
-BT,0x32a004,TIMER1_VALUE,,,the count,measured,ARM PrimeCell SP804 manual; PicoPad
-BT,0x32a008,TIMER1_CONTROL,,,"0x80 on, 0x40 periodic, 0x20 interrupt, 0x0c divider 1, 16, 256, 0x02 32 bits, 0x01 once",measured,ARM PrimeCell SP804 manual; PicoPad
+BT,0x318c2c,AES_OUT,,,"4 words, 16 bytes in reverse order",measured,ROM; PicoPad
+BT,0x318c40,AES_STATUS,24,DONE,"result ready, 13 us after the start; table-based software AES is equally fast",measured,ROM; PicoPad
+BT,0x320028,RADIO_WAKE,,,"write 0x200 to wake the Bluetooth radio block, which includes AES; it stays awake. Accessible from the Wi-Fi CPU only while a program runs on the Bluetooth CPU",measured,PicoPad
+BT,0x320050,RADIO_SLEEP,0,ASLEEP,"0 about 0.1 ms after RADIO_WAKE; while 1, reads of 0x318000 return invalid data",measured,PicoPad
+BT,0x32a000,TIMER1_LOAD,,,"SP804 timer, counts down at 1 MHz regardless of the CPU clock; interrupt 17",measured,ARM PrimeCell SP804 manual; PicoPad
+BT,0x32a004,TIMER1_VALUE,,,current count,measured,ARM PrimeCell SP804 manual; PicoPad
+BT,0x32a008,TIMER1_CONTROL,,,"0x80 enable, 0x40 periodic, 0x20 interrupt, 0x0c divider 1, 16, 256, 0x02 32-bit, 0x01 one-shot",measured,ARM PrimeCell SP804 manual; PicoPad
 BT,0x32a00c,TIMER1_CLEAR,,,any write clears the interrupt,measured,ARM PrimeCell SP804 manual; PicoPad
-BT,0x32a020,TIMER2_LOAD,,,"the second one, interrupt 18",measured,ARM PrimeCell SP804 manual; PicoPad
+BT,0x32a020,TIMER2_LOAD,,,"second timer, interrupt 18",measured,ARM PrimeCell SP804 manual; PicoPad
 BT,0x32a024,TIMER2_VALUE,,,,measured,ARM PrimeCell SP804 manual; PicoPad
 BT,0x32a028,TIMER2_CONTROL,,,,measured,ARM PrimeCell SP804 manual; PicoPad
 BT,0x32a02c,TIMER2_CLEAR,,,,measured,ARM PrimeCell SP804 manual; PicoPad
