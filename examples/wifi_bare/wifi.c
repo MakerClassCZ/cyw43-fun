@@ -143,6 +143,10 @@ static void beacon(const wmac_frame_t *m) {
         return;
     bool anew = state == UP && clock < last_clock;
     last_beacon = time_us_32(), last_clock = clock;
+    static int short_slots = -1;
+    int now = m->data[HEAD + 11] >> 2 & 1;
+    if (state != SEARCH && now != short_slots)
+        cyw_check(wmac_slot(short_slots = now));
     if (anew) {  // it does not know us any more
         printf("the access point has started again\n");
         search();

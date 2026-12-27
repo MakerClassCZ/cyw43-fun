@@ -311,6 +311,20 @@ CYW_CALL(void, block, const uint8_t key[16], const uint8_t from[16], uint8_t to[
     CYW_ROM(ROM_AES_ENCRYPT, (uint32_t)schedule, rounds, (uint32_t)from, (uint32_t)to);
 }
 
+// A random number of free slots to wait, so that two devices do not start at once. It is drawn after
+// a frame of ours and counts while the next one is prepared, or when the channel was busy. The range
+// doubles with each try
+static void backoff(uint32_t k) {
+    REG16(MAC_BACKOFF) = cyw_cycles() >> 3 & ((16u << (k < 6 ? k - 1 : 5)) - 1);
+}
+
+static int listen(void) {
+    int what = hear();
+    if (what != NOTHING && !REG16(MAC_BACKOFF))
+        backoff(1);  // the answer to that frame may follow
+    return what;
+}
+
 // f: from the frame control on, without the checksum. Encrypted if there is a key for the
 // receiver, at most WLAN_MOST - 16 bytes then. Returns how many times it was on air until it was
 // acknowledged, 0 = never. A frame to everybody goes once and returns 1
@@ -334,28 +348,31 @@ CYW_CALL(int, send, const uint8_t f[WLAN_MOST], uint32_t bytes, uint32_t tries) 
     for (uint32_t k = 1; k <= tries; k++) {
         if (k == 2)
             p[7] |= 8;  // "again"
-        // A random number of free slots, so that two devices do not start at once; twice the range
-        // after each failure. If the channel gets busy after that, wait again: LISTEN alone would
-        // send right after the other frame, on top of its acknowledgement
-        uint32_t range = 16u << (k < 6 ? k - 1 : 5), t = cyw_time_us();
+        uint32_t t = cyw_time_us();
         bool out;
         do {
-            REG16(MAC_BACKOFF) = cyw_cycles() >> 3 & (range - 1);
             do
-                hear();
+                listen();
             while (REG16(MAC_BACKOFF) && cyw_time_us() - t < 50000);
             load(FRAME_AT, w, bytes + 6, false);
             REG16(MAC_TX_CONTROL) = ANSWER | MAC_TX_CONTROL_LISTEN_M;
             out = on_air(20);
+            if (!out)
+                backoff(k);
         } while (!out && cyw_time_us() - t < 50000);
         if (!out)
             continue;
-        if (f[4] & 1)
+        if (f[4] & 1) {
+            backoff(1);
             return k;
+        }
         t = cyw_time_us();
         while (cyw_time_us() - t < 250)  // it begins 10 us later, and is seen after 144 more
-            if (hear() == ACK)
+            if (listen() == ACK) {
+                backoff(1);
                 return k;
+            }
+        backoff(k + 1);
     }
     return 0;
 }

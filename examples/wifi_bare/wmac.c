@@ -297,6 +297,11 @@ CYW_CALL(int, start, const uint8_t address[6], int dbm) {
     return e;
 }
 
+CYW_CALL(void, slot, bool is_short) {  // as the access point says: 9 or 20 us
+    REG16(MAC_SLOT) = 510 + (is_short ? 9 : 20);
+    REG16(MAC_EIFS) = (is_short ? 20 : 42) * 8;  // 28 or 50 us between frames
+}
+
 CYW_CALL(void, join, const uint8_t address[6]) {  // from now on only this access point; zeros: all
     memcpy(home, address, 6);
     key_number = 0;
@@ -306,6 +311,20 @@ CYW_CALL(void, join, const uint8_t address[6]) {  // from now on only this acces
 CYW_CALL(void, key, const uint8_t k[16], uint32_t number) {
     memcpy(aes_key, k, 16);
     key_number = number;
+}
+
+// A random number of free slots to wait, so that two devices do not start at once. It is drawn after
+// a frame of ours and counts while the next one is prepared, or when the channel was busy. The range
+// doubles with each try
+static void backoff(uint32_t k) {
+    REG16(MAC_BACKOFF) = cyw_cycles() >> 3 & ((16u << (k < 6 ? k - 1 : 5)) - 1);
+}
+
+static int listen(void) {
+    int what = hear();
+    if (what != NOTHING && !REG16(MAC_BACKOFF))
+        backoff(1);  // the answer to that frame may follow
+    return what;
 }
 
 // f: from the frame control on, without the checksum. If it says that it is encrypted, the MAC does
@@ -322,15 +341,11 @@ CYW_CALL(int, send, const uint8_t f[WMAC_MOST], uint32_t bytes, uint32_t fast) {
         rate_t r = !fast || k > 6 ? rate_1 : k > 4 ? rate_6 : rate_24;
         if (k == 2)
             p[7] |= AGAIN;
-        // A random number of free slots, so that two devices do not start at once; twice the range
-        // after each failure. If the channel gets busy after that, wait again: LISTEN alone would
-        // send right after the other frame, on top of its acknowledgement
-        uint32_t range = 16u << (k < 6 ? k - 1 : 5), t = cyw_time_us();
+        uint32_t t = cyw_time_us();
         bool out;
         do {
-            REG16(MAC_BACKOFF) = cyw_cycles() >> 3 & (range - 1);
             do
-                hear();
+                listen();
             while (REG16(MAC_BACKOFF) && cyw_time_us() - t < 50000);
             if (hidden)
                 cyw_ccmp_send(aes_key, r.ofdm);
@@ -339,15 +354,22 @@ CYW_CALL(int, send, const uint8_t f[WMAC_MOST], uint32_t bytes, uint32_t fast) {
             out = on_air(20);
             if (hidden)
                 cyw_ccmp_stop();
+            if (!out)
+                backoff(k);
         } while (!out && cyw_time_us() - t < 50000);
         if (!out)
             continue;
-        if (f[4] & 1)
+        if (f[4] & 1) {
+            backoff(1);
             return k;
+        }
         t = cyw_time_us();
         while (cyw_time_us() - t < 250)  // it begins 10 us later, and is seen after 144 more
-            if (hear() == ACK)
+            if (listen() == ACK) {
+                backoff(1);
                 return k;
+            }
+        backoff(k + 1);
     }
     return 0;
 }

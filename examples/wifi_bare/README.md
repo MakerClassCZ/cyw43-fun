@@ -20,7 +20,7 @@ The example requires the pico-sdk submodule `lib/mbedtls` or `PICO_MBEDTLS_PATH`
 
 ## Test results
 
-- **Random backoff** was added after the measurements below. Two boards sending to each other at full speed: 8 to 9% of transmissions fail, before it was 51%. A single sender pays for the waiting: 1 MB from a Pico W access point took 2.3 to 2.4 s, against 1.8 to 2.5 s without it in the same hour. Not yet tested with a home router.
+- **Random backoff** was added after the measurements below. Two Pico W boards sending to each other at 24 Mb/s: 16 to 18% of transmissions fail, before it was 51%, and together they deliver about 11% more. Downloads of 1 MB from a Pico W access point took 2.13 s (median of 19), against 2.06 s without backoff in the same hour. Not yet tested with a home router.
 - **Between a Pico W and a Pico 2 W**, channel 6, one of them as an access point with the pico-sdk firmware: 1 MB in 1.3 to 1.5 s, about 5.5 to 6 Mb/s. A wrong password is rejected. In six minutes at full load the Pico 2 W received 30 of 30 pages correctly and 12000 of 12000 pings; 27 of 37140 frames sent to it were retransmitted.
 - **Home router**, channel 1, -62 dBm: a Pico 2 W stayed connected for the whole test of 3 hours and 50 minutes. All 46 downloads of 1 MB from the internet were correct, most took 1.4 s, and 55186 of 55200 pings were answered.
 - **ESP32-S3 and ESP32-C6 access points:** the client connected to both. The C6 changed the group key every minute, and both boards followed all four changes.
