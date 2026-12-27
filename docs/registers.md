@@ -101,6 +101,7 @@ Direct access.
 |---|---|---|---|---|---|---|
 | 0x18000600 | `PMU_CONTROL` | 10 | PLL_UPDATE | apply new PLL values; works only before the PLL starts | measured | PicoPad; field name from the public sbchipc.h |
 | 0x18000614 | `PMU_TIMER` |  |  | counts the internal slow oscillator: about 33 kHz +-30 % (datasheet), 34.8 kHz on one Pico 2 W; not suitable for timekeeping | measured | Pico 2 W; datasheet |
+| 0x18000634 | `PMU_WATCHDOG` |  |  | counts down at 34.1 kHz (one Pico W, same oscillator as TIMER) and resets the chip at 0; writing 0 stops it | measured | Pico W |
 | 0x18000618 | `PMU_MIN_RES` |  |  | resources that are always enabled | public | brcmsmac |
 | 0x1800061c | `PMU_MAX_RES` |  |  | resources that may be enabled. 0x7fffffff = all | measured | PicoPad |
 | 0x1800061c | `PMU_MAX_RES` | 20 | PHY_A | needed for the PHY clock | measured | PicoPad |

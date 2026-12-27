@@ -186,6 +186,31 @@ int api_test(void) {
     cyw_check(cyw_up());
     cyw_check(cyw_run(p));
     ok("cyw_up() cures it", !P(_minmax)(few, &low, &high) && low == 3 && !cyw_bus_error(), 0);
+    static const char *const hangs[] = {"loop", "interrupts off", "crash", "blocked bus"};
+    for (int i = 0; i < 4; i++) {
+        t = time_us_32();
+        e = P(_hang)(i, 200);
+        if (e == CYW_E_FAULT || e == CYW_E_BUS) {  // reported at once, the reset comes later
+            sleep_ms(400);
+            e = P(_read_count)(&n);
+        }
+        printf("     %s\n", hangs[i]);
+        ok("ended by the watchdog", e == CYW_E_RESET, e);
+        printf("     after %lu us\n", time_us_32() - t);
+        cyw_print_log();
+        ok("cyw_run() after the reset", !cyw_run(p) && !P(_read_count)(&n) && n == 5, n);
+    }
+    e = P(_watchdog)(100);
+    P(_hang_start)(0, 100);
+    sleep_ms(200);
+    ok("cyw_ready() after a reset", !e && cyw_ready(p) && P(_hang_wait)() == CYW_E_RESET, e);
+    ok("run", !cyw_run(p) && !P(_watchdog)(100), 0);
+    e = cyw_run(p);  // stops the watchdog of the last run
+    sleep_ms(200);
+    ok("a new program without it", !e && !P(_read_count)(&n), e);
+    e = P(_watchdog)(100) | P(_watchdog)(0);
+    sleep_ms(200);
+    ok("watchdog off", !e && !P(_read_count)(&n), e);
 #endif
     cyw_stop(p);
     printf(bad ? "API %d FAILED\n" : "API OK\n", bad);

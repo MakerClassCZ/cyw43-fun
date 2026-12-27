@@ -55,10 +55,10 @@ static bool missed;  // for cyw_bus_error()
 
 // The chip remembers a failed access, so one look at the end of an operation is enough
 int cyw_bus_result(int e) {
-    if (!cyw_bus_failed())
+    if (!cyw_bus_failed() && !(e && cyw_chip_reset()))
         return e;
     missed = true;
-    return CYW_E_BUS;
+    return cyw_chip_reset() ? CYW_E_RESET : CYW_E_BUS;
 }
 
 int cyw_bus_error(void) {
@@ -182,7 +182,7 @@ void cyw_begin(const cyw_program_t *p, uint32_t command, uint32_t a, uint32_t b,
 
 bool cyw_ready(const cyw_program_t *p) {
     int cpu = p->bt;
-    return !runs(p) || done(cpu) || cyw_r32(BOX(cpu, state)) == CYW_FAULT;
+    return !runs(p) || done(cpu) || cyw_r32(BOX(cpu, state)) == CYW_FAULT || cyw_chip_reset();
 }
 
 static int wait(const cyw_program_t *p, uint32_t ms) {
@@ -197,6 +197,8 @@ static int wait(const cyw_program_t *p, uint32_t ms) {
             looked = now;
             if (cyw_r32(BOX(cpu, state)) == CYW_FAULT)
                 return CYW_E_FAULT;
+            if (cyw_chip_reset())
+                return CYW_E_RESET;
         }
         if (late)
             return CYW_E_TIMEOUT;
@@ -317,6 +319,7 @@ const char *cyw_strerror(int e) {
                                     "wait for a function that was not started, or that was collected",
                                     "the chip does not answer on the bus any more, what was read is wrong; "
                                     "cyw_up() cures it",
-                                    "no transmitting on this frequency, only from 2400 to 2483 MHz"};
-    return e <= 0 && e >= CYW_E_BAND ? s[-e] : "unknown";
+                                    "no transmitting on this frequency, only from 2400 to 2483 MHz",
+                                    "the chip was reset by its watchdog, cyw_run() starts the program again"};
+    return e <= 0 && e >= CYW_E_RESET ? s[-e] : "unknown";
 }

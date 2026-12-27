@@ -34,6 +34,7 @@ CC,0xd6c,BT_HOST_CTRL,24,HOST_READY,the host is ready to receive packets,public,
 CC,0x1e0,CLOCK,1,REQ,request the fast clock; without it the Wi-Fi CPU clock and its SysTick timer stop during sleep (wfi),measured,PicoPad
 PMU,0x600,CONTROL,10,PLL_UPDATE,apply new PLL values; works only before the PLL starts,measured,PicoPad; field name from the public sbchipc.h
 PMU,0x614,TIMER,,,"counts the internal slow oscillator: about 33 kHz +-30 % (datasheet), 34.8 kHz on one Pico 2 W; not suitable for timekeeping",measured,Pico 2 W; datasheet
+PMU,0x634,WATCHDOG,,,"counts down at 34.1 kHz (one Pico W, same oscillator as TIMER) and resets the chip at 0; writing 0 stops it",measured,Pico W
 PMU,0x618,MIN_RES,,,resources that are always enabled,public,brcmsmac
 PMU,0x61c,MAX_RES,,,resources that may be enabled. 0x7fffffff = all,measured,PicoPad
 PMU,0x61c,MAX_RES,20,PHY_A,needed for the PHY clock,measured,PicoPad

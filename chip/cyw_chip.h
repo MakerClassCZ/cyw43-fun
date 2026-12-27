@@ -135,6 +135,19 @@ static inline void cyw_wait_ms(uint32_t ms) {
 // context and preempts cyw_loop() and host calls. Keep it short.
 void cyw_timer(uint32_t us, void (*handler)(void));
 
+#if !defined CYW_BT && !defined CYW_WIFI
+// Resets the whole chip unless called again within ms milliseconds; 0 stops it. Call it in
+// cyw_loop() with a time longer than the longest call from the host:
+//     void cyw_loop(void) { cyw_watchdog(2000); ... }
+// Works also after a crash, with interrupts disabled and while the CPU waits for a blocked bus. The
+// reset stops the transmitter and both CPUs. The host then gets CYW_E_RESET and cyw_run() loads the
+// program again. The crash report and unread output are lost: leave the watchdog off while debugging.
+// The clock is a slow oscillator specified to +-30%, so allow for shorter times.
+static inline void cyw_watchdog(uint32_t ms) {
+    REG32(PMU_WATCHDOG) = ms * 34;
+}
+#endif
+
 #ifndef CYW_BT
 // Critical section for data shared with an interrupt handler. Keep it short: it disables all
 // interrupts, including those of the Wi-Fi firmware.

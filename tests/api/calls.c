@@ -132,6 +132,23 @@ static uint32_t wrong(const void *a, const char *hex) {
     return 0;
 }
 
+#ifndef CYW_WIFI
+CYW_CALL(void, hang, uint32_t how, uint32_t ms) {  // ended by the watchdog
+    cyw_watchdog(ms);
+    if (how == 1)
+        cyw_lock();
+    if (how == 2)
+        REG32(0x50000000);  // a crash
+    if (how == 3)
+        REG32(0x18001120);  // the MAC is in reset, that blocks the bus
+    for (;;) {
+    }
+}
+CYW_CALL(void, watchdog, uint32_t ms) {
+    cyw_watchdog(ms);
+}
+#endif
+
 CYW_CALL(uint32_t, rom_crypto) {
     uint32_t context[28], schedule[60], r = 0;
     uint8_t d[32], key[16];

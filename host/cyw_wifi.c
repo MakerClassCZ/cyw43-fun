@@ -81,6 +81,10 @@ bool cyw_bus_failed(void) {
     return f;
 }
 
+bool cyw_chip_reset(void) {
+    return false;  // the driver notices it
+}
+
 uint32_t cyw_r32(uint32_t a) {
     if (!begin())
         return 0;

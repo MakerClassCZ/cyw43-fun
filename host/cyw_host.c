@@ -178,6 +178,17 @@ bool cyw_bus_failed(void) {
     return f;
 }
 
+static bool is_up;
+
+// After a reset the bus has 16-bit words again
+bool cyw_chip_reset(void) {
+    if (!is_up || reg_r(F0, 0x14, 4) == 0xFEEDBEAD)
+        return false;
+    uint32_t h = rev16(command(false, F0, 0x14, 4)), v;
+    transfer(&h, 1, &v, 1);
+    return rev16(v) == 0xFEEDBEAD;
+}
+
 void cyw_ring(void) {}
 
 uint32_t cyw_r32(uint32_t a) {
@@ -224,8 +235,6 @@ void cyw_bus_write(uint32_t a, const void *from, size_t len) {
         len -= n;
     }
 }
-
-static bool is_up;
 
 static void core_reset(uint32_t wrap) {
     cyw_w32(wrap + AI_RESETCTRL, 1);
@@ -351,6 +360,7 @@ uint32_t cyw_chip_id(void) {
 }
 
 void cyw_halt(void) {
+    cyw_w32(PMU_WATCHDOG, 0);  // else it would end the next program
     core_reset(CM3_WRAP);
     cyw_stopped[CYW_WIFI_CPU] = true;
 }
@@ -373,7 +383,7 @@ static int wifi_start(const cyw_program_t *p) {
 static int start(const cyw_program_t *p) {
     if (p->wifi)
         return CYW_E_MODE;
-    int e = is_up ? CYW_OK : cyw_up();
+    int e = is_up && !cyw_chip_reset() ? CYW_OK : cyw_up();
     if (e)
         return e;
     if (p->bt)

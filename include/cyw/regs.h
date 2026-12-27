@@ -24,6 +24,7 @@
 #define PMU_CONTROL              0x18000600u
 #define   PMU_CONTROL_PLL_UPDATE_M     0x400u
 #define PMU_TIMER                0x18000614u
+#define PMU_WATCHDOG             0x18000634u
 #define PMU_MIN_RES              0x18000618u
 #define PMU_MAX_RES              0x1800061cu
 #define   PMU_MAX_RES_PHY_A_M          0x100000u

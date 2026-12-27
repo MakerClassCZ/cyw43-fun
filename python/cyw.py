@@ -39,6 +39,7 @@ ERR = [
     "wait for a function that was not started, or that was collected",
     "the chip does not answer on the bus any more, what was read is wrong; up() cures it",
     "no transmitting on this frequency, only from 2400 to 2483 MHz",
+    "the chip was reset by its watchdog; up() starts it again",
 ]
 BASE = {
     "CORE": 0x18000000,

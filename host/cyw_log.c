@@ -140,6 +140,8 @@ static void print_crash(int cpu) {
 }
 
 void cyw_print_log(void) {
+    if (cyw_chip_reset())
+        return;  // the log is gone
     for (int cpu = 0; cpu < 2; cpu++) {
         if (!cyw_running[cpu])
             continue;

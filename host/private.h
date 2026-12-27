@@ -16,6 +16,7 @@ int cyw_wait_state(int cpu, uint32_t want);
 void cyw_ring(void);  // wakes a program or the loader that sleeps next to the firmware
 // Failed accesses. The chip keeps a flag; library functions look at it when they begin and end.
 bool cyw_bus_failed(void);  // since the last call of it
+bool cyw_chip_reset(void);  // it started again by itself and the bus must be set up
 
 int cyw_bt_run(const cyw_program_t *program);
 
