@@ -1,5 +1,5 @@
 cyw_add_program(tuner SOURCES tuner.c HEADERS block.h RADIO OPTIONS -O3)
-add_executable(sdr main.c ${CYW_GUARD_SRC})
+add_executable(sdr main.c stream.c ${CYW_GUARD_SRC})
 target_compile_options(sdr PRIVATE -O3)
 # The receive buffer has to be larger than one transfer (EP), or the board gets nothing from the PC
 target_compile_definitions(sdr PRIVATE CFG_TUD_CDC_TX_BUFSIZE=8192 CFG_TUD_CDC_RX_BUFSIZE=2048 CFG_TUD_CDC_EP_BUFSIZE=1024)
