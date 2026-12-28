@@ -82,6 +82,7 @@ class Radio:
 
 def commands(client, lines, closed):  # what the program wants, as lines for the Pico
     d = b""
+    wanted, ppm = 2440000000, 0
     try:
         while True:
             new = client.recv(1024)
@@ -91,11 +92,16 @@ def commands(client, lines, closed):  # what the program wants, as lines for the
             while len(d) >= 5:
                 what, v = struct.unpack(">BI", d[:5])
                 d = d[5:]
-                if what == 1:
-                    if 2301000000 <= v <= 2860000000:
-                        lines.put("F %d" % v)
+                if what in (1, 5):
+                    if what == 1:
+                        wanted = v
+                    else:  # signed; positive = the crystal of the board is fast
+                        ppm = struct.unpack(">i", struct.pack(">I", v))[0]
+                    hz = round(wanted * (1 - ppm / 1e6))
+                    if 2301000000 <= hz <= 2860000000:
+                        lines.put("F %d" % hz)
                     else:
-                        print("%.3f MHz is outside 2301 to 2860" % (v / 1e6), flush=True)
+                        print("%.3f MHz is outside 2301 to 2860" % (hz / 1e6), flush=True)
                 elif what == 2 and v != RATE:
                     print(
                         "the program wants %d samples a second, it gets %d" % (v, RATE), flush=True
