@@ -80,6 +80,8 @@ Crashes are reported with the source line and call stack:
 
 ## Getting started
 
+To try the examples without building anything, download the ready-made UF2 files from [Releases](https://github.com/MakerClassCZ/cyw43-fun/releases).
+
 You need [pico-sdk](https://github.com/raspberrypi/pico-sdk) with its submodules (tested with 2.3.1), `arm-none-eabi-gcc`, CMake 3.20, Ninja and Python 3. The [Raspberry Pi Pico extension](https://marketplace.visualstudio.com/items?itemName=raspberry-pi.raspberry-pi-pico) for VS Code installs all of them.
 
 ```

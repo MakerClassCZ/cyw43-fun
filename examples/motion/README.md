@@ -32,7 +32,7 @@ One room, one access point at -62 dBm, 105 seconds, alternating 15 seconds of wa
 - Walking changed the signal by 8 to 26%, typically 17%. Without movement it was typically below 1.3%, with one short peak of 5%.
 - With the limit derived from the first quiet period, walking was detected all the time. One of the three later quiet periods had a false alarm of about one second.
 
-These numbers come from a recording that was evaluated with `motion.c` on a PC.
+These numbers come from a recording that was evaluated with `motion.c` on a PC. The example itself was tried by walking and standing still next to a Pico W; on a Pico 2 W, the list of networks and the measurement were checked.
 
 ## Limitations
 
