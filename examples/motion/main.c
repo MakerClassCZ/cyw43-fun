@@ -4,6 +4,7 @@
 //   t 4.5  movement begins at 4.5 %
 //   q      sets that limit again, from 10 s without movement
 //   n      looks for networks again
+// Enter alone shows the list.
 // The LED is on while something moves
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,6 +25,18 @@ static int found;
 static uint32_t limit, largest;
 static bool measures, moves;
 static absolute_time_t quiet_until, print_at, heard_at;
+
+static void show(void) {
+    for (int i = 0; i < found; i++) {
+        const beacon_t *b = &nets[i];
+        printf("%2d  %4d dBm  channel %2d  ", i + 1, b->dbm, b->channel);
+        for (int k = 0; k < b->length; k++)
+            putchar((uint8_t)b->name[k] >= ' ' ? b->name[k] : '.');
+        printf(b->length ? "\n" : "(no name)\n");
+    }
+    printf("Number of your network and Enter, n = look again\n");
+    print_at = make_timeout_time_ms(10000);  // time to read it
+}
 
 static void scan(void) {
     int result;
@@ -50,14 +63,7 @@ static void scan(void) {
             beacon_t b = nets[k];
             nets[k] = nets[k - 1], nets[k - 1] = b;
         }
-    for (int i = 0; i < found; i++) {
-        const beacon_t *b = &nets[i];
-        printf("%2d  %4d dBm  channel %2d  ", i + 1, b->dbm, b->channel);
-        for (int k = 0; k < b->length; k++)
-            putchar((uint8_t)b->name[k] >= ' ' ? b->name[k] : '.');
-        printf(b->length ? "\n" : "(no name)\n");
-    }
-    printf("Number of your network and Enter, n = look again\n");
+    show();
 }
 
 // The strongest gain that does not distort: the response has to stay below MOST_LEVEL. false = the
@@ -103,6 +109,7 @@ static void measure(const beacon_t *b) {
     memcpy(s.to, b->bssid, 6);
     memcpy(s.from, id.id + 2, 6);
     s.from[0] = (s.from[0] & 0xfc) | 2;  // not an address of a maker
+    printf("asking %.*s on channel %d\n", b->length, b->name, b->channel);
     cyw_check(cyw_run(&csi));
     cyw_check(csi_start(&s, &result));
     cyw_check(result);
@@ -168,17 +175,32 @@ int main(void) {
         sleep_ms(10);
     scan();
     char line[32];
+    bool open = true;
     for (uint32_t n = 0;;) {
+        if (open != stdio_usb_connected()) {
+            open = !open;
+            if (open)
+                show();  // to a terminal that was opened later
+        }
         if (measures)
             look();
         cyw_print_log();
         int c = getchar_timeout_us(0);
         if (c == '\r' || c == '\n') {
             line[n] = 0;
+            if (n || c == '\r')
+                printf("\n");
             if (n)
                 command(line);
+            else if (c == '\r')
+                show();
             n = 0;
-        } else if (c >= 0 && n < sizeof line - 1)
+        } else if (c == '\b' || c == 127) {
+            if (n)
+                n--, printf("\b \b");
+        } else if (c >= ' ' && n < sizeof line - 1) {
             line[n++] = c;
+            putchar(c);
+        }
     }
 }

@@ -4,7 +4,7 @@ Detects moving people with one Pico W or Pico 2 W and an ordinary Wi-Fi access p
 
 ## Usage
 
-1. Flash `motion.uf2` and open the USB serial port. The board lists the networks it hears.
+1. Flash `motion.uf2` and open the USB serial port. The board looks for networks for 5 seconds and lists them.
 2. Type the number of your network and press Enter. Use your own access point.
 3. Nobody should move for the next 10 seconds: the detection limit is derived from this time.
 
@@ -15,7 +15,8 @@ The board then prints the change of the signal five times per second. The LED is
 | `3` | measure with network 3 of the list |
 | `t 4.5` | set the limit to 4.5 % |
 | `q` | derive the limit again, 10 seconds without movement |
-| `n` | list the networks again |
+| `n` | look for networks again |
+| Enter | show the list |
 
 ## How it works
 
