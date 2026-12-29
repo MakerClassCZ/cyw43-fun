@@ -24,8 +24,6 @@ The app only receives.
 - **SDR++**: run `python examples/sdr/rtl_tcp.py PORT` and select an RTL-TCP source at 127.0.0.1, see [`sdr`](../sdr). The screen opens by itself when the PC connects.
 - **Web browser**: open [espargos.net/espsdr/app](https://espargos.net/espsdr/app/) in Chrome or Edge, click Connect and choose the board. The page shows 20 MHz of spectrum. It was written for ESP32 chips by [ESP-SDR](https://github.com/ESPARGOS/esp-sdr), so the board reports itself as an ESP32-C61. The screen opens by itself.
 
-Tested on a PicoPad with a Pico W. It also runs on a Pico 2 W, but that board was tested without a PicoPad: the display, the buttons and receiving Thread messages were not checked there.
-
 ## Files
 
 `main.c` has the menu, buttons and USB; each screen is one file with the functions listed in `screen.h`, and its chip program is in `chip/`. To add a screen, write such a file and add it to `screens[]` in `main.c`. The Thread and SDR screens use [modules/ieee802154](../../modules/ieee802154) and [`sdr`](../sdr).
