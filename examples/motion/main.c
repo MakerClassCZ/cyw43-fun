@@ -26,13 +26,20 @@ static uint32_t limit, largest;
 static bool measures, moves;
 static absolute_time_t quiet_until, print_at, heard_at;
 
+// Anybody can send any name: only plain characters get to the terminal
+static void print_name(const beacon_t *b) {
+    for (int k = 0; k < b->length; k++)
+        putchar(b->name[k] >= ' ' && b->name[k] < 127 ? b->name[k] : '.');
+    if (!b->length)
+        printf("(no name)");
+}
+
 static void show(void) {
     for (int i = 0; i < found; i++) {
         const beacon_t *b = &nets[i];
         printf("%2d  %4d dBm  channel %2d  ", i + 1, b->dbm, b->channel);
-        for (int k = 0; k < b->length; k++)
-            putchar((uint8_t)b->name[k] >= ' ' ? b->name[k] : '.');
-        printf(b->length ? "\n" : "(no name)\n");
+        print_name(b);
+        printf("\n");
     }
     printf("Number of your network and Enter, n = look again\n");
     print_at = make_timeout_time_ms(10000);  // time to read it
@@ -109,7 +116,9 @@ static void measure(const beacon_t *b) {
     memcpy(s.to, b->bssid, 6);
     memcpy(s.from, id.id + 2, 6);
     s.from[0] = (s.from[0] & 0xfc) | 2;  // not an address of a maker
-    printf("asking %.*s on channel %d\n", b->length, b->name, b->channel);
+    printf("asking ");
+    print_name(b);
+    printf(" on channel %d\n", b->channel);
     cyw_check(cyw_run(&csi));
     cyw_check(csi_start(&s, &result));
     cyw_check(result);
