@@ -222,6 +222,8 @@ static void ask(void) {
 
 CYW_CALL(int, start, const csi_setup_t *s) {
     period = 0;
+    if (s->channel < 1 || s->channel > 13)  // it transmits: never outside of the Wi-Fi channels
+        return CYW_E_TUNE;
     tables();
     int e = cyw_radio_start();
     if (e)

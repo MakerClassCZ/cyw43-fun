@@ -61,7 +61,7 @@ static void parse(const uint8_t *f, uint32_t bytes, int dbm) {
         if (p[0] == 0 && n <= 32) {
             b.length = n;
             memcpy(b.name, p + 2, n);
-        } else if (p[0] == 3 && n == 1)
+        } else if (p[0] == 3 && n == 1 && p[2] >= 1 && p[2] <= 13)
             b.channel = p[2];  // a strong one is also heard beside its channel
         else if (p[0] == 48)
             b.security |= rsn(p + 2, p + 2 + n);
