@@ -366,6 +366,7 @@ The examples below have READMEs with requirements, test results and limitations.
 | Signals | |
 |---|---|
 | [`sdr`](examples/sdr) \* | SDR receiver for SDR++, GNU Radio and others, 250 000 samples per second without gaps |
+| [`motion`](examples/motion) | detects moving people from the Wi-Fi signal of an access point (CSI), without joining the network |
 | [`picopad`](examples/picopad) \* | app for the PicoPad: spectrum, Wi-Fi networks, Bluetooth LE, Thread and Zigbee, SDR for SDR++ and for a web page |
 | [`psm`](examples/psm) | peak signal level measured by the PSM |
 
