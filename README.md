@@ -365,6 +365,10 @@ The examples below have READMEs with requirements, test results and limitations.
 | [`zigbee`](examples/zigbee) \* | Zigbee light with [avr-zigbee](https://github.com/dantudose/avr-zigbee) |
 | [`matter`](examples/matter) \* | Matter light over Thread with [matter-c](https://github.com/esp-dev/matter-c), for example for Home Assistant |
 
+| nRF24 | |
+|---|---|
+| [`nrf24`](examples/nrf24) \* | exchanges messages with nRF24L01+ devices, with acknowledgements, at 250 kb/s to 2 Mb/s |
+
 | Signals | |
 |---|---|
 | [`sdr`](examples/sdr) \* | SDR receiver for SDR++, GNU Radio and others, 250 000 samples per second without gaps |

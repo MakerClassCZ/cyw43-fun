@@ -1,0 +1,6 @@
+cyw_add_program(nrf24 SOURCES radio.c HEADERS types.h RADIO OPTIONS -O3)
+add_executable(nrf24_usb main.c ${CYW_GUARD_SRC})
+target_link_libraries(nrf24_usb cyw_host nrf24 hardware_watchdog hardware_exception)
+pico_enable_stdio_usb(nrf24_usb 1)
+pico_enable_stdio_uart(nrf24_usb 0)
+pico_add_extra_outputs(nrf24_usb)
