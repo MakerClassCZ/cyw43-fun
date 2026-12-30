@@ -164,6 +164,14 @@ int gfsk_tune(uint32_t mhz) {
     cyw_radio_power(power);
     cyw_radio_gain_narrow(gain);
     listen();
+    cyw_wait_us(30);
+    int x = 0, y = 0;
+    for (uint32_t k = 0, at = gfsk_back(cyw_radio_newest(), 1000); k < 64; k++) {
+        uint32_t w = cyw_radio_sample(at);
+        x += cyw_radio_i40(w), y += cyw_radio_q40(w);
+        at = at + 15 < N ? at + 15 : at + 15 - N;
+    }
+    gfsk_dc_i = x * 16, gfsk_dc_q = y * 16;
     return CYW_OK;
 }
 

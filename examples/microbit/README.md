@@ -30,8 +30,8 @@ Not tested with a real micro:bit. The other side was a Feather nRF52840, the chi
 
 | | channel 44, quiet | channel 7, with Wi-Fi traffic |
 |---|---|---|
-| Feather to Pico | 199 | 197 |
-| Pico to Feather | 200 | 193 |
+| Feather to Pico | 198 | 189 |
+| Pico to Feather | 200 | 189 |
 
 The program also builds for the Pico 2 W but was not run on it. Range was not measured.
 

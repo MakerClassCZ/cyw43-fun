@@ -6,13 +6,16 @@
 #include "cyw_radio.h"
 
 enum {
-    GFSK_RING = 6144,  // samples in the ring at 40 MS/s; the rest of the memory keeps the waveforms
-    GFSK_US = 160,     // cycles
+    GFSK_RING =
+        7200,  // samples in the ring at 40 MS/s; the other 992 of the memory are for the waveforms
+    GFSK_US = 160,  // cycles
 };
 
 // deviation in kHz: 167 (nRF24, micro:bit) or 250 (Bluetooth LE)
 int gfsk_start(uint32_t mhz, int dbm, uint32_t deviation);
-int gfsk_tune(uint32_t mhz);  // about 0.4 ms longer than cyw_radio_tune(); drops what was received
+// Faster than gfsk_start(), and the zero of the receiver is only an estimate from 25 us. When it
+// returns to a channel, restore gfsk_dc_i and gfsk_dc_q
+int gfsk_tune(uint32_t mhz);
 
 // One bit in a byte. Starts at the time `at` in cycles, or as soon as it can. Returns the segments
 // that were late, 0 = good

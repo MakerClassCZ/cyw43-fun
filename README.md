@@ -348,6 +348,8 @@ include(${CYW_ROOT}/modules/ieee802154/ieee802154.cmake)
 target_link_libraries(my_project cyw_host cyw_154)
 ```
 
+[modules/gfsk1m](modules/gfsk1m) sends and receives bits at 1 Mb/s with the modulation of Bluetooth LE or of the nRF24. `examples/microbit` is a complete protocol on top of it, in about 130 lines.
+
 The examples below have READMEs with requirements, test results and limitations. Those marked \* overclock the Wi-Fi CPU to 160 MHz.
 
 | Wi-Fi | |
@@ -369,6 +371,7 @@ The examples below have READMEs with requirements, test results and limitations.
 |---|---|
 | [`nrf24`](examples/nrf24) \* | exchanges messages with nRF24L01+ devices, with acknowledgements, at 250 kb/s to 2 Mb/s |
 | [`microbit`](examples/microbit) \* | exchanges radio messages with the BBC micro:bit, from MakeCode or MicroPython |
+| [`ble_long_range`](examples/ble_long_range) \* | receives and sends Bluetooth LE Long Range advertisements (LE Coded PHY), decodes the Remote ID of drones |
 
 | Signals | |
 |---|---|
