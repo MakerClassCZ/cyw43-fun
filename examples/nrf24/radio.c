@@ -70,7 +70,7 @@ static void make_wave(void) {
         }
 }
 
-static uint8_t bits[MOST + 2];
+static uint8_t bits[1 + MOST + 2];  // half a bit more in front, up to two behind
 static uint32_t nbits;
 
 static void put(uint32_t v, int n) {

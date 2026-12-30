@@ -43,14 +43,18 @@ static uint32_t address(char **line, uint8_t a[5]) {
     return n < 3 || n > 5 ? 0 : n;
 }
 
+static void print_text(const uint8_t *data, uint32_t length) {
+    for (uint32_t i = 0; i < length; i++)
+        putchar(data[i] >= ' ' && data[i] < 127 ? data[i] : '.');
+}
+
 static void show(const nrf24_packet_t *p) {
     printf("%lu.%03lu s  %4ld dBm %s ", p->ms / 1000, p->ms % 1000, p->dbm,
            p->answered ? "acknowledged" : "");
     for (int i = 0; i < p->length; i++)
         printf("%02x", p->data[i]);
     printf("  ");
-    for (int i = 0; i < p->length; i++)
-        putchar(p->data[i] >= ' ' && p->data[i] < 127 ? p->data[i] : '.');
+    print_text(p->data, p->length);
     printf("\n");
 }
 
@@ -67,8 +71,10 @@ static void send(char *line) {
     nrf24_sent_t r;
     cyw_check(nrf24_send(&m, &r));
     printf("%s, %lu times on the air", r.ok ? "acknowledged" : "no answer", r.tries);
-    if (r.length)
-        printf(", with the answer %.*s", (int)r.length, (const char *)r.data);
+    if (r.length) {
+        printf(", with the answer ");
+        print_text(r.data, r.length);
+    }
     printf("\n");
 }
 
