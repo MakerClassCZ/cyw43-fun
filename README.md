@@ -303,7 +303,7 @@ cyw_add_program(chip SOURCES chip.c WIFI STACK 9000 LIBRARIES chip_lwip)
 
 **Receiving**
 
-- Tuning from 2300 to 2860 MHz; reception of signals was tested only from 2390 to 2500 MHz. Manual or automatic gain, and a narrow filter for signals up to about 2 MHz wide.
+- Tuning from 2300 to 2860 MHz; reception of signals was tested from 2390 to 2500 MHz and with LTE at 2670 MHz. Manual or automatic gain, and a narrow filter for signals up to about 2 MHz wide.
 - `cyw_radio_capture()` records 410 us at 20 MS/s and can stop on an event such as the start of a Wi-Fi frame.
 - `cyw_radio_listen()` writes samples continuously at 40 MS/s into a 205 us ring buffer. The Wi-Fi CPU can read only part of them, even at 160 MHz.
 - `cyw_radio_dbm()` returns the signal strength with the narrow filter, from -100 to about -60 dBm. The scale is derived from receiver noise, not a calibrated source: absolute values can be off by 5 dB, differences were accurate within 1 dB.
@@ -368,6 +368,7 @@ The examples below have READMEs with requirements, test results and limitations.
 | Signals | |
 |---|---|
 | [`sdr`](examples/sdr) \* | SDR receiver for SDR++, GNU Radio and others, 250 000 samples per second without gaps |
+| [`lte`](examples/lte) \* | finds LTE cells in band 7 and reads operator and cell identity. Python, uses the firmware of `sdr` |
 | [`motion`](examples/motion) | detects moving people from the Wi-Fi signal of an access point (CSI), without joining the network |
 | [`picopad`](examples/picopad) \* | app for the PicoPad: spectrum, Wi-Fi networks, Bluetooth LE, Thread and Zigbee, SDR for SDR++ and for a web page |
 | [`psm`](examples/psm) | peak signal level measured by the PSM |

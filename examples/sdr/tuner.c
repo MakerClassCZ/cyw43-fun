@@ -58,6 +58,7 @@ CYW_CALL(int, listen, uint32_t mhz, uint32_t gain) {  // 2301 to 2860; gain 0 to
         return e;
     cyw_radio_gain_narrow(gain);
     cyw_radio_listen();
+    cyw_radio_zero();
     cyw_wait_us(250);  // the ring is full
     memset(&health, 0, sizeof health);
     number = 0;

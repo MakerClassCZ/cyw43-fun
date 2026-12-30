@@ -3,6 +3,9 @@
 //
 // Lines from the PC: F hertz, G gain 0 to 7 (3 dB each), S = stop, ? = state. To the PC: packets of
 // head_t and samples, 8 bits I, 8 bits Q, or text.
+// W hertz instead of F: 1 000 000 samples a second, two in a byte, the first one in the high bits.
+// 2 bits I, 2 bits Q: sign (1 = negative), 1 = large. For signals below the noise, like in
+// examples/lte.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>

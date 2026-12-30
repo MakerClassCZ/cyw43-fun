@@ -1,5 +1,5 @@
 // The chip gives 1 MS/s, see tuner.c. Core 1 turns the rest of the frequency away, filters, and
-// keeps every 4th sample. Core 0 moves the data.
+// keeps every 4th sample, or in the wide mode all of them with 2 bits. Core 0 moves the data.
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,6 +39,7 @@ static int16_t taps[TAPS / 2], wave[1024];
 uint32_t sdr_hz = 2440000000, sdr_gain = 3;
 bool sdr_to_pc;
 static bool on;
+static volatile bool wide;
 static uint8_t *volatile copy_to;
 
 static void make_tables(void) {
@@ -59,9 +60,18 @@ static uint8_t byte(int v) {
     return v < 0 ? 0 : v > 255 ? 255 : v;
 }
 
+// 2 bits: sign, and 1 = larger than the level, which 32 % of the values are
+static inline uint32_t two_bits(int v, int level, int32_t *above) {
+    bool large = (v < 0 ? -v : v) > level;
+    *above += large;
+    return (v < 0) << 1 | large;
+}
+
 static void __not_in_flash_func(filter)(void) {  // core 1
     static int16_t x[TAPS + SAMPLES], y[TAPS + SAMPLES];
     uint32_t phase = 0, last = 1000, number = 0, fill = 0;
+    int32_t level = 20 << 16;
+    bool was_wide = false;
     while (true) {
         while (in_r == in_w)
             tight_loop_contents();
@@ -81,21 +91,34 @@ static void __not_in_flash_func(filter)(void) {  // core 1
         }
         __dmb();
         in_r++;
-        for (int g = 0; g < SAMPLES; g += LESS) {
-            const int16_t *u = x + g + 1, *v = y + g + 1;
-            int i = 0, q = 0;
-#pragma GCC unroll 16
-            for (int k = 0; k < TAPS / 2; k++) {
-                i += (u[k] + u[TAPS - 1 - k]) * taps[k];
-                q += (v[k] + v[TAPS - 1 - k]) * taps[k];
-            }
+        bool w = wide;
+        if (w != was_wide)
+            fill = 0;
+        was_wide = w;
+        int32_t above = 0;
+        for (int g = 0; g < SAMPLES; g += w ? 2 : LESS) {
             packet_t *o = &out[out_w % OUT];
-            o->iq[fill++] = byte(i);
-            o->iq[fill++] = byte(q);
+            if (w) {
+                uint32_t v = 0;
+                for (int k = TAPS + g; k < TAPS + g + 2; k++)
+                    v = v << 4 | two_bits(x[k], level >> 16, &above) << 2 |
+                        two_bits(y[k], level >> 16, &above);
+                o->iq[fill++] = v;
+            } else {
+                const int16_t *u = x + g + 1, *v = y + g + 1;
+                int i = 0, q = 0;
+#pragma GCC unroll 16
+                for (int k = 0; k < TAPS / 2; k++) {
+                    i += (u[k] + u[TAPS - 1 - k]) * taps[k];
+                    q += (v[k] + v[TAPS - 1 - k]) * taps[k];
+                }
+                o->iq[fill++] = byte(i);
+                o->iq[fill++] = byte(q);
+            }
             if (fill < OUT_BYTES)
                 continue;
             fill = 0;
-            if (copy_to) {
+            if (copy_to && !w) {
                 memcpy(copy_to, o->iq, OUT_BYTES);
                 __dmb();
                 copy_to = NULL;
@@ -107,6 +130,8 @@ static void __not_in_flash_func(filter)(void) {  // core 1
             else
                 lost += OUT_BYTES / 2 * LESS / SAMPLES;  // the PC does not take them
         }
+        if (w)
+            level += above * 100 - SAMPLES * 64;
     }
 }
 
@@ -154,7 +179,7 @@ int sdr_start(void) {
         multicore_launch_core1(filter);
         ready = true;
     }
-    on = sdr_to_pc = false;
+    on = sdr_to_pc = wide = false;
     int result = 0, e = cyw_run(&tuner);
     if (!e)
         e = tuner_start(&result);
@@ -173,13 +198,15 @@ static void command(const char *line) {
     uint32_t v = strtoul(line + 1, NULL, 10), hz = sdr_hz, gain = sdr_gain;
     switch (line[0]) {
     case 'F':
+    case 'W':
+        wide = line[0] == 'W';
         hz = v;
         break;
     case 'G':
         gain = v;
         break;
     case 'S':
-        on = sdr_to_pc = false;
+        on = sdr_to_pc = wide = false;
         tuner_stop();
         return;
     case '?': {
@@ -189,13 +216,17 @@ static void command(const char *line) {
         snprintf(t, sizeof t,
                  "%lu Hz, gain %lu, %s; chip: %lu blocks, %lu times late, %lu lost, at most %lu "
                  "samples behind; %lu blocks lost in all",
-                 hz, gain, on ? "on" : "off", h.blocks, h.late, h.lost, h.behind, lost);
+                 hz, gain,
+                 !on    ? "off"
+                 : wide ? "on, 1 MS/s"
+                        : "on",
+                 h.blocks, h.late, h.lost, h.behind, lost);
         sdr_to_pc = true;
         say(t);
         return;
     }
     default:
-        say("F hertz, G 0 to 7, S, ?");
+        say("F hertz, W hertz, G 0 to 7, S, ?");
         return;
     }
     sdr_to_pc = true;
