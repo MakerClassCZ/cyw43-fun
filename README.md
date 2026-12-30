@@ -365,9 +365,10 @@ The examples below have READMEs with requirements, test results and limitations.
 | [`zigbee`](examples/zigbee) \* | Zigbee light with [avr-zigbee](https://github.com/dantudose/avr-zigbee) |
 | [`matter`](examples/matter) \* | Matter light over Thread with [matter-c](https://github.com/esp-dev/matter-c), for example for Home Assistant |
 
-| nRF24 | |
+| Other 2.4 GHz devices | |
 |---|---|
 | [`nrf24`](examples/nrf24) \* | exchanges messages with nRF24L01+ devices, with acknowledgements, at 250 kb/s to 2 Mb/s |
+| [`microbit`](examples/microbit) \* | exchanges radio messages with the BBC micro:bit, from MakeCode or MicroPython |
 
 | Signals | |
 |---|---|
