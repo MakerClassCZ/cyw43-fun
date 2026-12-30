@@ -465,6 +465,8 @@ CYW_CALL(int, start, uint32_t channel, int dbm) {  // advertisements start on 37
     return e;
 }
 
+enum { FOLLOW_MS = 200 };  // for all parts of an advertisement
+
 void cyw_loop(void) {
     static lr_packet_t h;
     if (!runs)
@@ -474,7 +476,9 @@ void cyw_loop(void) {
         return;
     uint32_t channel, us;
     const int i = gfsk_dc_i, q = gfsk_dc_q;
-    for (int k = 0; k < 8 && (us = pointer(&h, &channel)); k++) {
+    // A sender can point 2.4 s ahead, again and again; calls of the Pico wait meanwhile
+    const uint32_t start = ended;
+    while ((us = pointer(&h, &channel)) && ended - start + us * US < FOLLOW_MS * 1000 * US) {
         uint32_t until = ended + (us + 30 + 300) * US;  // the end of its access address, and more
         cyw_push(packets, &h);
         count.followed++;

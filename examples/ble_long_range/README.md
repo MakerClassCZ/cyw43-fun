@@ -24,7 +24,7 @@ To see the name on a phone, use an app that can scan on the LE Coded PHY, and a 
 
 The Pico W was in a PicoPad at -4 dBm, all boards in one room.
 
-An ESP32-C6 with NimBLE, scanning on the LE Coded PHY only, received 65 of about 72 advertisements of the Pico at 125 kb/s and 68 of about 72 at 500 kb/s.
+An ESP32-C6 with NimBLE, scanning on the LE Coded PHY only, received 32 of about 36 advertisements of the Pico, both at 125 kb/s and at 500 kb/s.
 
 For numbers in both directions the other side was a Feather nRF52840. Its radio does the coding in hardware. Received of 100, with 30 bytes of data:
 
@@ -45,6 +45,7 @@ Remote ID was tested with messages in the format of [opendroneid-core-c](https:/
 - It listens on one of the three primary channels. Senders use all three.
 - Data that continues in a second packet is printed as separate advertisements.
 - While it follows one advertisement to its data channel, it misses others.
+- It follows an advertisement for at most 200 ms; data announced for later is not received.
 - The program builds for the Pico 2 W but was not run on it. Range was not measured, and no real drone was received.
 
 ## Use in your own project
