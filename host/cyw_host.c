@@ -34,8 +34,23 @@ enum { PAD = 4 };  // words between a read command and its data on F1
 static PIO pio;
 static uint sm, off;
 static int ch_tx = -1, ch_rx = -1;
-static uint32_t window, clock_mhz = 96, chip_id;
+static uint32_t window, clock_mhz = 96, chip_id, pause;
 static uint32_t buf[1 + PAD + 16];
+
+// memcpy() may be in flash
+static inline void copy(void *to, const void *from, size_t n) {
+    uint8_t *t = to;
+    const uint8_t *f = from;
+    if (!(((uintptr_t)t | (uintptr_t)f) & 3))
+        for (; n >= 4; n -= 4, t += 4, f += 4) {
+            *(uint32_t *)t = *(const uint32_t *)f;
+            __compiler_memory_barrier();  // else the compiler calls memcpy()
+        }
+    while (n--) {
+        *t++ = *f++;
+        __compiler_memory_barrier();
+    }
+}
 
 static void bus_free(void) {
     if (!pio)
@@ -82,26 +97,37 @@ static int bus_claim(void) {
     gpio_set_pulls(CYW_PIN_DATA, false, true);
     gpio_set_input_hysteresis_enabled(CYW_PIN_DATA, true);
     pio_sm_exec(pio, sm, pio_encode_set(pio_pins, 1));
+    pause = clock_get_hz(clk_sys) / 10000000;  // 100 ns between transfers
     return CYW_OK;
 }
 
+// gpio_set_function() and a pull-down. Each time, as pin 29 also measures the supply voltage
+static inline void take_pin(uint pin) {
+    hw_write_masked(&pads_bank0_hw->io[pin], PADS_BANK0_GPIO0_IE_BITS | PADS_BANK0_GPIO0_PDE_BITS,
+                    PADS_BANK0_GPIO0_IE_BITS | PADS_BANK0_GPIO0_OD_BITS |
+                        PADS_BANK0_GPIO0_PUE_BITS | PADS_BANK0_GPIO0_PDE_BITS);
+    io_bank0_hw->io[pin].ctrl = pio_get_funcsel(pio) << IO_BANK0_GPIO0_CTRL_FUNCSEL_LSB;
+#if HAS_PADS_BANK0_ISOLATION
+    hw_clear_bits(&pads_bank0_hw->io[pin], PADS_BANK0_GPIO0_ISO_BITS);
+#endif
+}
+
 // Sends tx words, then receives rx words. Half duplex on one data pin.
-static void transfer(const uint32_t *t, uint32_t tx, uint32_t *r, uint32_t rx) {
+static void CYW_FAST(transfer)(const uint32_t *t, uint32_t tx, uint32_t *r, uint32_t rx) {
     if (!pio) {
         if (rx)
             memset(r, 0, rx * 4);
         return;
     }  // chip off: reads give 0
-    gpio_set_function(CYW_PIN_DATA, pio_get_funcsel(pio));
-    gpio_set_function(CYW_PIN_CLK, pio_get_funcsel(pio));
-    gpio_pull_down(CYW_PIN_CLK);
+    take_pin(CYW_PIN_DATA);
+    take_pin(CYW_PIN_CLK);
     gpio_put(CYW_PIN_CS, 0);
     pio_sm_set_enabled(pio, sm, false);
     pio_sm_set_wrap(pio, sm, off,
                     off + (rx ? spi_gap01_sample0_offset_end : spi_gap01_sample0_offset_lp1_end) -
                         1);
     pio_sm_clear_fifos(pio, sm);
-    pio_sm_set_pindirs_with_mask64(pio, sm, 1ull << CYW_PIN_DATA, 1ull << CYW_PIN_DATA);
+    pio_sm_exec(pio, sm, pio_encode_set(pio_pindirs, 1));
     pio_sm_restart(pio, sm);
     pio_sm_clkdiv_restart(pio, sm);
     pio_sm_put(pio, sm, tx * 32 - 1);
@@ -131,25 +157,24 @@ static void transfer(const uint32_t *t, uint32_t tx, uint32_t *r, uint32_t rx) {
         while (!(pio->fdebug & stall))
             tight_loop_contents();
         pio_sm_set_enabled(pio, sm, false);
-        pio_sm_set_consecutive_pindirs(pio, sm, CYW_PIN_DATA, 1, false);
+        pio_sm_exec(pio, sm, pio_encode_set(pio_pindirs, 0));
     }
     pio_sm_exec(pio, sm, pio_encode_mov(pio_pins, pio_null));
     gpio_put(CYW_PIN_CS, 1);
-    busy_wait_at_least_cycles((clock_get_hz(clk_sys) >> 16) * 100 /
-                              (1000000000u >> 16));  // 100 ns between transfers
+    busy_wait_at_least_cycles(pause);
 }
 
 static uint32_t command(bool write, uint32_t fn, uint32_t addr, uint32_t len) {
     return (uint32_t)write << 31 | 1u << 30 | fn << 28 | (addr & 0x1ffff) << 11 | len;
 }
 
-static uint32_t reg_r(uint32_t fn, uint32_t a, uint32_t len) {
+static uint32_t CYW_FAST(reg_r)(uint32_t fn, uint32_t a, uint32_t len) {
     uint32_t h = command(false, fn, a, len), r[PAD + 1], n = fn == F1 ? PAD + 1 : 1;
     transfer(&h, 1, r, n);
     return r[n - 1];
 }
 
-static void reg_w(uint32_t fn, uint32_t a, uint32_t v, uint32_t len) {
+static void CYW_FAST(reg_w)(uint32_t fn, uint32_t a, uint32_t v, uint32_t len) {
     uint32_t t[2] = {command(true, fn, a, len), v};
     transfer(t, 2, NULL, 0);
 }
@@ -159,7 +184,7 @@ static uint32_t rev16(uint32_t v) {
 }  // the bus wakes up with 16-bit words
 
 // The inside of the chip is seen through a 32 KB window.
-static uint32_t at(uint32_t a) {
+static uint32_t CYW_FAST(at)(uint32_t a) {
     uint32_t w = a & ~0x7fffu, d = w ^ window;
     if (d & 0xff000000)
         reg_w(F1, 0x1000c, w >> 24, 1);
@@ -171,7 +196,7 @@ static uint32_t at(uint32_t a) {
     return a & 0x7fff;
 }
 
-bool cyw_bus_failed(void) {
+bool CYW_FAST(cyw_bus_failed)(void) {
     uint32_t f = reg_r(F0, 0x04, 1) & BUS_ERRORS;
     if (f)
         reg_w(F0, 0x04, f, 1);
@@ -191,35 +216,36 @@ bool cyw_chip_reset(void) {
 
 void cyw_ring(void) {}
 
-uint32_t cyw_r32(uint32_t a) {
+uint32_t CYW_FAST(cyw_r32)(uint32_t a) {
     return reg_r(F1, at(a) | 0x8000, 4);
 }
 
-uint16_t cyw_r16(uint32_t a) {
+uint16_t CYW_FAST(cyw_r16)(uint32_t a) {
     return reg_r(F1, at(a), 2);
 }
 
-void cyw_w32(uint32_t a, uint32_t v) {
+void CYW_FAST(cyw_w32)(uint32_t a, uint32_t v) {
     reg_w(F1, at(a) | 0x8000, v, 4);
 }
 
-void cyw_w16(uint32_t a, uint16_t v) {
+void CYW_FAST(cyw_w16)(uint32_t a, uint16_t v) {
     reg_w(F1, at(a), v, 2);
 }
 
-void cyw_bus_read(uint32_t a, void *to, size_t len) {  // blocks of 64 bytes, the most the chip takes
+// Blocks of 64 bytes, the most the chip takes
+void CYW_FAST(cyw_bus_read)(uint32_t a, void *to, size_t len) {
     for (uint8_t *p = to; len;) {
         uint32_t n = MIN(64 - (a & 63), len), w = (n + 3) / 4,
                  h = command(false, F1, at(a) | 0x8000, w * 4);
         transfer(&h, 1, buf, PAD + w);
-        memcpy(p, buf + PAD, n);
+        copy(p, buf + PAD, n);
         p += n;
         a += n;
         len -= n;
     }
 }
 
-void cyw_bus_write(uint32_t a, const void *from, size_t len) {
+void CYW_FAST(cyw_bus_write)(uint32_t a, const void *from, size_t len) {
     for (const uint8_t *p = from; len;) {
         uint32_t n = MIN(64 - (a & 63), len);
         if (n >= 4)
@@ -227,7 +253,7 @@ void cyw_bus_write(uint32_t a, const void *from, size_t len) {
         else
             buf[1] = cyw_r32(a);  // the last 1 to 3 bytes: keep their neighbours
         uint32_t w = (n + 3) / 4;
-        memcpy(buf + 1, p, n);
+        copy(buf + 1, p, n);
         buf[0] = command(true, F1, at(a) | 0x8000, w * 4);
         transfer(buf, 1 + w, NULL, 0);
         p += n;

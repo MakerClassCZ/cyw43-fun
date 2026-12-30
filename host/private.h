@@ -1,11 +1,19 @@
 // Shared by the host sources, not for programs.
 #pragma once
 #include <stdint.h>
+#include "pico/platform.h"
 #include "cyw/program.h"
 
 enum { CYW_BT_FREE, CYW_BT_PROGRAM, CYW_BT_FIRMWARE };
 
 enum { CYW_WIFI_CPU, CYW_BT_CPU };
+
+// Everything cyw_get() and _pop_ need, see CYW_HOST_IN_RAM in cyw43_fun.cmake
+#if CYW_HOST_IN_RAM
+#define CYW_FAST(name) __not_in_flash_func(name)
+#else
+#define CYW_FAST(name) name
+#endif
 
 extern uint32_t cyw_box_at[2], cyw_log_at[2];
 extern bool cyw_stopped[2];  // cyw_running[] is not cleared then, its text can still be printed

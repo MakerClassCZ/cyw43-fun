@@ -54,3 +54,9 @@ Reading takes most of one Pico core at the default clock:
 | Pico 2 W, 150 MHz | 193 us |
 
 On a Pico W, call `set_sys_clock_khz(200000, true)` before `cyw_run()`. Do the signal processing on the other core.
+
+If the other core reads a lot of data from flash, reading blocks becomes slower and blocks are lost. In a test with constant flash access, a Pico W at 125 MHz lost 37 % of the blocks and a Pico 2 W 4 %. This option keeps the functions that read from the chip in RAM; both boards then lost none:
+
+```cmake
+set(CYW_HOST_IN_RAM ON)                         # before including cyw43_fun.cmake
+```

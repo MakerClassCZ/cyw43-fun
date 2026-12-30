@@ -20,7 +20,7 @@ static struct {
     uint32_t command;  // which one
 } calls[2];
 
-static bool loaded(const cyw_program_t *p) {
+static bool CYW_FAST(loaded)(const cyw_program_t *p) {
     return cyw_running[p->bt] == p;
 }
 
@@ -54,7 +54,7 @@ int cyw_wait_state(int cpu, uint32_t want) {
 static bool missed;  // for cyw_bus_error()
 
 // The chip remembers a failed access, so one look at the end of an operation is enough
-int cyw_bus_result(int e) {
+int CYW_FAST(cyw_bus_result)(int e) {
     if (!cyw_bus_failed() && !(e && cyw_chip_reset()))
         return e;
     missed = true;
@@ -69,7 +69,7 @@ int cyw_bus_error(void) {
 
 // ---- Memory -------------------------------------------------------------------------------------
 
-void cyw_read(uint32_t a, void *to, size_t len) {
+void CYW_FAST(cyw_read)(uint32_t a, void *to, size_t len) {
     uint32_t skip = a & 3;
     if (skip && len) {
         uint32_t w = cyw_r32(a - skip), n = MIN(4 - skip, len);
@@ -81,7 +81,7 @@ void cyw_read(uint32_t a, void *to, size_t len) {
     cyw_bus_read(a, to, len);
 }
 
-void cyw_write(uint32_t a, const void *from, size_t len) {
+void CYW_FAST(cyw_write)(uint32_t a, const void *from, size_t len) {
     uint32_t skip = a & 3;
     if (skip && len) {
         uint32_t w = cyw_r32(a - skip), n = MIN(4 - skip, len);
@@ -94,15 +94,15 @@ void cyw_write(uint32_t a, const void *from, size_t len) {
     cyw_bus_write(a, from, len);
 }
 
-uint32_t cyw_address(const cyw_program_t *p, uint32_t at) {
+uint32_t CYW_FAST(cyw_address)(const cyw_program_t *p, uint32_t at) {
     return p->wifi ? cyw_wifi_base + at : at;
 }
 
-void cyw_put(const cyw_program_t *p, uint32_t at, const void *from, size_t bytes) {
+void CYW_FAST(cyw_put)(const cyw_program_t *p, uint32_t at, const void *from, size_t bytes) {
     cyw_write(cyw_address(p, at), from, bytes);
 }
 
-void cyw_get(const cyw_program_t *p, uint32_t at, void *to, size_t bytes) {
+void CYW_FAST(cyw_get)(const cyw_program_t *p, uint32_t at, void *to, size_t bytes) {
     cyw_read(cyw_address(p, at), to, bytes);
 }
 
@@ -130,8 +130,8 @@ int cyw_put_items(const cyw_program_t *p, uint32_t at, uint32_t size, uint32_t l
     return cyw_bus_result(CYW_OK);
 }
 
-int cyw_pop_items(const cyw_program_t *p, uint32_t at, uint32_t size, uint32_t length, void *to,
-                  uint32_t most) {
+int CYW_FAST(cyw_pop_items)(const cyw_program_t *p, uint32_t at, uint32_t size, uint32_t length,
+                            void *to, uint32_t most) {
     uint32_t q[2], slots = length + 1, items = at + 16;  // see cyw_queue_t: in, out, lost, unused
     if (!loaded(p))
         return CYW_E_NOT_RUNNING;
@@ -139,7 +139,8 @@ int cyw_pop_items(const cyw_program_t *p, uint32_t at, uint32_t size, uint32_t l
     int e = cyw_bus_result(CYW_OK);
     if (e)
         return e;
-    uint32_t in = q[0], out = q[1], n = MIN((in + slots - out) % slots, most), first = MIN(n, slots - out);
+    uint32_t in = q[0], out = q[1], n = MIN(in < out ? in + slots - out : in - out, most),
+             first = MIN(n, slots - out);
     if (!n)
         return 0;
     cyw_get(p, items + out * size, to, first * size);
@@ -147,7 +148,7 @@ int cyw_pop_items(const cyw_program_t *p, uint32_t at, uint32_t size, uint32_t l
     e = cyw_bus_result(CYW_OK);
     if (e)
         return e;  // the items stay in the queue
-    out = (out + n) % slots;
+    out = out + n < slots ? out + n : out + n - slots;
     cyw_put(p, at + 4, &out, 4);
     return n;
 }
