@@ -86,8 +86,8 @@ THREE = {
     "subc.": 0x1D3,
 }
 JUMP = {
-    "jand": 0x040,
-    "jnand": 0x041,
+    "jand": 0x041,
+    "jnand": 0x040,
     "js": 0x050,
     "jns": 0x051,
     "je": 0x0D0,
