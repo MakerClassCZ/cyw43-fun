@@ -1,5 +1,5 @@
-// The chip gives 1 MS/s, see tuner.c. Core 1 turns the rest of the frequency away, filters, and
-// keeps every 4th sample, or in the wide mode all of them with 2 bits. Core 0 moves the data.
+// The chip gives 1 MS/s, see modules/stream. Core 1 turns the rest of the frequency away, filters,
+// and keeps every 4th sample, or in the wide mode all of them with 2 bits. Core 0 moves the data.
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,12 +11,19 @@
 #include "tusb.h"
 #include "cyw/host.h"
 #include "stream.h"
-#include "tuner.h"  // made from tuner.c
+#include "cyw_stream.h"  // made from modules/stream
 
 #ifndef SDR_PACKETS
 #define SDR_PACKETS 128  // 2 ms each, for when the PC is busy
 #endif
-enum { IN = 32, OUT = SDR_PACKETS, TAPS = 32, LESS = 4, OUT_BYTES = 2 * SDR_SAMPLES };
+enum {
+    SAMPLES = CYW_STREAM_SAMPLES,
+    IN = 32,
+    OUT = SDR_PACKETS,
+    TAPS = 32,
+    LESS = 4,
+    OUT_BYTES = 2 * SDR_SAMPLES
+};
 
 typedef struct {
     char magic[4];
@@ -30,7 +37,7 @@ typedef struct {
     uint8_t iq[OUT_BYTES];
 } packet_t;
 
-static block_t in[IN];
+static cyw_stream_block_t in[IN];
 static packet_t out[OUT];
 static volatile uint32_t in_w, in_r, out_w, out_r, lost;
 static volatile uint32_t turn;  // of the rest of the frequency in a sample, 2^32 = once
@@ -69,17 +76,16 @@ static inline uint32_t two_bits(int v, int level, int32_t *above) {
 
 static void __not_in_flash_func(filter)(void) {  // core 1
     static int16_t x[TAPS + SAMPLES], y[TAPS + SAMPLES];
-    uint32_t phase = 0, last = 1000, number = 0, fill = 0;
+    uint32_t phase = 0, last = 0, number = 0, fill = 0;
     int32_t level = 20 << 16;
     bool was_wide = false;
     while (true) {
         while (in_r == in_w)
             tight_loop_contents();
-        const block_t *b = &in[in_r % IN];
-        uint32_t missing = b->number - last - 1;
-        if (missing < 1u << 31)  // else it goes backwards: tuned again
-            lost += missing < 900 ? missing : 1;
-        last = b->number;
+        const cyw_stream_block_t *b = &in[in_r % IN];
+        if (b->sample)  // else tuned again
+            lost += (b->sample - last) / SAMPLES + !!b->silent;
+        last = b->sample + SAMPLES;
         memcpy(x, x + SAMPLES, sizeof(int16_t) * TAPS);
         memcpy(y, y + SAMPLES, sizeof(int16_t) * TAPS);
         const uint8_t *p = b->iq;
@@ -152,7 +158,7 @@ static int listen(uint32_t hz, uint32_t gain) {
     turn = (int64_t)rest * 4294967296LL / 1000000;
     if (on && mhz == was_mhz && gain == was_gain)
         return CYW_OK;
-    int result = 0, e = tuner_listen(mhz, gain, &result);
+    int result = 0, e = cyw_stream_listen(mhz, gain, &result);
     e = e ? e : result;
     on = !e;
     was_mhz = mhz, was_gain = gain;
@@ -180,9 +186,9 @@ int sdr_start(void) {
         ready = true;
     }
     on = sdr_to_pc = wide = false;
-    int result = 0, e = cyw_run(&tuner);
+    int result = 0, e = cyw_run(&cyw_stream);
     if (!e)
-        e = tuner_start(&result);
+        e = cyw_stream_start(&result);
     return e ? e : result;
 }
 
@@ -207,12 +213,12 @@ static void command(const char *line) {
         break;
     case 'S':
         on = sdr_to_pc = wide = false;
-        tuner_stop();
+        cyw_stream_stop();
         return;
     case '?': {
         char t[160];
-        health_t h = {0};
-        tuner_read_health(&h);
+        cyw_stream_health_t h = {0};
+        cyw_stream_read_health(&h);
         snprintf(t, sizeof t,
                  "%lu Hz, gain %lu, %s; chip: %lu blocks, %lu times late, %lu lost, at most %lu "
                  "samples behind; %lu blocks lost in all",
@@ -253,7 +259,7 @@ int sdr_step(void) {
         command(waiting[waiting_r++ % 8]);
     if (on) {
         uint32_t w = in_w, room = IN - (w - in_r), most = MIN(MIN(room, IN - w % IN), 8);
-        int k = most ? tuner_pop_blocks(&in[w % IN], most) : 0;
+        int k = most ? cyw_stream_pop_blocks(&in[w % IN], most) : 0;
         __dmb();
         if (k < 0) {
             on = false;

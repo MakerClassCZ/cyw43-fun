@@ -373,6 +373,8 @@ The examples below have READMEs with requirements, test results and limitations.
 | [`microbit`](examples/microbit) \* | exchanges radio messages with the BBC micro:bit, from MakeCode or MicroPython |
 | [`ble_long_range`](examples/ble_long_range) \* | receives and sends Bluetooth LE Long Range advertisements (LE Coded PHY), decodes the Remote ID of drones |
 
+[modules/stream](modules/stream) receives 1 000 000 samples per second without gaps and changes the frequency at a given sample, for decoders of your own that run on the Pico.
+
 | Signals | |
 |---|---|
 | [`sdr`](examples/sdr) \* | SDR receiver for SDR++, GNU Radio and others, 250 000 samples per second without gaps |
