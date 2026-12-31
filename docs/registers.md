@@ -375,7 +375,7 @@ Addresses as seen by this CPU, for `REG32()` in a program built with `BT`. On th
 | 0x318b98 | `BT_LE_HEADER_NOW` |  |  | header of the packet being received, 0 between packets; not suitable for reading the packet length | measured | Pico W, PicoPad |
 | 0x318ba4 | `BT_LE_CRC_START` |  |  | initial value of the packet CRC-24, for transmitting and receiving; 0x555555 in the LE test | measured | Pico W, PicoPad |
 | 0x318bf4 | `BT_LE_WHITEN_INDEX` |  |  | whitening seed: the channel index; 37, 38, 39 for advertising on 2402, 2426, 2480 MHz. Does not change the frequency | measured | Pico W, PicoPad; ROM |
-| 0x370800 | `BT_LE_SEND` |  |  | data of the transmitted packet, up to 0x3708ff. Transmitted without buffering, so a packet can contain partially updated data | measured | Pico W, PicoPad |
+| 0x370800 | `BT_LE_SEND` |  |  | data of the transmitted packet, up to 0x3708ff. Transmitted without buffering, so a packet can contain partially updated data. Cannot be read back: every address here reads as the first word | measured | Pico W, PicoPad |
 | 0x370a00 | `BT_LE_HEARD` |  |  | data of the last received packet, including packets with a wrong CRC. The three CRC bytes follow in the next full word, bit-reversed. Read-only; read it word by word, a block read hangs the bus | measured | Pico W, PicoPad |
 | 0x600104 | `BT_RADIO_MHZ` |  |  | Bluetooth radio frequency: MHz - 2400, bit 7 = receive; a transmitted carrier changes immediately | measured | Pico W |
 | 0x60010c | `BT_RADIO_POWER` |  |  | carrier power step for vendor command FC14: 0 = maximum, 7 = about 36 dB less. Not retained during an LE test | measured | Pico W, PicoPad |

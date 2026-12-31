@@ -26,8 +26,8 @@ static int index_now;                 // channel index of the whitening, -1 = of
 static uint8_t adv_last[37], adv_last_n, adv_last_head;
 static int last_n, old_n;  // bytes in last[] and old[], -1 = none
 
-// A baseband register can answer late during startup. Retry individual registers here.
-// The receive buffer needs a longer F1 response delay even in steady state (see cyw_host.c).
+// A baseband register answers late now and then, also with the longer F1 response delay of
+// cyw_host.c: 8 % of the reads on a PicoPad. The bus reports it and the next read is good.
 static bool lost;  // the bus did not answer at all
 
 void cyw_bt_air_reset(void) {
@@ -52,6 +52,12 @@ static void w(uint32_t reg, uint32_t v) {
             return;
     }
     lost = true;
+}
+
+// BT_LE_SEND cannot be verified: every address there reads as its first word
+static void load(const uint32_t *words, uint32_t bytes) {
+    for (uint32_t i = 0; i < bytes; i += 4)
+        cyw_w32(CYW_BT_WINDOW + BT_LE_SEND + i, words[i / 4]);
 }
 
 static int result(int e) {
@@ -158,8 +164,7 @@ int cyw_bt_air_send(uint32_t mhz, uint32_t address, const void *data, size_t len
     number_set = true;
     p[1] = ++number;
     memcpy(p + 2, data, len);
-    for (uint32_t i = 0; i < len + 2; i += 4)
-        w(BT_LE_SEND + i, b[i / 4]);
+    load(b, len + 2);
     w(BT_LE_HEADER, (len + 2) << 8 | KIND);
     w(BT_LE_CRC_START, CRC_START);
     w(BT_LE_ACCESS_ADDRESS, address);
@@ -239,8 +244,7 @@ int cyw_bt_adv_send(uint32_t mhz, const uint8_t address[6], const void *data, si
         p[i] = address[5 - i];
     p[5] |= 0xc0;
     memcpy(p + 6, data, len);
-    for (uint32_t i = 0; i < len + 6; i += 4)
-        w(BT_LE_SEND + i, b[i / 4]);
+    load(b, len + 6);
     w(BT_LE_HEADER, (len + 6) << 8 | 0x42);
     w(BT_LE_CRC_START, ADV_CRC_START);
     w(BT_LE_ACCESS_ADDRESS, ADV_ADDRESS);
