@@ -443,8 +443,8 @@ Addresses as seen by this CPU, for `REG32()` in a program built with `BT`. On th
 | 0x31822c | `BT_BR_PICONET_CLOCK` |  |  | clock of the piconet chosen by BR_SELECT | measured | Pico W, PicoPad |
 | 0x318234 | `BT_BR_CLOCK_OFFSET` |  |  | clock of the central minus the native clock, set by the hardware when it receives the FHS packet of a page | measured | Pico W, PicoPad |
 | 0x3186a0 | `BT_BR_CHANNEL` |  |  | frequency the state machine uses now, MHz - 2400. Matches the hop selection of the specification for scans and connections | measured | Pico W, PicoPad |
-| 0x318304 | `BT_BR_POWER` | 10:8 | STEP | transmit power step of classic packets as the vendor firmware sets it: 2 for +4 dBm, 5 for -8, 7 for -20, measured 13 and 22 dB weaker at another board. Without the firmware the step alone changed nothing: the table behind the steps was not found | measured | Pico W, PicoPad |
-| 0x318304 | `BT_BR_POWER` | 1 | LOWER | with 1 packets arrived 7 dB weaker, at every step | measured | Pico W, PicoPad |
+| 0x318304 | `BT_BR_POWER` | 7:0 | CONNECTION | transmit power step of the packets of a connection: 0 = strongest. Another board measured -69 dBm at step 0, -76 at 2, -82 at 3, -92 at 5 and -100 at 7. Works without the vendor firmware; the firmware uses 2 for +4 dBm | measured | Pico W, PicoPad |
+| 0x318304 | `BT_BR_POWER` | 15:8 | SEARCH | the same for inquiry and page: -67 dBm at step 0, -76 at 2, -92 at 5, -100 at 7 | measured | Pico W, PicoPad |
 | 0x318620 | `BT_BR_AFH` | 0 | ON | adaptive frequency hopping: the connection uses only the channels of BR_AFH_MAP. Both sides need the same map and count | measured | Pico W, PicoPad |
 | 0x318638 | `BT_BR_AFH_COUNT` |  |  | number of channels set in BR_AFH_MAP; the same value was written to 0x318648. Without it the hardware also used channels outside the map | measured | PicoPad |
 | 0x3186b0 | `BT_BR_AFH_MAP` |  |  | allowed channels, one bit each: channels 0 to 31 here, 32 to 63 at 0x3186b4, 64 to 78 at 0x3186b8; all 1 after reset. With channels 40 to 78 a connection between two boards worked and stayed on them | measured | Pico W, PicoPad |

@@ -481,9 +481,10 @@
 #define BT_BR_CLOCK_OFFSET       0x318234u
 #define BT_BR_CHANNEL            0x3186a0u
 #define BT_BR_POWER              0x318304u
-#define   BT_BR_POWER_STEP_M           0x700u
-#define   BT_BR_POWER_STEP_S           8
-#define   BT_BR_POWER_LOWER_M          0x2u
+#define   BT_BR_POWER_CONNECTION_M     0xffu
+#define   BT_BR_POWER_CONNECTION_S     0
+#define   BT_BR_POWER_SEARCH_M         0xff00u
+#define   BT_BR_POWER_SEARCH_S         8
 #define BT_BR_AFH                0x318620u
 #define   BT_BR_AFH_ON_M               0x1u
 #define BT_BR_AFH_COUNT          0x318638u
