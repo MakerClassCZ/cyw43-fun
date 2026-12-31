@@ -395,6 +395,7 @@
 #define BT_LE_START              0x318014u
 #define BT_LE_CLOCK              0x318204u
 #define   BT_LE_CLOCK_SEND_M           0x80u
+#define   BT_LE_CLOCK_CENTRAL_M        0x80u
 #define BT_LE_CHANNEL            0x3186a4u
 #define BT_LE_LISTEN_TIME        0x318b10u
 #define BT_LE_HEADER             0x318b68u
@@ -465,7 +466,9 @@
 #define BT_BR_INQUIRY_COUNT      0x318054u
 #define BT_BR_PAGE_COUNT         0x318060u
 #define BT_BR_INQUIRY_ANSWER     0x318050u
+#define   BT_BR_INQUIRY_ANSWER_PAGE_LT_ADDR_M 0x40u
 #define   BT_BR_INQUIRY_ANSWER_MORE_M  0x1u
+#define BT_BR_CLOCK_ADD          0x318078u
 #define BT_BR_CLOCK              0x318088u
 #define BT_BR_INQUIRY_SYNC       0x3180d4u
 #define BT_BR_SELECT             0x318200u
