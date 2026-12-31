@@ -23,7 +23,7 @@ Phones and computers remember the services of a device. After changing the table
 
 ## Test results
 
-With a Pico W and a PicoPad with a Pico W, and a PC with Windows 10 (ASUS USB-BT500 adapter): finding the device, connecting three times in a row, switching the LED and reading the values. Not tested yet with a phone or on a Pico 2 W.
+With a Pico W and a PicoPad with a Pico W, and a PC with Windows 10 (ASUS USB-BT500 adapter): finding the device, connecting three times in a row, switching the LED and reading the values. On a Pico 2 W the finished UF2 was tried the same way: three connections, LED and temperature right. Not tested yet with a phone.
 
 Lost signal, tried once on the Pico W: the device ended the connection when its time limit passed, advertised again and accepted a new connection.
 

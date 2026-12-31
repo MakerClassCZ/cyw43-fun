@@ -30,14 +30,14 @@ The other side was a second board with the vendor firmware, driven with HCI comm
 |---|---|
 | Inquiry from the second board | found in every one of 8 tries, in 0.02 to 0.6 s |
 | Connection, name, 20 echoes, disconnection | 6 of 6, connected in 0.05 s, all 120 echoes answered |
-| The same with the finished UF2, 10 echoes | 3 of 3 on the PicoPad, 3 of 3 on the Pico W |
+| The same with the finished UF2, 10 echoes | 3 of 3 on each: PicoPad, Pico W, Pico 2 W |
 | Echoes with 0 to 56 bytes of data, 10 of each size at once | 100 of 100 came back right |
 | 15 s connected without traffic | 601 packets received, none with a wrong checksum |
 | Central switched off | noticed after 2.0 s, the next connection worked |
 | Windows search, both boards at once | both listed; the first search showed them without a name, the second as "Pico classic" |
 | Windows connects to a serial port | refused, as intended |
 
-Not tested with a phone, with `l2ping`, or on a Pico 2 W.
+Not tested with a phone or with `l2ping`.
 
 ## Limitations
 
