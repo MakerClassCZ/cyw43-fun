@@ -22,6 +22,6 @@ typedef enum {
     CYW_E_TUNE = -18,         // the oscillator did not lock on this frequency
     CYW_E_NOT_STARTED = -19,  // _wait without a matching _start
     CYW_E_BUS = -20,          // no data on the bus; recover with cyw_up()
-    CYW_E_BAND = -21,         // transmission refused: the carrier must be from 2400 to 2483 MHz
+    CYW_E_BAND = -21,         // cyw_radio_play_...() refused: not tuned to 2400 to 2483 MHz
     CYW_E_RESET = -22,        // the chip was reset by cyw_watchdog(); cyw_run() restarts it
 } cyw_err_t;

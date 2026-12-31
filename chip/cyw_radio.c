@@ -9,7 +9,7 @@ static uint32_t lcn[0x400] __attribute__((aligned(16))), shared[0x80] __attribut
 #define PH        ((uint32_t)cyw_phy)
 
 static bool narrow;     // the filter of cyw_radio_gain_narrow() is set
-static uint32_t tuned;  // Hz
+static uint32_t tuned;  // Hz, 0 = the last tuning failed
 
 static void filter(bool on);
 static uint32_t narrow_step;
@@ -228,7 +228,10 @@ int cyw_radio_tune_hz(uint32_t hz) {
     // instead, up to 1.5 %
     phy_m(PHY_GAIN_DIG, PHY_GAIN_DIG_DRIFT_M, f > 2560 || hz % 1000000 ? 0 : PHY_GAIN_DIG_DRIFT_M);
     cyw_wait_us(10);  // within 5 kHz after 8 us
-    return n < 1000 && on_frequency(f) ? n + 1 : CYW_E_TUNE;
+    if (n < 1000 && on_frequency(f))
+        return n + 1;
+    tuned = 0;
+    return CYW_E_TUNE;
 }
 
 // The chip's own gain table (ROM 0x8902b0, 0x8903e0): switch, LNA1, LNA2, gm, TIA, digital; 4 bits
@@ -494,8 +497,10 @@ void cyw_radio_play_load(uint32_t at, uint32_t n, const uint32_t *samples) {
 int cyw_radio_play_on(uint32_t first, uint32_t last) {
     enum { CLOCKS = PHY_CLOCKS_PLAY_A_M | PHY_CLOCKS_PLAY_B_M | PHY_CLOCKS_PLAY_C_M };
 
+#ifndef CYW_RADIO_PLAY_ANYWHERE
     if (tuned < 2400000000u || tuned > 2483000000u)
         return CYW_E_BAND;
+#endif
     phy_m(PHY_TABLE_ACCESS, PHY_TABLE_ACCESS_ON_M, 0);  // else half of the starts are silent
     phy_m(PHY_PLAYER, PHY_PLAYER_ON_M, PHY_PLAYER_ON_M);
     phy_m(PHY_RX_ENABLE, PHY_RX_ENABLE_ON_M, 0);

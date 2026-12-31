@@ -153,8 +153,11 @@ static inline int cyw_radio_q40(uint32_t w) {
 //     cyw_radio_play_start();                      // starts transmitting
 //     cyw_wait_us(100);                            // the samples repeat
 //     cyw_radio_play_off();                        // then cyw_radio_listen() again
-// You are responsible for complying with local radio regulations. The library only checks that the
-// carrier is between 2400 and 2483 MHz.
+// You are responsible for complying with local radio regulations. As a guard against a forgotten
+// cyw_radio_tune(), these functions return CYW_E_BAND unless the last tuning succeeded and was
+// between 2400 and 2483 MHz. For a cable, a shielded box or a licence for another band, switch
+// the check off: OPTIONS -DCYW_RADIO_PLAY_ANYWHERE in cyw_add_program(). Frames sent by the Wi-Fi
+// modem (modules/wifi_mac) are not checked at all.
 
 // Transmit power, about -4 to 10 dBm for samples with amplitude CYW_RADIO_FULL. Measured on one
 // board against an adjacent ESP32-C5. Wi-Fi frames at 54 Mb/s are undistorted up to 8 dBm.
