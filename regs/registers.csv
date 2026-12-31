@@ -284,7 +284,12 @@ BT,0x329008,WDOG_CONTROL,,,0 = watchdog off,measured,PicoPad
 BT,0x352600,RNG_CONTROL,0,ON,hardware random number generator; enabled by the ROM,code,ROM
 BT,0x352604,RNG_STATUS,,,0x200fffff = ready,measured,PicoPad
 BT,0x352608,RNG_DATA,,,returns a new 32-bit random number on every read,measured,PicoPad
+BT,0x314004,RADIO_EVENTS,0,DONE,a packet was sent or received to the end; write 1 to clear,measured,"Pico W, PicoPad; ROM"
+BT,0x314004,RADIO_EVENTS,1,HEADER,the header of a packet was received; write 1 to clear,measured,"Pico W, PicoPad; ROM"
+BT,0x318014,LE_START,,,"works without the vendor firmware after RADIO_WAKE: 0x80000005 sends one packet and then listens for the answer, 0x80000085 listens. The board that hears a good packet answers by itself with its own LE_HEADER and LE_SEND. To listen again, write the value without bit 7, wait 2 us and write it with bit 7",measured,"Pico W, PicoPad; ROM"
+BT,0x318204,LE_CLOCK,7,SEND,must be 1 to start a transmission with LE_START,measured,"Pico W, PicoPad; ROM"
 BT,0x3186a4,LE_CHANNEL,,,baseband frequency during an LE test: 0x80 + MHz - 2402. The radio follows it; without bit 7 it tunes to 2402 MHz,measured,"Pico W, PicoPad"
+BT,0x318b10,LE_LISTEN_TIME,,,"how long the receiver waits for a packet; 0xffffffff in the LE test. With the value after reset it stops before a packet arrives",measured,"Pico W, PicoPad; ROM"
 BT,0x318b68,LE_HEADER,,,"header of the transmitted packet: first byte in bits 7:0, data length in 15:8; packets of 252 bytes were received correctly",measured,"Pico W, PicoPad"
 BT,0x318b6c,LE_CONTROL,11,EMPTY,"the LE test transmits packets without data, header 0",measured,"Pico W, PicoPad"
 BT,0x318b6c,LE_CONTROL,20,WHITEN_SEND,whitening of transmitted packets. Cleared by every LE test command,measured,"Pico W, PicoPad; ROM"
@@ -292,6 +297,7 @@ BT,0x318b6c,LE_CONTROL,21,WHITEN_HEARD,whitening of received packets. Cleared by
 BT,0x318b70,LE_ACCESS_ADDRESS,,,"access address for transmitting and receiving. Any value works, but both boards must use the same. The block is off before the first LE test, and an access then can hang the bus. The firmware writes 0x71764129 shortly after it responds to an LE test command",measured,"Pico W, PicoPad"
 BT,0x318b98,LE_HEADER_NOW,,,"header of the packet being received, 0 between packets; not suitable for reading the packet length",measured,"Pico W, PicoPad"
 BT,0x318ba4,LE_CRC_START,,,"initial value of the packet CRC-24, for transmitting and receiving; 0x555555 in the LE test",measured,"Pico W, PicoPad"
+BT,0x318bac,LE_RESULT,2,GOOD,the CRC of the last received packet was correct,measured,"Pico W, PicoPad; ROM"
 BT,0x318bf4,LE_WHITEN_INDEX,,,"whitening seed: the channel index; 37, 38, 39 for advertising on 2402, 2426, 2480 MHz. Does not change the frequency",measured,"Pico W, PicoPad; ROM"
 BT,0x370800,LE_SEND,,,"data of the transmitted packet, up to 0x3708ff. Transmitted without buffering, so a packet can contain partially updated data. Cannot be read back: every address here reads as the first word",measured,"Pico W, PicoPad"
 BT,0x370a00,LE_HEARD,,,"data of the last received packet, including packets with a wrong CRC. The three CRC bytes follow in the next full word, bit-reversed. Read-only; read it word by word, a block read hangs the bus",measured,"Pico W, PicoPad"

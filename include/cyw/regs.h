@@ -388,7 +388,14 @@
 #define   BT_RNG_CONTROL_ON_M          0x1u
 #define BT_RNG_STATUS            0x352604u
 #define BT_RNG_DATA              0x352608u
+#define BT_RADIO_EVENTS          0x314004u
+#define   BT_RADIO_EVENTS_DONE_M       0x1u
+#define   BT_RADIO_EVENTS_HEADER_M     0x2u
+#define BT_LE_START              0x318014u
+#define BT_LE_CLOCK              0x318204u
+#define   BT_LE_CLOCK_SEND_M           0x80u
 #define BT_LE_CHANNEL            0x3186a4u
+#define BT_LE_LISTEN_TIME        0x318b10u
 #define BT_LE_HEADER             0x318b68u
 #define BT_LE_CONTROL            0x318b6cu
 #define   BT_LE_CONTROL_EMPTY_M        0x800u
@@ -397,6 +404,8 @@
 #define BT_LE_ACCESS_ADDRESS     0x318b70u
 #define BT_LE_HEADER_NOW         0x318b98u
 #define BT_LE_CRC_START          0x318ba4u
+#define BT_LE_RESULT             0x318bacu
+#define   BT_LE_RESULT_GOOD_M          0x4u
 #define BT_LE_WHITEN_INDEX       0x318bf4u
 #define BT_LE_SEND               0x370800u
 #define BT_LE_HEARD              0x370a00u
