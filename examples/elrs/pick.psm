@@ -1,0 +1,96 @@
+; SPDX-License-Identifier: MIT
+; Reads the samples for the LoRa receiver out of the ring at 40 MS/s: four for each chip of the
+; signal, whose carrier is a quarter of their rate above the oscillator. Each is turned back by a
+; quarter more than the last and they are added up. This also removes the DC offset.
+; A new request ends the one before.
+REQUEST = [0]                   ; the CPU counts it up. REPORT is the same number when it begins
+START   = [1]                   ; index in the ring, at most 7168 before NEWEST or 1000 after it
+START_F = [2]                   ; and its fraction, 1/65536
+STEP    = [3]                   ; from sample to sample
+STEP_F  = [4]
+CHIPS   = [5]
+OUT     = [6]                   ; word address for I, Q, I, Q ...
+LEFT    = [7]                   ; chips still to come
+
+seq  = r1
+at   = r2
+part = r3
+left = r4
+i    = r5
+q    = r6
+x    = r7
+y    = r8
+t    = r9
+RING = r10
+LIMIT = r11
+
+    mov 0x1FFF, RING
+    mov 7168, LIMIT
+    mov 0, seq
+idle:
+    jne ASK, 0, rest
+    je REQUEST, seq, idle
+take:
+    mov REQUEST, seq
+    mov START, at
+    mov START_F, part
+    mov OUT, spr060
+    mov CHIPS, left
+    mov left, LEFT
+    mov seq, REPORT
+chip:
+    jne REQUEST, seq, take
+    jne ASK, 0, rest
+    sub NEWEST, at, t
+    and t, RING, t
+    jl t, 44, chip              ; not there yet
+    jge t, LIMIT, chip
+    orx 12, 2, at, 2, SAMPLE
+    add. part, STEP_F, part
+    addc at, STEP, at
+    or r0, 0, r0
+    or r0, 0, r0
+    mov SAMPLE_LOW, x           ; I: bits 12:0, Q: bits 25:13
+    srx 15, 10, x, SAMPLE_HIGH, y
+    orx 12, 2, at, 2, SAMPLE
+    add. part, STEP_F, part
+    addc at, STEP, at
+    sl x, 3, x
+    sra x, 3, i
+    sra y, 3, q
+    mov SAMPLE_LOW, x
+    srx 15, 10, x, SAMPLE_HIGH, y
+    orx 12, 2, at, 2, SAMPLE
+    add. part, STEP_F, part
+    addc at, STEP, at
+    sl x, 3, x
+    sra x, 3, x
+    sra y, 3, y
+    add i, y, i
+    sub q, x, q
+    mov SAMPLE_LOW, x
+    srx 15, 10, x, SAMPLE_HIGH, y
+    orx 12, 2, at, 2, SAMPLE
+    add. part, STEP_F, part
+    addc at, STEP, at
+    sl x, 3, x
+    sra x, 3, x
+    sra y, 3, y
+    sub i, x, i
+    sub q, y, q
+    mov SAMPLE_LOW, x
+    srx 15, 10, x, SAMPLE_HIGH, y
+    sl x, 3, x
+    sra x, 3, x
+    sra y, 3, y
+    sub i, y, i
+    add q, x, q
+    mov i, [0,off0]
+    mov q, [1,off0]
+    add spr060, 2, spr060
+    sub left, 1, left
+    mov left, LEFT
+    jne left, 0, chip
+    jmp idle
+rest:
+    .rest idle

@@ -372,6 +372,7 @@ The examples below have READMEs with requirements, test results and limitations.
 | [`nrf24`](examples/nrf24) \* | exchanges messages with nRF24L01+ devices, with acknowledgements, at 250 kb/s to 2 Mb/s |
 | [`microbit`](examples/microbit) \* | exchanges radio messages with the BBC micro:bit, from MakeCode or MicroPython |
 | [`ble_long_range`](examples/ble_long_range) \* | receives and sends Bluetooth LE Long Range advertisements (LE Coded PHY), decodes the Remote ID of drones |
+| [`elrs`](examples/elrs) \* | shows the sticks and switches of an ExpressLRS 2.4 GHz transmitter, on USB and on the PicoPad. Receives only |
 
 [modules/stream](modules/stream) receives 1 000 000 samples per second without gaps and changes the frequency at a given sample, for decoders of your own that run on the Pico.
 
@@ -431,6 +432,7 @@ To build the examples, set `PICO_SDK_PATH` and run `cmake -S examples -B build -
 | `tests/air.py` | radio test with two boards running the monitor |
 | `tests/psm.py` | tests of the assembler and, with a board running the monitor, the PSM |
 | `tests/rx.c` | receiving long Wi-Fi frames by DMA |
+| `tests/elrs.py` | the decoder and hop tracking of `examples/elrs` on a PC, needs gcc |
 | `tests/beside.py` | test of the `WIFI` mode, with `tests/beside` on the board |
 | `tests/api`, `tests/host_log` | host–chip communication tests; `host_log` prints the result on USB |
 | `tests/bt_bus` | passive BLE reception interleaved with RAM transfers. Build with `-DCYW_GUARD=1` and open USB serial to run |
