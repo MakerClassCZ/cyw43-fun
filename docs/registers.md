@@ -418,6 +418,35 @@ Addresses as seen by this CPU, for `REG32()` in a program built with `BT`. On th
 | 0x32a024 | `BT_TIMER2_VALUE` |  |  |  | measured | ARM PrimeCell SP804 manual; PicoPad |
 | 0x32a028 | `BT_TIMER2_CONTROL` |  |  |  | measured | ARM PrimeCell SP804 manual; PicoPad |
 | 0x32a02c | `BT_TIMER2_CLEAR` |  |  |  | measured | ARM PrimeCell SP804 manual; PicoPad |
+| 0x31400c | `BT_BR_STATUS` | 0 | DONE | the classic Bluetooth state machine finished its command, for example a scan window ended; write 1 to clear | measured | Pico W, PicoPad |
+| 0x31400c | `BT_BR_STATUS` | 5 | ANSWERING | the state machine is answering an inquiry or a page; the answer takes about 1.9 ms and needs no program | measured | Pico W, PicoPad |
+| 0x318000 | `BT_BR_COMMAND` |  |  | command of the classic Bluetooth state machine, works without the vendor firmware after RADIO_WAKE: 0x800600 = inquiry scan, 0x800300 = page scan, 0x800100 = connection as the peripheral. Scans end after BR_WINDOW. A connection runs until the reset and hops by itself. To reset, set bit 31, wait 2 us, clear it, then clear the command | measured | Pico W, PicoPad |
+| 0x318004 | `BT_BR_STATE` | 3:0 | COMMAND | the command that runs now | measured | Pico W, PicoPad |
+| 0x318024 | `BT_BR_PICONET` |  |  | 1 before the commands above; a connection then uses the registers selected by BR_SELECT = 1 | measured | Pico W, PicoPad |
+| 0x318030 | `BT_BR_OWN_SYNC` |  |  | sync word of the own address, bits 0 to 31 in the order they are sent; bits 32 and 33 at 0x318034. The page scan listens for it | measured | Pico W, PicoPad |
+| 0x318038 | `BT_BR_ADDRESS` |  |  | own address: LAP and UAP; the NAP at 0x31803c. Sent in the answer to an inquiry | measured | Pico W, PicoPad |
+| 0x318040 | `BT_BR_CLASS` |  |  | class of device sent in the answer to an inquiry | measured | Pico W, PicoPad |
+| 0x318088 | `BT_BR_CLOCK` |  |  | native clock, counts 312.5 us; runs without the vendor firmware | measured | Pico W, PicoPad |
+| 0x3180d4 | `BT_BR_INQUIRY_SYNC` |  |  | sync word the inquiry scan listens for, as BR_OWN_SYNC; bits 32 to 57 at 0x3180d8 | measured | Pico W, PicoPad |
+| 0x318200 | `BT_BR_SELECT` |  |  | selects the piconet for the registers 0x318218 to 0x31823c: 0 = own clock, 1 = the connection | measured | Pico W, PicoPad |
+| 0x318218 | `BT_BR_PEER_SYNC` |  |  | sync word of the central of the connection, bits 0 to 31; bits 32 to 57 at 0x31821c. The hop sequence uses its LAP | measured | Pico W, PicoPad |
+| 0x318220 | `BT_BR_PEER_UAP` |  |  | UAP of the central, for the hop sequence and the checksums. Write it with BR_SELECT = 1 | measured | Pico W, PicoPad |
+| 0x31822c | `BT_BR_PICONET_CLOCK` |  |  | clock of the piconet chosen by BR_SELECT | measured | Pico W, PicoPad |
+| 0x318234 | `BT_BR_CLOCK_OFFSET` |  |  | clock of the central minus the native clock, set by the hardware when it receives the FHS packet of a page | measured | Pico W, PicoPad |
+| 0x3186a0 | `BT_BR_CHANNEL` |  |  | frequency the state machine uses now, MHz - 2400. Matches the hop selection of the specification for scans and connections | measured | Pico W, PicoPad |
+| 0x3186a8 | `BT_BR_HOP` |  |  | 0x64 = inquiry scan and 0x24 = page scan, both on the channel given by BR_SCAN_PHASE; 0x25 = connection. With 0x24 in an inquiry scan a PC with Windows did not list the device | measured | Pico W, PicoPad |
+| 0x3186ac | `BT_BR_SCAN_PHASE` |  |  | which of the 32 scan channels; the specification takes bits 16 to 12 of the clock | measured | Pico W, PicoPad |
+| 0x318acc | `BT_BR_SEND_HEADER` |  |  | header of the packet sent in every answer slot of a connection: LT_ADDR in bits 2:0, type 6:3, FLOW 7, ARQN 8, SEQN 9; 0xc00 more for a packet with data. The program sets ARQN and SEQN | measured | Pico W, PicoPad |
+| 0x318ad0 | `BT_BR_SEND_LENGTH` |  |  | payload header of the packet to send: LLID in bits 1:0, FLOW 2, length 7:3 | measured | Pico W, PicoPad |
+| 0x318ad4 | `BT_BR_INQUIRY_SETUP` |  |  | 0x290 is needed for the answer to an inquiry; meaning not known | measured | Pico W, PicoPad |
+| 0x318b0c | `BT_BR_WINDOW` |  |  | length of a scan window in us; a page scan heard no page without it | measured | Pico W, PicoPad |
+| 0x318b28 | `BT_BR_HEADER` |  |  | header of the last received packet, as in BR_SEND_HEADER | measured | Pico W, PicoPad |
+| 0x318b2c | `BT_BR_RESULT` | 0 | HEADER_BAD | the header checksum of the last packet was wrong | measured | Pico W, PicoPad |
+| 0x318b2c | `BT_BR_RESULT` | 1 | HEADER | a header was received in the last receive slot | measured | Pico W, PicoPad |
+| 0x318b2c | `BT_BR_RESULT` | 9:2 | LENGTH | payload header of the received packet, as BR_SEND_LENGTH | measured | Pico W, PicoPad |
+| 0x318b2c | `BT_BR_RESULT` | 18 | GOOD | the CRC of the received data was correct | measured | Pico W, PicoPad |
+| 0x370000 | `BT_BR_HEARD` |  |  | data of the last received classic packet without its payload header, read word by word: 0x370000, 0x370004 and so on. After a page: the FHS packet of the central | measured | Pico W, PicoPad |
+| 0x370400 | `BT_BR_SEND` |  |  | data of the classic packet to send, written word by word | measured | Pico W, PicoPad |
 
 ## PHY tables
 
