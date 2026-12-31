@@ -55,20 +55,22 @@ int cyw_wait_state(int cpu, uint32_t want) {
 }
 
 // ---- Failed accesses ----------------------------------------------------------------------------
+// The chip keeps a flag when an access fails. A library function looks at it once, when it ends,
+// and returns CYW_E_BUS itself. That clears the flag, so `untold` keeps the failure for
+// cyw_bus_error(): the caller's own cyw_r32() or cyw_read() before it may have been the one.
 
-static bool missed;  // for cyw_bus_error()
+static bool untold;
 
-// The chip remembers a failed access, so one look at the end of an operation is enough
 int cyw_bus_result(int e) {
     if (!cyw_bus_failed() && !(e && cyw_chip_reset()))
         return e;
-    missed = true;
+    untold = true;
     return cyw_chip_reset() ? CYW_E_RESET : CYW_E_BUS;
 }
 
 int cyw_bus_error(void) {
-    int e = cyw_bus_result(missed ? CYW_E_BUS : CYW_OK);
-    missed = false;
+    int e = cyw_bus_result(untold ? CYW_E_BUS : CYW_OK);
+    untold = false;
     return e;
 }
 
