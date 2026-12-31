@@ -396,6 +396,7 @@
 #define BT_LE_CLOCK              0x318204u
 #define   BT_LE_CLOCK_SEND_M           0x80u
 #define   BT_LE_CLOCK_CENTRAL_M        0x80u
+#define   BT_LE_CLOCK_LOAD_M           0x2u
 #define BT_LE_CHANNEL            0x3186a4u
 #define BT_LE_LISTEN_TIME        0x318b10u
 #define BT_LE_HEADER             0x318b68u
@@ -480,6 +481,10 @@
 #define BT_BR_PEER_UAP           0x318220u
 #define BT_BR_PICONET_CLOCK      0x31822cu
 #define BT_BR_CLOCK_OFFSET       0x318234u
+#define BT_BR_CLOCK_USED         0x31820cu
+#define BT_BR_SWITCH_SLOT        0x3180a4u
+#define BT_BR_SWITCH_MODE        0x318aecu
+#define   BT_BR_SWITCH_MODE_SWITCH_M   0x100u
 #define BT_BR_CHANNEL            0x3186a0u
 #define BT_BR_POWER              0x318304u
 #define   BT_BR_POWER_CONNECTION_M     0xffu
