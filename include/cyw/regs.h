@@ -477,6 +477,8 @@
 #define BT_BR_PICONET_CLOCK      0x31822cu
 #define BT_BR_CLOCK_OFFSET       0x318234u
 #define BT_BR_CHANNEL            0x3186a0u
+#define BT_BR_AFH                0x318620u
+#define   BT_BR_AFH_ON_M               0x1u
 #define BT_BR_HOP                0x3186a8u
 #define BT_BR_SCAN_PHASE         0x3186acu
 #define BT_BR_SEND_HEADER        0x318accu
