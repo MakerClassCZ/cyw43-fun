@@ -1,0 +1,7 @@
+cyw_add_program(classic SOURCES classic.c proto.c HEADERS shared.h INCLUDES . BT)
+cyw_add_program(classic_board SOURCES board.c HEADERS shared.h)
+add_executable(classic_bare main.c ${CYW_GUARD_SRC})
+target_link_libraries(classic_bare cyw_host classic classic_board pico_unique_id hardware_watchdog hardware_exception)
+pico_enable_stdio_usb(classic_bare 1)
+pico_enable_stdio_uart(classic_bare 0)
+pico_add_extra_outputs(classic_bare)

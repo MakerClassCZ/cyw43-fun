@@ -235,6 +235,16 @@ class Build(unittest.TestCase):
             ], cwd=ROOT, check=True)
             subprocess.run([exe], check=True)
 
+    def test_classic_bare(self):
+        with tempfile.TemporaryDirectory() as t:
+            exe = Path(t) / ("classic.exe" if os.name == "nt" else "classic")
+            subprocess.run([
+                "gcc", "-std=c11", "-O2", "-Wall", "-Werror", "-fsanitize=undefined",
+                "-fsanitize-undefined-trap-on-error", "-Iexamples/classic_bare",
+                "tests/classic.c", "examples/classic_bare/proto.c", "-o", exe,
+            ], cwd=ROOT, check=True)
+            subprocess.run([exe], check=True)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,199 @@
+// Classic Bluetooth (BR) link controller of a peripheral: answers searches, accepts one connection
+// and passes its messages to proto.c. Runs on the Bluetooth CPU without the vendor firmware.
+// The hardware answers an inquiry and a page by itself, hops, and checks and makes the packet
+// checksums. The program starts the scan windows, acknowledges packets and prepares the answers.
+#include <string.h>
+#include "cyw_chip.h"
+#include "proto.h"
+
+enum {
+    INQUIRY_SCAN = 0x800600,
+    PAGE_SCAN = 0x800300,
+    CONNECTION = 0x800100,
+    HOP_INQUIRY_SCAN = 0x64,
+    HOP_PAGE_SCAN = 0x24,
+    HOP_CONNECTION = 0x25,
+    WINDOW_US = 11250,
+    GENERAL_INQUIRY = 0x9e8b33,  // the address part every search uses
+    LOST_MS = 2000,              // the connection ends after this long without a packet
+    FIRST_MS = 100,              // or if the first one does not come
+};
+enum { TYPE_NULL = 0, TYPE_FHS = 2, TYPE_DM1 = 3, TYPE_DH1 = 4 };  // packets
+enum { LLID_LMP = 3, LLID_START = 2 };                             // what the data is
+
+// ---- Hardware ------------------------------------------------------------------------------------
+
+static void reset(void) {  // stops the state machine
+    REG32(BT_BR_COMMAND) |= 0x80000000;
+    cyw_wait_us(2);
+    REG32(BT_BR_COMMAND) &= ~0x80000000;
+    REG32(BT_BR_COMMAND) = 0;
+}
+
+static void command(uint32_t what, uint32_t hop) {
+    reset();
+    REG32(BT_BR_HOP) = hop;
+    REG32(BT_BR_STATUS) = 7;
+    REG32(BT_RADIO_EVENTS) = 7;
+    REG32(BT_BR_PICONET) = 1;
+    REG32(BT_BR_COMMAND) = what;
+}
+
+// The sync word that starts every packet to or from an address: the (64,30) code of the Bluetooth
+// specification. Bit i is the i-th bit on air.
+static uint64_t sync_word(uint32_t lap) {
+    const uint64_t noise = 0x83848D96BBCC54FCull, generator = 0x585713DA9ull;
+    uint64_t data = (lap | (uint64_t)(lap >> 23 ? 0x13 : 0x2c) << 24) ^ noise >> 34;
+    uint64_t rest = data << 34;
+    for (int i = 63; i >= 34; i--)
+        if (rest >> i & 1)
+            rest ^= generator << (i - 34);
+    return (rest | data << 34) ^ noise;
+}
+
+// One scan window. Returns true if the hardware answered somebody.
+static bool scan(uint32_t what) {
+    bool answered = false;
+    uint32_t start = cyw_time_us();
+    REG32(BT_BR_SCAN_PHASE) = REG32(BT_BR_CLOCK) >> 12 & 31;
+    command(what, what == INQUIRY_SCAN ? HOP_INQUIRY_SCAN : HOP_PAGE_SCAN);
+    while (cyw_time_us() - start < 2 * WINDOW_US) {
+        uint32_t status = REG32(BT_BR_STATUS);
+        if (status & BT_BR_STATUS_ANSWERING_M)
+            answered = true;
+        else if (answered || status & BT_BR_STATUS_DONE_M)
+            break;
+    }
+    return answered;
+}
+
+// ---- Connection ----------------------------------------------------------------------------------
+
+static struct {
+    uint8_t bytes, llid, data[PROTO_MOST];
+} queue[4];  // answers to send
+static uint32_t queue_in, queue_out;
+
+static void send(uint32_t llid, const uint8_t *data, uint32_t bytes) {
+    if (!bytes || queue_in - queue_out == 4)
+        return;  // the other side asks again
+    queue[queue_in % 4].bytes = bytes, queue[queue_in % 4].llid = llid;
+    memcpy(queue[queue_in % 4].data, data, bytes);
+    queue_in++;
+}
+
+// fhs: the packet with which the central introduced itself
+static void connection(const uint32_t fhs[5]) {
+    uint32_t address = fhs[3] >> 16 & 7;  // our number in the piconet
+    uint32_t sequence = 1, acknowledge = 0, last_sequence = 2;
+    bool loaded = false, on_air = false, first = true, end = false;
+    uint32_t heard = cyw_time_ms();
+    queue_in = queue_out = 0;
+
+    REG32(BT_BR_SELECT) = 1;
+    REG32(BT_BR_PEER_UAP) = fhs[2] & 0xff;
+    REG32(BT_BR_PEER_SYNC) = fhs[0];
+    REG32(BT_BR_PEER_SYNC + 4) = fhs[1] & 0x3ffffff;
+    REG32(BT_BR_SEND_HEADER) = TYPE_NULL << 3 | address;
+    command(CONNECTION, HOP_CONNECTION);  // the clock of the central is already set, see BR_CLOCK_OFFSET
+
+    while (!end && cyw_time_ms() - heard < (first ? FIRST_MS : LOST_MS)) {
+        uint32_t events = REG32(BT_RADIO_EVENTS) & 7;
+        if (!events)
+            continue;
+        REG32(BT_RADIO_EVENTS) = events;
+        if (events & BT_RADIO_EVENTS_SENT_M)
+            on_air = loaded;
+        if (!(events & BT_RADIO_EVENTS_DONE_M))
+            continue;
+        uint32_t result = REG32(BT_BR_RESULT), header = REG32(BT_BR_HEADER);
+        if (result & BT_BR_RESULT_HEADER_BAD_M || !(result & BT_BR_RESULT_HEADER_M) ||
+            (header & 7) != address)
+            continue;
+        if (first) {
+            first = false;
+            shared->connected = 1;
+            shared->connections++;
+        }
+        heard = cyw_time_ms();
+        shared->packets++;
+        uint32_t type = header >> 3 & 15;
+        if (on_air && header >> 8 & 1) {  // our packet arrived
+            queue_out++;
+            sequence ^= 1;
+            loaded = on_air = false;
+        }
+        if (type == TYPE_DM1 || type == TYPE_DH1) {
+            uint32_t length = (result & BT_BR_RESULT_LENGTH_M) >> BT_BR_RESULT_LENGTH_S;
+            uint32_t bytes = length >> 3, llid = length & 3;
+            uint8_t data[32], answer[PROTO_MOST];
+            acknowledge = !!(result & BT_BR_RESULT_GOOD_M);
+            if (!acknowledge) {
+                shared->bad++;
+            } else if ((header >> 9 & 1) != last_sequence) {  // not a repetition
+                last_sequence = header >> 9 & 1;
+                for (uint32_t i = 0; i < bytes; i += 4) {
+                    uint32_t word = REG32(BT_BR_HEARD + i);
+                    memcpy(data + i, &word, 4);
+                }
+                if (llid == LLID_LMP)
+                    send(LLID_LMP, answer, lmp_request(data, bytes, answer, &end));
+                else if (llid == LLID_START && bytes <= PROTO_MOST)
+                    send(LLID_START, answer, l2cap_request(data, bytes, answer));
+            }
+        }
+        if (!loaded && queue_in != queue_out) {
+            const uint8_t *data = queue[queue_out % 4].data;
+            uint32_t bytes = queue[queue_out % 4].bytes;
+            for (uint32_t i = 0; i < bytes; i += 4) {
+                uint32_t word = 0;
+                memcpy(&word, data + i, bytes - i < 4 ? bytes - i : 4);
+                REG32(BT_BR_SEND + i) = word;
+            }
+            REG32(BT_BR_SEND_LENGTH) = queue[queue_out % 4].llid | 4 | bytes << 3;
+            loaded = true;
+        }
+        REG32(BT_BR_SEND_HEADER) = (loaded ? 0xc00 | TYPE_DM1 << 3 : TYPE_NULL << 3) | sequence << 9 |
+                                   acknowledge << 8 | 0x80 | address;
+    }
+    reset();
+    shared->connected = 0;
+}
+
+// ---- Program -------------------------------------------------------------------------------------
+
+// where: address of classic_shared_t in the RAM of the Wi-Fi CPU
+CYW_CALL(void, start, uint32_t where) {
+    volatile classic_shared_t *s = CYW_WIFI_RAM(where);
+    REG32(BT_RADIO_WAKE) |= 0x200;
+    cyw_wait_ms(5);
+    uint64_t own = sync_word(s->address[0] & 0xffffff), inquiry = sync_word(GENERAL_INQUIRY);
+    REG32(BT_BR_OWN_SYNC) = (uint32_t)own;
+    REG32(BT_BR_OWN_SYNC + 4) = own >> 32 & 3;
+    REG32(BT_BR_ADDRESS) = s->address[0];
+    REG32(BT_BR_ADDRESS + 4) = s->address[1] & 0xffff;
+    REG32(BT_BR_CLASS) = s->device_class;
+    REG32(BT_BR_INQUIRY_SYNC) = (uint32_t)inquiry;
+    REG32(BT_BR_INQUIRY_SYNC + 4) = inquiry >> 32 & 0x3ffffff;
+    REG32(BT_BR_INQUIRY_SETUP) = 0x290;
+    REG32(BT_BR_WINDOW) = WINDOW_US;
+    shared = s;
+}
+
+void cyw_loop(void) {
+    static uint32_t quiet_until;  // after an answer to a search: a random pause, so that devices do not collide
+    if (!shared)
+        return;
+    if ((int32_t)(cyw_time_ms() - quiet_until) >= 0 && scan(INQUIRY_SCAN)) {
+        shared->found++;
+        quiet_until = cyw_time_ms() + cyw_bt_random() % 640;
+    }
+    if (!scan(PAGE_SCAN))
+        return;
+    uint32_t fhs[5];
+    for (int i = 0; i < 5; i++)
+        fhs[i] = REG32(BT_BR_HEARD + 4 * i);
+    bool whole = REG32(BT_BR_RESULT) & BT_BR_RESULT_GOOD_M && (REG32(BT_BR_HEADER) >> 3 & 15) == TYPE_FHS;
+    if (whole)
+        connection(fhs);
+}
