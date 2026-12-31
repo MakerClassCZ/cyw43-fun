@@ -26,8 +26,8 @@ static int index_now;                 // channel index of the whitening, -1 = of
 static uint8_t adv_last[37], adv_last_n, adv_last_head;
 static int last_n, old_n;  // bytes in last[] and old[], -1 = none
 
-// The baseband page answers late now and then (7 to 15 % of the reads here): the bus reports it and
-// the next read is good. Reads of BT_LE_HEARD did not fail in 150000.
+// A baseband register can answer late during startup. Retry individual registers here.
+// The receive buffer needs a longer F1 response delay even in steady state (see cyw_host.c).
 static bool lost;  // the bus did not answer at all
 
 void cyw_bt_air_reset(void) {

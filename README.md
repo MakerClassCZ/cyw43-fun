@@ -433,6 +433,7 @@ To build the examples, set `PICO_SDK_PATH` and run `cmake -S examples -B build -
 | `tests/rx.c` | receiving long Wi-Fi frames by DMA |
 | `tests/beside.py` | test of the `WIFI` mode, with `tests/beside` on the board |
 | `tests/api`, `tests/host_log` | host–chip communication tests; `host_log` prints the result on USB |
+| `tests/bt_bus` | passive BLE reception interleaved with RAM transfers. Build with `-DCYW_GUARD=1` and open USB serial to run |
 | `tests/bt.py` | connects from a Windows PC to `examples/bluetooth` or `tests/bt_echo` |
 
 Wi-Fi CPU memory map: vectors at 0, mailbox at 0xc0, 0x100 to 0x3ff reserved for the ROM, program from 0x400, stack below 0x7f7c0, then the log buffer and the Bluetooth CPU mailbox.

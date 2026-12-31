@@ -28,7 +28,7 @@
 #endif
 #ifndef CYW_BUS_PAD
 // Bytes before the data of an F1 read, time for the chip to fetch it. RAM needs less than 0.8 us,
-// the Bluetooth side sometimes more than 1.5
+// the Bluetooth radio needs a longer delay (see at())
 #define CYW_BUS_PAD 16
 #endif
 
@@ -36,14 +36,15 @@ enum { F0, F1 };  // bus functions: the bus itself, the inside of the chip
 
 enum { BUS_ERRORS = 0x99 };  // data not ready, command, data, write too fast; writing 1 clears them
 
-enum { JOBS = 100 };
-// Three words per read, including a partial first block, and up to two complete window changes.
-_Static_assert(JOBS >= 3 * ((CYW_BUS_RUN + 63) / 64 + 1) + 2 * 9, "job buffer too small");
+enum { JOBS = 102 };
+// Three words per read, including a partial first block. Each of up to two window changes
+// can write the response delay and three address bytes.
+_Static_assert(JOBS >= 3 * ((CYW_BUS_RUN + 63) / 64 + 1) + 2 * 12, "job buffer too small");
 
 static PIO pio;
 static uint sm, off;
 static int ch_tx = -1, ch_rx = -1;
-static uint32_t window, clock_mhz = 96, chip_id;
+static uint32_t window, f1_pad, clock_mhz = 96, chip_id;
 static uint32_t job[JOBS], jobs;  // transactions for the PIO program, see cyw_gspi.pio
 static uint32_t buf[16];
 
@@ -213,7 +214,7 @@ static void put(uint32_t command, uint32_t v) {
 }
 
 static uint32_t reg_r(uint32_t fn, uint32_t a, uint32_t len) {
-    return get(command(false, fn, a, len), fn == F1 ? CYW_BUS_PAD : 0);
+    return get(command(false, fn, a, len), fn == F1 ? f1_pad : 0);
 }
 
 static void reg_w(uint32_t fn, uint32_t a, uint32_t v, uint32_t len) {
@@ -227,8 +228,16 @@ static uint32_t rev16(uint32_t v) {
 // The inside of the chip is seen through a 32 KB window. Adds the transactions that move it
 static uint32_t at(uint32_t a) {
     uint32_t w = a & ~0x7fffu, d = w ^ window;
-    if (d & 0xff000000)
+    if (d & 0xff000000) {
+        // F1 has one response delay. Change it with the window, in the same DMA job.
+        // On Pico 2 W at 50 MHz, 16 bytes were too short for BT_LE_HEARD, 32 worked.
+        uint32_t pad = (w >> 24) == (CYW_BT_WINDOW >> 24) ? MAX(32, CYW_BUS_PAD) : CYW_BUS_PAD;
+        if (pad != f1_pad) {
+            *add_write(command(true, F0, 0x1d, 1), 1) = pad;
+            f1_pad = pad;
+        }
         *add_write(command(true, F1, 0x1000c, 1), 1) = w >> 24;
+    }
     if (d & 0x00ff0000)
         *add_write(command(true, F1, 0x1000b, 1), 1) = w >> 16 & 0xff;
     if (d & 0x0000ff00)
@@ -276,7 +285,8 @@ void cyw_w16(uint32_t a, uint16_t v) {
 static void read_start(uint32_t a, uint32_t *to, uint32_t words) {
     for (uint32_t left = words, n; left; left -= n, a += n * 4) {
         n = MIN(16 - (a >> 2 & 15), left);
-        add_read(command(false, F1, at(a) | 0x8000, n * 4), n, CYW_BUS_PAD);
+        uint32_t addr = at(a) | 0x8000;  // at() sets f1_pad before we use it
+        add_read(command(false, F1, addr, n * 4), n, f1_pad);
     }
     go(to, words);
 }
@@ -371,7 +381,8 @@ static int bring_up(void) {
     put(rev16(command(true, F0, 0, 4)), rev16(0x000204B3));
     if (reg_r(F0, 0x14, 4) != 0xFEEDBEAD)
         return CYW_E_NO_CHIP;
-    reg_w(F0, 0x1d, CYW_BUS_PAD, 1);  // padding of F1 reads
+    f1_pad = CYW_BUS_PAD;
+    reg_w(F0, 0x1d, f1_pad, 1);  // padding of F1 reads
     cyw_bus_error();                  // forget old ones
     reg_w(F1, 0x1000a, 0, 1);
     reg_w(F1, 0x1000b, 0, 1);
