@@ -391,13 +391,17 @@
 #define BT_RADIO_EVENTS          0x314004u
 #define   BT_RADIO_EVENTS_DONE_M       0x1u
 #define   BT_RADIO_EVENTS_HEADER_M     0x2u
+#define   BT_RADIO_EVENTS_SENT_M       0x4u
 #define BT_LE_START              0x318014u
 #define BT_LE_CLOCK              0x318204u
 #define   BT_LE_CLOCK_SEND_M           0x80u
 #define BT_LE_CHANNEL            0x3186a4u
 #define BT_LE_LISTEN_TIME        0x318b10u
 #define BT_LE_HEADER             0x318b68u
+#define   BT_LE_HEADER_SECOND_M        0xffff0000u
+#define   BT_LE_HEADER_SECOND_S        16
 #define BT_LE_CONTROL            0x318b6cu
+#define   BT_LE_CONTROL_NO_ACK_M       0x200u
 #define   BT_LE_CONTROL_EMPTY_M        0x800u
 #define   BT_LE_CONTROL_WHITEN_SEND_M  0x100000u
 #define   BT_LE_CONTROL_WHITEN_HEARD_M 0x200000u
@@ -406,8 +410,11 @@
 #define BT_LE_CRC_START          0x318ba4u
 #define BT_LE_RESULT             0x318bacu
 #define   BT_LE_RESULT_GOOD_M          0x4u
+#define   BT_LE_RESULT_ACK_SECOND_M    0x8000u
+#define   BT_LE_RESULT_ACK_FIRST_M     0x20000u
 #define BT_LE_WHITEN_INDEX       0x318bf4u
 #define BT_LE_SEND               0x370800u
+#define BT_LE_SEND_2             0x370900u
 #define BT_LE_HEARD              0x370a00u
 #define BT_RADIO_MHZ             0x600104u
 #define BT_RADIO_POWER           0x60010cu
@@ -433,6 +440,7 @@
 #define BT_RADIO_WAKE            0x320028u
 #define BT_RADIO_SLEEP           0x320050u
 #define   BT_RADIO_SLEEP_ASLEEP_M      0x1u
+#define BT_LE_STOP               0x32005cu
 #define BT_TIMER1_LOAD           0x32a000u
 #define BT_TIMER1_VALUE          0x32a004u
 #define BT_TIMER1_CONTROL        0x32a008u

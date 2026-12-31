@@ -368,11 +368,14 @@ Addresses as seen by this CPU, for `REG32()` in a program built with `BT`. On th
 | 0x352608 | `BT_RNG_DATA` |  |  | returns a new 32-bit random number on every read | measured | PicoPad |
 | 0x314004 | `BT_RADIO_EVENTS` | 0 | DONE | a packet was sent or received to the end; write 1 to clear | measured | Pico W, PicoPad; ROM |
 | 0x314004 | `BT_RADIO_EVENTS` | 1 | HEADER | the header of a packet was received; write 1 to clear | measured | Pico W, PicoPad; ROM |
-| 0x318014 | `BT_LE_START` |  |  | works without the vendor firmware after RADIO_WAKE: 0x80000005 sends one packet and then listens for the answer, 0x80000085 listens. The board that hears a good packet answers by itself with its own LE_HEADER and LE_SEND. To listen again, write the value without bit 7, wait 2 us and write it with bit 7 | measured | Pico W, PicoPad; ROM |
+| 0x314004 | `BT_RADIO_EVENTS` | 2 | SENT | the own packet or the automatic answer was sent; write 1 to clear | measured | Pico W, PicoPad; ROM |
+| 0x318014 | `BT_LE_START` |  |  | works without the vendor firmware after RADIO_WAKE: 0x80000005 sends one packet and then listens for the answer, 0x80000085 listens. The board that hears a good packet answers by itself with its own LE_HEADER and LE_SEND. The answer starts 151 us after the end of the packet. Writing 0 alone does not stop listening, see LE_STOP. To listen again after a packet, write the value without bit 7, wait 2 us and write it with bit 7 | measured | Pico W, PicoPad; ROM |
 | 0x318204 | `BT_LE_CLOCK` | 7 | SEND | must be 1 to start a transmission with LE_START | measured | Pico W, PicoPad; ROM |
-| 0x3186a4 | `BT_LE_CHANNEL` |  |  | baseband frequency during an LE test: 0x80 + MHz - 2402. The radio follows it; without bit 7 it tunes to 2402 MHz | measured | Pico W, PicoPad |
+| 0x3186a4 | `BT_LE_CHANNEL` |  |  | baseband frequency during an LE test: 0x80 + MHz - 2402. The radio follows it; without bit 7 it tunes to 2402 MHz. Has no effect while the receiver still listens, see LE_STOP | measured | Pico W, PicoPad |
 | 0x318b10 | `BT_LE_LISTEN_TIME` |  |  | how long the receiver waits for a packet; 0xffffffff in the LE test. With the value after reset it stops before a packet arrives | measured | Pico W, PicoPad; ROM |
 | 0x318b68 | `BT_LE_HEADER` |  |  | header of the transmitted packet: first byte in bits 7:0, data length in 15:8; packets of 252 bytes were received correctly | measured | Pico W, PicoPad |
+| 0x318b68 | `BT_LE_HEADER` | 31:16 | SECOND | header of the packet in LE_SEND_2. Bit 3 of each header is the sequence number (SN) and is sent as written: 0 here in bits 15:0 and 1 in the second one. Bit 2 (NESN) is filled in by the hardware from the last good packet. The hardware sends one of the two again and again until the other side acknowledges it, then the other one | measured | Pico W, PicoPad; ROM |
+| 0x318b6c | `BT_LE_CONTROL` | 9 | NO_ACK | set in the LE test: received packets are not acknowledged. Clear for a connection, where the register is 0x1302140 with whitening | measured | Pico W, PicoPad; ROM |
 | 0x318b6c | `BT_LE_CONTROL` | 11 | EMPTY | the LE test transmits packets without data, header 0 | measured | Pico W, PicoPad |
 | 0x318b6c | `BT_LE_CONTROL` | 20 | WHITEN_SEND | whitening of transmitted packets. Cleared by every LE test command | measured | Pico W, PicoPad; ROM |
 | 0x318b6c | `BT_LE_CONTROL` | 21 | WHITEN_HEARD | whitening of received packets. Cleared by every LE test command | measured | Pico W, PicoPad; ROM |
@@ -380,8 +383,11 @@ Addresses as seen by this CPU, for `REG32()` in a program built with `BT`. On th
 | 0x318b98 | `BT_LE_HEADER_NOW` |  |  | header of the packet being received, 0 between packets; not suitable for reading the packet length | measured | Pico W, PicoPad |
 | 0x318ba4 | `BT_LE_CRC_START` |  |  | initial value of the packet CRC-24, for transmitting and receiving; 0x555555 in the LE test | measured | Pico W, PicoPad |
 | 0x318bac | `BT_LE_RESULT` | 2 | GOOD | the CRC of the last received packet was correct | measured | Pico W, PicoPad; ROM |
+| 0x318bac | `BT_LE_RESULT` | 15 | ACK_SECOND | the packet in LE_SEND_2 was acknowledged. Not reliable after LE_STOP, compare the NESN bit of the received header instead | measured | Pico W, PicoPad; ROM |
+| 0x318bac | `BT_LE_RESULT` | 17 | ACK_FIRST | the packet in LE_SEND was acknowledged, see ACK_SECOND | measured | Pico W, PicoPad; ROM |
 | 0x318bf4 | `BT_LE_WHITEN_INDEX` |  |  | whitening seed: the channel index; 37, 38, 39 for advertising on 2402, 2426, 2480 MHz. Does not change the frequency | measured | Pico W, PicoPad; ROM |
 | 0x370800 | `BT_LE_SEND` |  |  | data of the transmitted packet, up to 0x3708ff. Transmitted without buffering, so a packet can contain partially updated data. Cannot be read back: every address here reads as the first word | measured | Pico W, PicoPad |
+| 0x370900 | `BT_LE_SEND_2` |  |  | data of the second packet, see LE_HEADER.SECOND | measured | Pico W, PicoPad; ROM |
 | 0x370a00 | `BT_LE_HEARD` |  |  | data of the last received packet, including packets with a wrong CRC. The three CRC bytes follow in the next full word, bit-reversed. Read-only; read it word by word, a block read hangs the bus | measured | Pico W, PicoPad |
 | 0x600104 | `BT_RADIO_MHZ` |  |  | Bluetooth radio frequency: MHz - 2400, bit 7 = receive; a transmitted carrier changes immediately | measured | Pico W |
 | 0x60010c | `BT_RADIO_POWER` |  |  | carrier power step for vendor command FC14: 0 = maximum, 7 = about 36 dB less. Not retained during an LE test | measured | Pico W, PicoPad |
@@ -403,6 +409,7 @@ Addresses as seen by this CPU, for `REG32()` in a program built with `BT`. On th
 | 0x318c40 | `BT_AES_STATUS` | 24 | DONE | result ready, 13 us after the start; table-based software AES is equally fast | measured | ROM; PicoPad |
 | 0x320028 | `BT_RADIO_WAKE` |  |  | write 0x200 to wake the Bluetooth radio block, which includes AES; it stays awake. Accessible from the Wi-Fi CPU only while a program runs on the Bluetooth CPU | measured | PicoPad |
 | 0x320050 | `BT_RADIO_SLEEP` | 0 | ASLEEP | 0 about 0.1 ms after RADIO_WAKE; while 1, reads of 0x318000 return invalid data | measured | PicoPad |
+| 0x32005c | `BT_LE_STOP` |  |  | stops the LE receiver: write 0x60000, then LE_START = 0, then 0x260000. Without it the receiver stays on the old channel and ignores a new start | measured | Pico W, PicoPad; ROM |
 | 0x32a000 | `BT_TIMER1_LOAD` |  |  | SP804 timer, counts down at 1 MHz regardless of the CPU clock; interrupt 17 | measured | ARM PrimeCell SP804 manual; PicoPad |
 | 0x32a004 | `BT_TIMER1_VALUE` |  |  | current count | measured | ARM PrimeCell SP804 manual; PicoPad |
 | 0x32a008 | `BT_TIMER1_CONTROL` |  |  | 0x80 enable, 0x40 periodic, 0x20 interrupt, 0x0c divider 1, 16, 256, 0x02 32-bit, 0x01 one-shot | measured | ARM PrimeCell SP804 manual; PicoPad |
