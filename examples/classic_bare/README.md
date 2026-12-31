@@ -18,7 +18,7 @@ Flash the board and search for Bluetooth devices on a computer or a phone. "Pico
 
 What can be done with it:
 
-- **Name:** the search shows it. The other side connects for a moment to ask.
+- **Name:** the search shows it. The device sends up to 15 characters with its answer to the search (extended inquiry response) and the whole name when the other side connects and asks.
 - **Echo:** an L2CAP echo request with up to 56 bytes of data is answered. On Linux `sudo l2ping <address>` should work, it sends 44 bytes; not tested.
 - **Pairing or a service** such as a serial port: refused.
 
@@ -35,7 +35,7 @@ The other side was a second board with the vendor firmware, driven with HCI comm
 | 10 minutes connected, 5 echoes of 44 bytes every second | all 2985 came back right; 81 of 39262 received packets had a wrong checksum and were repeated |
 | 15 s connected without traffic | 601 packets received, none with a wrong checksum |
 | Central switched off | noticed after 2.0 s, the next connection worked |
-| Windows search, both boards at once | both listed; the first search showed them without a name, the second as "Pico classic" |
+| Windows search of an address it had not seen before | listed as "Pico classic" in the first search, without a connection |
 | Windows connects to a serial port | refused, as intended |
 
 Not tested with a phone or with `l2ping`.
@@ -47,4 +47,3 @@ Not tested with a phone or with `l2ping`.
 - One connection at a time, as the peripheral. No role switch, no power saving modes.
 - Only the smallest packets: DM1 and DH1 are received, DM1 sent. L2CAP frames of up to 64 bytes, longer ones are ignored.
 - No adaptive frequency hopping: the device says it does not support it, so the central uses all 79 channels.
-- The name is not in the answer to a search (no extended inquiry response).

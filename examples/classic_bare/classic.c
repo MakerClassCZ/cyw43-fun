@@ -51,18 +51,51 @@ static uint64_t sync_word(uint32_t lap) {
     return (rest | data << 34) ^ noise;
 }
 
+static void write_packet(const uint8_t *data, uint32_t bytes) {
+    for (uint32_t i = 0; i < bytes; i += 4) {
+        uint32_t word = 0;
+        memcpy(&word, data + i, bytes - i < 4 ? bytes - i : 4);
+        REG32(BT_BR_SEND + i) = word;
+    }
+}
+
+// The packet that follows the answer to a search: the name, so that the list shows it at once
+static void more_about_us(void) {
+    uint8_t data[PROTO_MOST] = {0};
+    uint32_t n = 0;
+    while (n < PROTO_MOST - 2 && shared->name[n]) {
+        data[2 + n] = shared->name[n];
+        n++;
+    }
+    data[0] = n + 1;
+    data[1] = shared->name[n] ? 8 : 9;  // a part of the name or all of it
+    write_packet(data, PROTO_MOST);
+    REG32(BT_BR_SEND_LENGTH) = LLID_START | PROTO_MOST << 3;
+    REG32(BT_BR_SEND_HEADER) = 0xc00 | TYPE_DM1 << 3;
+}
+
 // One scan window. Returns true if the hardware answered somebody.
 static bool scan(uint32_t what) {
     bool answered = false;
-    uint32_t start = cyw_time_us();
+    uint32_t start = cyw_time_us(), sent = 0, answer_at = 0;
     REG32(BT_BR_SCAN_PHASE) = REG32(BT_BR_CLOCK) >> 12 & 31;
     command(what, what == INQUIRY_SCAN ? HOP_INQUIRY_SCAN : HOP_PAGE_SCAN);
     while (cyw_time_us() - start < 2 * WINDOW_US) {
         uint32_t status = REG32(BT_BR_STATUS);
-        if (status & BT_BR_STATUS_ANSWERING_M)
+        if (status & BT_BR_STATUS_ANSWERING_M && !answered) {
             answered = true;
-        else if (answered || status & BT_BR_STATUS_DONE_M)
+            answer_at = cyw_time_us();
+        }
+        if (what == INQUIRY_SCAN && answered) {  // the answer, then the name: see BR_INQUIRY_ANSWER
+            uint32_t events = REG32(BT_RADIO_EVENTS) & 7;
+            REG32(BT_RADIO_EVENTS) = events;
+            if (events & BT_RADIO_EVENTS_SENT_M && !sent++)
+                more_about_us();
+            if (sent == 2 || cyw_time_us() - answer_at > 4000)
+                break;
+        } else if (!(status & BT_BR_STATUS_ANSWERING_M) && (answered || status & BT_BR_STATUS_DONE_M)) {
             break;
+        }
     }
     return answered;
 }
@@ -183,11 +216,7 @@ static void connection(const uint32_t fhs[5]) {
         if (!loaded && queue_in != queue_out) {
             const uint8_t *data = queue[queue_out % 8].data;
             uint32_t bytes = queue[queue_out % 8].bytes;
-            for (uint32_t i = 0; i < bytes; i += 4) {
-                uint32_t word = 0;
-                memcpy(&word, data + i, bytes - i < 4 ? bytes - i : 4);
-                REG32(BT_BR_SEND + i) = word;
-            }
+            write_packet(data, bytes);
             REG32(BT_BR_SEND_LENGTH) = queue[queue_out % 8].llid | 4 | bytes << 3;
             loaded = true;
         }
@@ -213,6 +242,7 @@ CYW_CALL(void, start, uint32_t where) {
     REG32(BT_BR_INQUIRY_SYNC) = (uint32_t)inquiry;
     REG32(BT_BR_INQUIRY_SYNC + 4) = inquiry >> 32 & 0x3ffffff;
     REG32(BT_BR_INQUIRY_SETUP) = 0x290;
+    REG32(BT_BR_INQUIRY_ANSWER) = BT_BR_INQUIRY_ANSWER_MORE_M;
     REG32(BT_BR_RECEIVE_SETUP) = 1;
     REG32(BT_BR_WINDOW) = WINDOW_US;
     shared = s;

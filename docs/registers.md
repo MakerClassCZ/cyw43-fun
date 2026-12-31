@@ -426,6 +426,7 @@ Addresses as seen by this CPU, for `REG32()` in a program built with `BT`. On th
 | 0x318030 | `BT_BR_OWN_SYNC` |  |  | sync word of the own address, bits 0 to 31 in the order they are sent; bits 32 and 33 at 0x318034. The page scan listens for it | measured | Pico W, PicoPad |
 | 0x318038 | `BT_BR_ADDRESS` |  |  | own address: LAP and UAP; the NAP at 0x31803c. Sent in the answer to an inquiry | measured | Pico W, PicoPad |
 | 0x318040 | `BT_BR_CLASS` |  |  | class of device sent in the answer to an inquiry | measured | Pico W, PicoPad |
+| 0x318050 | `BT_BR_INQUIRY_ANSWER` | 0 | MORE | 1.25 ms after the answer to an inquiry the hardware sends one more packet (extended inquiry response) from BR_SEND_HEADER, BR_SEND_LENGTH and BR_SEND. Load them after the SENT event of the answer: loaded earlier, the packet went out without data. Reset the state machine only after the second SENT event | measured | Pico W, PicoPad |
 | 0x318088 | `BT_BR_CLOCK` |  |  | native clock, counts 312.5 us; runs without the vendor firmware | measured | Pico W, PicoPad |
 | 0x3180d4 | `BT_BR_INQUIRY_SYNC` |  |  | sync word the inquiry scan listens for, as BR_OWN_SYNC; bits 32 to 57 at 0x3180d8 | measured | Pico W, PicoPad |
 | 0x318200 | `BT_BR_SELECT` |  |  | selects the piconet for the registers 0x318218 to 0x31823c: 0 = own clock, 1 = the connection | measured | Pico W, PicoPad |

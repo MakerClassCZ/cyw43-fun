@@ -460,6 +460,8 @@
 #define BT_BR_OWN_SYNC           0x318030u
 #define BT_BR_ADDRESS            0x318038u
 #define BT_BR_CLASS              0x318040u
+#define BT_BR_INQUIRY_ANSWER     0x318050u
+#define   BT_BR_INQUIRY_ANSWER_MORE_M  0x1u
 #define BT_BR_CLOCK              0x318088u
 #define BT_BR_INQUIRY_SYNC       0x3180d4u
 #define BT_BR_SELECT             0x318200u
