@@ -20,7 +20,12 @@ static struct {
     uint32_t command;  // which one
 } calls[2];
 
-static bool CYW_FAST(loaded)(const cyw_program_t *p) {
+static struct {
+    const cyw_program_t *p;
+    uint32_t at, slots, out, n;
+} pop;  // the items that cyw_pop_start() reads
+
+static bool loaded(const cyw_program_t *p) {
     return cyw_running[p->bt] == p;
 }
 
@@ -32,6 +37,7 @@ void cyw_box_init(int cpu, uint32_t mhz, const cyw_program_t *p) {
     cyw_box_t b = {.mhz = mhz};
     cyw_write(cyw_box_at[cpu], &b, sizeof b);
     memset(&calls[cpu], 0, sizeof calls[cpu]);
+    pop.n = 0;
     cyw_log_reset(cpu);
     cyw_running[cpu] = p;
     cyw_stopped[cpu] = false;
@@ -54,7 +60,7 @@ int cyw_wait_state(int cpu, uint32_t want) {
 static bool missed;  // for cyw_bus_error()
 
 // The chip remembers a failed access, so one look at the end of an operation is enough
-int CYW_FAST(cyw_bus_result)(int e) {
+int cyw_bus_result(int e) {
     if (!cyw_bus_failed() && !(e && cyw_chip_reset()))
         return e;
     missed = true;
@@ -69,7 +75,7 @@ int cyw_bus_error(void) {
 
 // ---- Memory -------------------------------------------------------------------------------------
 
-void CYW_FAST(cyw_read)(uint32_t a, void *to, size_t len) {
+void cyw_read(uint32_t a, void *to, size_t len) {
     uint32_t skip = a & 3;
     if (skip && len) {
         uint32_t w = cyw_r32(a - skip), n = MIN(4 - skip, len);
@@ -81,7 +87,7 @@ void CYW_FAST(cyw_read)(uint32_t a, void *to, size_t len) {
     cyw_bus_read(a, to, len);
 }
 
-void CYW_FAST(cyw_write)(uint32_t a, const void *from, size_t len) {
+void cyw_write(uint32_t a, const void *from, size_t len) {
     uint32_t skip = a & 3;
     if (skip && len) {
         uint32_t w = cyw_r32(a - skip), n = MIN(4 - skip, len);
@@ -94,15 +100,15 @@ void CYW_FAST(cyw_write)(uint32_t a, const void *from, size_t len) {
     cyw_bus_write(a, from, len);
 }
 
-uint32_t CYW_FAST(cyw_address)(const cyw_program_t *p, uint32_t at) {
+uint32_t cyw_address(const cyw_program_t *p, uint32_t at) {
     return p->wifi ? cyw_wifi_base + at : at;
 }
 
-void CYW_FAST(cyw_put)(const cyw_program_t *p, uint32_t at, const void *from, size_t bytes) {
+void cyw_put(const cyw_program_t *p, uint32_t at, const void *from, size_t bytes) {
     cyw_write(cyw_address(p, at), from, bytes);
 }
 
-void CYW_FAST(cyw_get)(const cyw_program_t *p, uint32_t at, void *to, size_t bytes) {
+void cyw_get(const cyw_program_t *p, uint32_t at, void *to, size_t bytes) {
     cyw_read(cyw_address(p, at), to, bytes);
 }
 
@@ -130,27 +136,71 @@ int cyw_put_items(const cyw_program_t *p, uint32_t at, uint32_t size, uint32_t l
     return cyw_bus_result(CYW_OK);
 }
 
-int CYW_FAST(cyw_pop_items)(const cyw_program_t *p, uint32_t at, uint32_t size, uint32_t length,
-                            void *to, uint32_t most) {
-    uint32_t q[2], slots = length + 1, items = at + 16;  // see cyw_queue_t: in, out, lost, unused
+// ---- Queues -------------------------------------------------------------------------------------
+// A queue is cyw_queue_t: in, out, lost, unused, then the items. The chip moves `in`, we move `out`.
+
+// How many items wait, `most` at most. *out: the oldest; *first: how many up to the end of the array
+static int waiting(const cyw_program_t *p, uint32_t at, uint32_t slots, uint32_t most, uint32_t *out,
+                   uint32_t *first) {
+    uint32_t q[2], n = 0;
     if (!loaded(p))
         return CYW_E_NOT_RUNNING;
     cyw_get(p, at, q, sizeof q);
+    uint32_t in = q[0];
+    *out = q[1];
+    if (in < slots && *out < slots)
+        n = MIN(in < *out ? in + slots - *out : in - *out, most);
+    *first = MIN(n, slots - *out);
+    return n ? (int)n : cyw_bus_result(CYW_OK);  // else the check comes after the items
+}
+
+static int taken(const cyw_program_t *p, uint32_t at, uint32_t slots, uint32_t out, uint32_t n) {
     int e = cyw_bus_result(CYW_OK);
-    if (e)
-        return e;
-    uint32_t in = q[0], out = q[1], n = MIN(in < out ? in + slots - out : in - out, most),
-             first = MIN(n, slots - out);
-    if (!n)
-        return 0;
-    cyw_get(p, items + out * size, to, first * size);
-    cyw_get(p, items, (uint8_t *)to + first * size, (n - first) * size);
-    e = cyw_bus_result(CYW_OK);
     if (e)
         return e;  // the items stay in the queue
     out = out + n < slots ? out + n : out + n - slots;
     cyw_put(p, at + 4, &out, 4);
     return n;
+}
+
+int cyw_pop_items(const cyw_program_t *p, uint32_t at, uint32_t size, uint32_t length, void *to,
+                  uint32_t most) {
+    uint32_t out, first, slots = length + 1, items = at + 16;
+    int n = waiting(p, at, slots, most, &out, &first);
+    if (n <= 0)
+        return n;
+    cyw_get(p, items + out * size, to, first * size);
+    cyw_get(p, items, (uint8_t *)to + first * size, (n - first) * size);
+    return taken(p, at, slots, out, n);
+}
+
+// Up to the end of the array and CYW_BUS_RUN bytes; what follows comes with the next call
+int cyw_pop_start(const cyw_program_t *p, uint32_t at, uint32_t size, uint32_t length, void *to,
+                  uint32_t most) {
+    uint32_t out, n, slots = length + 1, a = at + 16;
+    if (pop.n)
+        return CYW_E_BUSY;
+    int e = waiting(p, at, slots, most, &out, &n);
+    if (e <= 0)
+        return e;
+    a += out * size;
+    if (!(size & 3) && !((uintptr_t)to & 3) && size <= CYW_BUS_RUN) {
+        n = MIN(n, CYW_BUS_RUN / size);
+        cyw_bus_read_start(cyw_address(p, a), to, n * size);
+    } else
+        cyw_get(p, a, to, n * size);
+    pop.p = p, pop.at = at, pop.slots = slots, pop.out = out, pop.n = n;
+    return n;
+}
+
+bool cyw_pop_ready(void) {
+    return !cyw_bus_busy();
+}
+
+int cyw_pop_finish(void) {
+    uint32_t n = pop.n;
+    pop.n = 0;
+    return n ? taken(pop.p, pop.at, pop.slots, pop.out, n) : 0;  // waits for the read
 }
 
 // ---- Calls --------------------------------------------------------------------------------------

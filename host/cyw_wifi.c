@@ -136,6 +136,14 @@ void cyw_bus_read(uint32_t a, void *to, size_t len) {
     }
 }
 
+void cyw_bus_read_start(uint32_t a, void *to, size_t len) {
+    cyw_bus_read(a, to, len);
+}
+
+bool cyw_bus_busy(void) {
+    return false;
+}
+
 void cyw_bus_write(uint32_t a, const void *from, size_t len) {
     const uint8_t *p = from;
     while (len) {

@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MIT AND BSD-3-Clause
 // gSPI bus and chip start without the Wi-Fi driver. The bus is described in the CYW43439 datasheet
-// (gSPI); the PIO program comes from pico-sdk, and the order of the PIO setup follows its
-// cyw43_bus_pio_spi.c (BSD-3-Clause, Raspberry Pi).
+// (gSPI). The PIO program cyw_gspi.pio runs whole transactions by itself; two DMA channels feed it
+// and store what it reads. The setup of the pins follows cyw43_bus_pio_spi.c of pico-sdk
+// (BSD-3-Clause, Raspberry Pi).
 #include <string.h>
 #include "pico/stdlib.h"
 #include "hardware/clocks.h"
 #include "hardware/dma.h"
 #include "hardware/pio.h"
-#include "cyw43_bus_pio_spi.pio.h"
+#include "cyw_gspi.pio.h"
 #include "cyw/host.h"
 #include "cyw/regs.h"
 #include "private.h"
@@ -15,47 +16,41 @@
 #ifndef CYW_PIN_ON
 #define CYW_PIN_ON   23
 #define CYW_PIN_DATA 24
-#define CYW_PIN_CS   25
+#define CYW_PIN_CS   25  // the pin after CYW_PIN_DATA
 #define CYW_PIN_CLK  29
 #endif
 #ifndef CYW_POWER_MS
 #define CYW_POWER_MS 50  // from power to the first bus access; the chip answers after about 20
 #endif
-#ifndef CYW_PIO_DIV
-#define CYW_PIO_DIV 2  // bus clock = system clock / (2 * CYW_PIO_DIV)
+#ifndef CYW_BUS_HZ
+// The bus clock is the system clock / 2, 3, 4 ...: the fastest up to this
+#define CYW_BUS_HZ 50000000
+#endif
+#ifndef CYW_BUS_PAD
+// Bytes before the data of an F1 read, time for the chip to fetch it. RAM needs less than 0.8 us,
+// the Bluetooth side sometimes more than 1.5
+#define CYW_BUS_PAD 16
 #endif
 
 enum { F0, F1 };  // bus functions: the bus itself, the inside of the chip
 
 enum { BUS_ERRORS = 0x99 };  // data not ready, command, data, write too fast; writing 1 clears them
 
-enum { PAD = 4 };  // words between a read command and its data on F1
+enum { JOBS = 100 };  // words; enough for CYW_BUS_RUN bytes with three changes of the window
 
 static PIO pio;
 static uint sm, off;
 static int ch_tx = -1, ch_rx = -1;
-static uint32_t window, clock_mhz = 96, chip_id, pause;
-static uint32_t buf[1 + PAD + 16];
-
-// memcpy() may be in flash
-static inline void copy(void *to, const void *from, size_t n) {
-    uint8_t *t = to;
-    const uint8_t *f = from;
-    if (!(((uintptr_t)t | (uintptr_t)f) & 3))
-        for (; n >= 4; n -= 4, t += 4, f += 4) {
-            *(uint32_t *)t = *(const uint32_t *)f;
-            __compiler_memory_barrier();  // else the compiler calls memcpy()
-        }
-    while (n--) {
-        *t++ = *f++;
-        __compiler_memory_barrier();
-    }
-}
+static uint32_t window, clock_mhz = 96, chip_id;
+static uint32_t job[JOBS], jobs;  // transactions for the PIO program, see cyw_gspi.pio
+static uint32_t buf[16];
 
 static void bus_free(void) {
     if (!pio)
         return;
-    pio_remove_program_and_unclaim_sm(&spi_gap01_sample0_program, pio, sm, off);
+    gpio_set_function(CYW_PIN_CS, GPIO_FUNC_SIO);  // high since bring_up()
+    pio_sm_set_enabled(pio, sm, false);
+    pio_remove_program_and_unclaim_sm(&cyw_gspi_program, pio, sm, off);
     pio = NULL;
     if (ch_tx >= 0) {
         dma_channel_cleanup(ch_tx);
@@ -66,11 +61,27 @@ static void bus_free(void) {
         dma_channel_unclaim(ch_rx);
     }
     ch_tx = ch_rx = -1;
+    jobs = 0;
 }
 
 static int bus_claim(void) {
-    if (!pio_claim_free_sm_and_add_program_for_gpio_range(&spi_gap01_sample0_program, &pio, &sm,
-                                                          &off, CYW_PIN_DATA,
+    // A bit takes `bit` cycles of the system clock. If that is an odd number, the longer half is
+    // the one before the edge that takes the data: low when sending, high when receiving
+    uint32_t hz = clock_get_hz(clk_sys), bit = MAX((hz + CYW_BUS_HZ - 1) / CYW_BUS_HZ, 2u),
+             more = ((bit + 1) / 2 - 1) << 8, less = (bit / 2 - 1) << 8,
+             gap = MIN(MAX(hz / 10000000, 3u), 18u) - 3;  // CS stays high for 100 ns
+    uint16_t code[count_of(cyw_gspi_program_instructions)];
+    pio_program_t program = cyw_gspi_program;
+    memcpy(code, cyw_gspi_program_instructions, sizeof code);
+    code[cyw_gspi_offset_put] |= more;
+    code[cyw_gspi_offset_put + 1] |= less;
+    code[cyw_gspi_offset_pad] |= more;
+    code[cyw_gspi_offset_pad_low] |= less;
+    code[cyw_gspi_offset_get] |= less;
+    code[cyw_gspi_offset_get + 1] |= more;
+    code[cyw_gspi_offset_idle] |= gap << 8;
+    program.instructions = code;
+    if (!pio_claim_free_sm_and_add_program_for_gpio_range(&program, &pio, &sm, &off, CYW_PIN_DATA,
                                                           CYW_PIN_CLK - CYW_PIN_DATA + 1, true)) {
         pio = NULL;
         return CYW_E_PIO;
@@ -81,23 +92,36 @@ static int bus_claim(void) {
         bus_free();
         return CYW_E_PIO;
     }
-    pio_sm_config c = spi_gap01_sample0_program_get_default_config(off);
-    sm_config_set_clkdiv_int_frac8(&c, CYW_PIO_DIV, 0);
+    pio_sm_config c = cyw_gspi_program_get_default_config(off);
     sm_config_set_out_pins(&c, CYW_PIN_DATA, 1);
     sm_config_set_in_pins(&c, CYW_PIN_DATA);
-    sm_config_set_set_pins(&c, CYW_PIN_DATA, 1);
+    sm_config_set_set_pins(&c, CYW_PIN_DATA, 2);
     sm_config_set_sideset_pins(&c, CYW_PIN_CLK);
     sm_config_set_in_shift(&c, false, true, 32);
     sm_config_set_out_shift(&c, false, true, 32);
     gpio_set_drive_strength(CYW_PIN_CLK, GPIO_DRIVE_STRENGTH_12MA);
     gpio_set_slew_rate(CYW_PIN_CLK, GPIO_SLEW_RATE_FAST);
     pio_set_input_sync_bypass_with_mask64(pio, 1ull << CYW_PIN_DATA, 1ull << CYW_PIN_DATA);
-    pio_sm_set_config(pio, sm, &c);
-    pio_sm_set_consecutive_pindirs(pio, sm, CYW_PIN_CLK, 1, true);
     gpio_set_pulls(CYW_PIN_DATA, false, true);
     gpio_set_input_hysteresis_enabled(CYW_PIN_DATA, true);
-    pio_sm_exec(pio, sm, pio_encode_set(pio_pins, 1));
-    pause = clock_get_hz(clk_sys) / 10000000;  // 100 ns between transfers
+    pio_sm_init(pio, sm, off + cyw_gspi_offset_idle, &c);
+    uint64_t pins = 1ull << CYW_PIN_DATA | 1ull << CYW_PIN_CS | 1ull << CYW_PIN_CLK;
+    pio_sm_set_pins_with_mask64(pio, sm, 1ull << CYW_PIN_CS, pins);
+    pio_sm_set_pindirs_with_mask64(pio, sm, 1ull << CYW_PIN_CS | 1ull << CYW_PIN_CLK, pins);
+    gpio_set_function(CYW_PIN_CS, pio_get_funcsel(pio));
+
+    // The channels keep their setting; a transfer only gets its address and length
+    dma_channel_config d = dma_channel_get_default_config(ch_tx);
+    channel_config_set_bswap(&d, true);
+    channel_config_set_dreq(&d, pio_get_dreq(pio, sm, true));
+    dma_channel_configure(ch_tx, &d, &pio->txf[sm], NULL, 0, false);
+    d = dma_channel_get_default_config(ch_rx);
+    channel_config_set_bswap(&d, true);
+    channel_config_set_dreq(&d, pio_get_dreq(pio, sm, false));
+    channel_config_set_write_increment(&d, true);
+    channel_config_set_read_increment(&d, false);
+    dma_channel_configure(ch_rx, &d, NULL, &pio->rxf[sm], 0, false);
+    pio_sm_set_enabled(pio, sm, true);
     return CYW_OK;
 }
 
@@ -112,91 +136,106 @@ static inline void take_pin(uint pin) {
 #endif
 }
 
-// Sends tx words, then receives rx words. Half duplex on one data pin.
-static void CYW_FAST(transfer)(const uint32_t *t, uint32_t tx, uint32_t *r, uint32_t rx) {
-    if (!pio) {
-        if (rx)
-            memset(r, 0, rx * 4);
+// ---- Transactions -------------------------------------------------------------------------------
+// add_read() and add_write() collect them in job[], go() starts them and returns at once. The next
+// add waits until they are over, so does bus_wait().
+
+bool cyw_bus_busy(void) {
+    return pio && (dma_channel_is_busy(ch_tx) || dma_channel_is_busy(ch_rx));
+}
+
+static __noinline void bus_wait(void) {
+    if (!pio)
         return;
-    }  // chip off: reads give 0
+    while (cyw_bus_busy())
+        tight_loop_contents();
+    uint32_t stall = 1u << (PIO_FDEBUG_TXSTALL_LSB + sm);  // the program waits for more: CS is high
+    pio->fdebug = stall;
+    while (!(pio->fdebug & stall))
+        tight_loop_contents();
+}
+
+static __noinline uint32_t *add(uint32_t words) {
+    if (!jobs)
+        bus_wait();
+    jobs += words;
+    return job + jobs - words;
+}
+
+// The DMA turns the bytes of each word around, as the chip wants its commands and data
+static void add_read(uint32_t command, uint32_t words, uint32_t pad_bytes) {
+    uint32_t *j = add(3);
+    j[0] = __builtin_bswap32(31u << 16 | words * 32);
+    j[1] = command;
+    j[2] = __builtin_bswap32(pad_bytes * 8);
+}
+
+static uint32_t *add_write(uint32_t command, uint32_t words) {  // returns the place for the data
+    uint32_t *j = add(2 + words);
+    j[0] = __builtin_bswap32(((1 + words) * 32 - 1) << 16);
+    j[1] = command;
+    return j + 2;
+}
+
+static __noinline void go(uint32_t *to, uint32_t words) {
+    uint32_t n = jobs;
+    jobs = 0;
+    if (!pio) {  // chip off: reads give 0
+        if (words)
+            memset(to, 0, words * 4);
+        return;
+    }
     take_pin(CYW_PIN_DATA);
     take_pin(CYW_PIN_CLK);
-    gpio_put(CYW_PIN_CS, 0);
-    pio_sm_set_enabled(pio, sm, false);
-    pio_sm_set_wrap(pio, sm, off,
-                    off + (rx ? spi_gap01_sample0_offset_end : spi_gap01_sample0_offset_lp1_end) -
-                        1);
-    pio_sm_clear_fifos(pio, sm);
-    pio_sm_exec(pio, sm, pio_encode_set(pio_pindirs, 1));
-    pio_sm_restart(pio, sm);
-    pio_sm_clkdiv_restart(pio, sm);
-    pio_sm_put(pio, sm, tx * 32 - 1);
-    pio_sm_exec(pio, sm, pio_encode_out(pio_x, 32));
-    pio_sm_put(pio, sm, rx ? rx * 32 - 1 : 0);
-    pio_sm_exec(pio, sm, pio_encode_out(pio_y, 32));
-    pio_sm_exec(pio, sm, pio_encode_jmp(off));
-    dma_channel_config c = dma_channel_get_default_config(ch_tx);
-    channel_config_set_bswap(&c, true);
-    channel_config_set_dreq(&c, pio_get_dreq(pio, sm, true));
-    dma_channel_configure(ch_tx, &c, &pio->txf[sm], t, tx, true);
-    if (rx) {
-        c = dma_channel_get_default_config(ch_rx);
-        channel_config_set_bswap(&c, true);
-        channel_config_set_dreq(&c, pio_get_dreq(pio, sm, false));
-        channel_config_set_write_increment(&c, true);
-        channel_config_set_read_increment(&c, false);
-        dma_channel_configure(ch_rx, &c, r, &pio->rxf[sm], rx, true);
-    }
-    pio_sm_set_enabled(pio, sm, true);
-    dma_channel_wait_for_finish_blocking(ch_tx);
-    if (rx)
-        dma_channel_wait_for_finish_blocking(ch_rx);
-    else {  // wait until the last bit is out
-        uint32_t stall = 1u << (PIO_FDEBUG_TXSTALL_LSB + sm);
-        pio->fdebug = stall;
-        while (!(pio->fdebug & stall))
-            tight_loop_contents();
-        pio_sm_set_enabled(pio, sm, false);
-        pio_sm_exec(pio, sm, pio_encode_set(pio_pindirs, 0));
-    }
-    pio_sm_exec(pio, sm, pio_encode_mov(pio_pins, pio_null));
-    gpio_put(CYW_PIN_CS, 1);
-    busy_wait_at_least_cycles(pause);
+    if (words)
+        dma_channel_transfer_to_buffer_now(ch_rx, to, words);
+    dma_channel_transfer_from_buffer_now(ch_tx, job, n);
 }
 
 static uint32_t command(bool write, uint32_t fn, uint32_t addr, uint32_t len) {
     return (uint32_t)write << 31 | 1u << 30 | fn << 28 | (addr & 0x1ffff) << 11 | len;
 }
 
-static uint32_t CYW_FAST(reg_r)(uint32_t fn, uint32_t a, uint32_t len) {
-    uint32_t h = command(false, fn, a, len), r[PAD + 1], n = fn == F1 ? PAD + 1 : 1;
-    transfer(&h, 1, r, n);
-    return r[n - 1];
+static uint32_t get(uint32_t command, uint32_t pad_bytes) {
+    uint32_t v;
+    add_read(command, 1, pad_bytes);
+    go(&v, 1);
+    bus_wait();
+    return v;
 }
 
-static void CYW_FAST(reg_w)(uint32_t fn, uint32_t a, uint32_t v, uint32_t len) {
-    uint32_t t[2] = {command(true, fn, a, len), v};
-    transfer(t, 2, NULL, 0);
+static void put(uint32_t command, uint32_t v) {
+    *add_write(command, 1) = v;
+    go(NULL, 0);
+    bus_wait();
+}
+
+static uint32_t reg_r(uint32_t fn, uint32_t a, uint32_t len) {
+    return get(command(false, fn, a, len), fn == F1 ? CYW_BUS_PAD : 0);
+}
+
+static void reg_w(uint32_t fn, uint32_t a, uint32_t v, uint32_t len) {
+    put(command(true, fn, a, len), v);
 }
 
 static uint32_t rev16(uint32_t v) {
     return (v >> 8 & 0x00ff00ff) | (v & 0x00ff00ff) << 8;
 }  // the bus wakes up with 16-bit words
 
-// The inside of the chip is seen through a 32 KB window.
-static uint32_t CYW_FAST(at)(uint32_t a) {
+// The inside of the chip is seen through a 32 KB window. Adds the transactions that move it
+static uint32_t at(uint32_t a) {
     uint32_t w = a & ~0x7fffu, d = w ^ window;
     if (d & 0xff000000)
-        reg_w(F1, 0x1000c, w >> 24, 1);
+        *add_write(command(true, F1, 0x1000c, 1), 1) = w >> 24;
     if (d & 0x00ff0000)
-        reg_w(F1, 0x1000b, w >> 16 & 0xff, 1);
+        *add_write(command(true, F1, 0x1000b, 1), 1) = w >> 16 & 0xff;
     if (d & 0x0000ff00)
-        reg_w(F1, 0x1000a, w >> 8 & 0xff, 1);
+        *add_write(command(true, F1, 0x1000a, 1), 1) = w >> 8 & 0xff;
     window = w;
     return a & 0x7fff;
 }
 
-bool CYW_FAST(cyw_bus_failed)(void) {
+bool cyw_bus_failed(void) {
     uint32_t f = reg_r(F0, 0x04, 1) & BUS_ERRORS;
     if (f)
         reg_w(F0, 0x04, f, 1);
@@ -209,57 +248,76 @@ static bool is_up;
 bool cyw_chip_reset(void) {
     if (!is_up || reg_r(F0, 0x14, 4) == 0xFEEDBEAD)
         return false;
-    uint32_t h = rev16(command(false, F0, 0x14, 4)), v;
-    transfer(&h, 1, &v, 1);
-    return rev16(v) == 0xFEEDBEAD;
+    return rev16(get(rev16(command(false, F0, 0x14, 4)), 0)) == 0xFEEDBEAD;
 }
 
 void cyw_ring(void) {}
 
-uint32_t CYW_FAST(cyw_r32)(uint32_t a) {
+uint32_t cyw_r32(uint32_t a) {
     return reg_r(F1, at(a) | 0x8000, 4);
 }
 
-uint16_t CYW_FAST(cyw_r16)(uint32_t a) {
+uint16_t cyw_r16(uint32_t a) {
     return reg_r(F1, at(a), 2);
 }
 
-void CYW_FAST(cyw_w32)(uint32_t a, uint32_t v) {
+void cyw_w32(uint32_t a, uint32_t v) {
     reg_w(F1, at(a) | 0x8000, v, 4);
 }
 
-void CYW_FAST(cyw_w16)(uint32_t a, uint16_t v) {
+void cyw_w16(uint32_t a, uint16_t v) {
     reg_w(F1, at(a), v, 2);
 }
 
-// Blocks of 64 bytes, the most the chip takes
-void CYW_FAST(cyw_bus_read)(uint32_t a, void *to, size_t len) {
+// The chip takes 64 bytes in a transaction, up to an address that is a multiple of 64. Starts as
+// many transactions as it takes and returns; the data goes straight to `to`
+static void read_start(uint32_t a, uint32_t *to, uint32_t words) {
+    for (uint32_t left = words, n; left; left -= n, a += n * 4) {
+        n = MIN(16 - (a >> 2 & 15), left);
+        add_read(command(false, F1, at(a) | 0x8000, n * 4), n, CYW_BUS_PAD);
+    }
+    go(to, words);
+}
+
+void cyw_bus_read_start(uint32_t a, void *to, size_t len) {
+    read_start(a, to, len / 4);
+}
+
+void cyw_bus_read(uint32_t a, void *to, size_t len) {
     for (uint8_t *p = to; len;) {
-        uint32_t n = MIN(64 - (a & 63), len), w = (n + 3) / 4,
-                 h = command(false, F1, at(a) | 0x8000, w * 4);
-        transfer(&h, 1, buf, PAD + w);
-        copy(p, buf + PAD, n);
+        uint32_t n;
+        if (len >= 4 && !((uintptr_t)p & 3)) {
+            n = MIN(len & ~3u, CYW_BUS_RUN);
+            read_start(a, (uint32_t *)p, n / 4);
+        } else {  // the DMA stores whole words at whole addresses
+            n = MIN(len, sizeof buf);
+            read_start(a, buf, (n + 3) / 4);
+            bus_wait();
+            memcpy(p, buf, n);
+        }
         p += n;
         a += n;
         len -= n;
     }
+    bus_wait();
 }
 
-void CYW_FAST(cyw_bus_write)(uint32_t a, const void *from, size_t len) {
+void cyw_bus_write(uint32_t a, const void *from, size_t len) {
     for (const uint8_t *p = from; len;) {
-        uint32_t n = MIN(64 - (a & 63), len);
+        uint32_t n = MIN(64 - (a & 63), len), last = 0;
         if (n >= 4)
             n &= ~3u;
         else
-            buf[1] = cyw_r32(a);  // the last 1 to 3 bytes: keep their neighbours
-        uint32_t w = (n + 3) / 4;
-        copy(buf + 1, p, n);
-        buf[0] = command(true, F1, at(a) | 0x8000, w * 4);
-        transfer(buf, 1 + w, NULL, 0);
+            last = cyw_r32(a);  // the last 1 to 3 bytes: keep their neighbours
+        uint32_t w = (n + 3) / 4, *data = add_write(command(true, F1, at(a) | 0x8000, w * 4), w);
+        data[0] = last;
+        memcpy(data, p, n);
+        go(NULL, 0);
         p += n;
         a += n;
         len -= n;
     }
+    bus_wait();
 }
 
 static void core_reset(uint32_t wrap) {
@@ -299,22 +357,19 @@ static int bring_up(void) {
     if (bus_claim())
         return CYW_E_PIO;
     int i;
-    uint32_t h = rev16(command(false, F0, 0x14, 4)), v = 0;
     for (i = 0; i < 100; i++) {
-        transfer(&h, 1, &v, 1);
-        if (rev16(v) == 0xFEEDBEAD)
+        if (rev16(get(rev16(command(false, F0, 0x14, 4)), 0)) == 0xFEEDBEAD)
             break;
         sleep_ms(1);
     }
     if (i == 100)
         return CYW_E_NO_CHIP;
-    uint32_t t[2] = {rev16(command(true, F0, 0, 4)),
-                     rev16(0x000204B3)};  // 32-bit words, big endian, high speed, response delay 4
-    transfer(t, 2, NULL, 0);
+    // 32-bit words, big endian, high speed, response delay 4
+    put(rev16(command(true, F0, 0, 4)), rev16(0x000204B3));
     if (reg_r(F0, 0x14, 4) != 0xFEEDBEAD)
         return CYW_E_NO_CHIP;
-    reg_w(F0, 0x1d, PAD * 4, 1);  // padding of F1 reads
-    cyw_bus_error();              // forget old ones
+    reg_w(F0, 0x1d, CYW_BUS_PAD, 1);  // padding of F1 reads
+    cyw_bus_error();                  // forget old ones
     reg_w(F1, 0x1000a, 0, 1);
     reg_w(F1, 0x1000b, 0, 1);
     reg_w(F1, 0x1000c, 0x18, 1);

@@ -164,6 +164,8 @@ def accessors(name, v):
         return (
             f"int {name}_pop_{v.name}({v.type} *to, uint32_t most)",
             f"int {name}_lost_{v.name}(uint32_t *count)",
+            f"int {name}_pop_start_{v.name}({v.type} *to, uint32_t most)",
+            f"int {name}_pop_finish_{v.name}(void)",
         )
     if v.elements:
         range_ = "uint32_t first, uint32_t count, "
@@ -206,7 +208,8 @@ def c_header(name, headers, wifi, calls, shared, buffers, address):
         o += [
             "",
             "// Its queues. _pop_ takes up to `most` items, the oldest first, and returns how many, or an error",
-            "// below 0. _lost_ tells how many did not fit since the start.",
+            "// below 0. _lost_ tells how many did not fit since the start. _pop_start_ and _pop_finish_: see",
+            "// cyw_pop_ready() in cyw/host.h.",
         ]
         o += [f"{s};" for v in shared if v.queue for s in accessors(name, v)]
     names = [v.name for v in shared if not v.queue] + buffers
@@ -289,12 +292,15 @@ def c_source(name, bt, wifi, image, calls, shared, address, rows):
         back = [v.name for v in args if v.kind == "out"] + (["result"] if ret != "void" else [])
         o += [f"    return e ? e : {name}_{fn}_wait({', '.join(back)});", "}"]
     for v in shared:
-        read, write = accessors(name, v)
         if v.queue:
+            read, write, start, finish = accessors(name, v)
             at = address[v.name]
             o += ["", read + " {", f"    return cyw_pop_items(&{name}, 0x{at:x}, {v.size}, {v.count}, to, most);", "}"]
             o += ["", write + " {", f"    return cyw_get_items(&{name}, 0x{at + 8:x}, 4, 1, 0, 1, count);", "}"]
+            o += ["", start + " {", f"    return cyw_pop_start(&{name}, 0x{at:x}, {v.size}, {v.count}, to, most);", "}"]
+            o += ["", finish + " {", "    return cyw_pop_finish();", "}"]
             continue
+        read, write = accessors(name, v)
         where = f"&{name}, 0x{address[v.name]:x}, {v.size}, {v.count}, "
         where += "first, count, " if v.elements else "0, 1, "
         source = "&value" if v.type in TYPES and not v.elements else "from"

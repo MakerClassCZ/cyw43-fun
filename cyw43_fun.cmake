@@ -48,14 +48,7 @@ add_library(cyw_host INTERFACE)
 target_sources(cyw_host INTERFACE ${CYW_ROOT}/host/cyw_host.c ${CYW_ROOT}/host/cyw_program.c ${CYW_ROOT}/host/cyw_log.c)
 target_include_directories(cyw_host INTERFACE ${CYW_ROOT}/include)
 target_link_libraries(cyw_host INTERFACE pico_stdlib hardware_pio hardware_dma hardware_clocks)
-# The functions that read from the chip run from RAM. Otherwise other code that uses the flash a lot, on the other core or in
-# interrupts, slows them down.
-# set(CYW_HOST_IN_RAM ON) before include().
-option(CYW_HOST_IN_RAM "Reading from the chip runs from RAM" OFF)
-if(CYW_HOST_IN_RAM)
-  target_compile_definitions(cyw_host INTERFACE CYW_HOST_IN_RAM=1)
-endif()
-pico_generate_pio_header(cyw_host ${PICO_SDK_PATH}/src/rp2_common/pico_cyw43_driver/cyw43_bus_pio_spi.pio)
+pico_generate_pio_header(cyw_host ${CYW_ROOT}/host/cyw_gspi.pio)
 
 # Programs next to the Wi-Fi firmware. Link it together with one of the pico_cyw43_arch libraries. The firmware comes from
 # your pico-sdk; tools/wifi_firmware.py puts a small loader into a copy of it in the build folder.

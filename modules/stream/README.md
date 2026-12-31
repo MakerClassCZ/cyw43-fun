@@ -45,18 +45,21 @@ The receiver leaves the old frequency up to 16 samples after the requested one a
 
 ## Speed
 
-Reading takes most of one Pico core at the default clock:
+A block arrives every 256 us. No overclocking is needed to read them:
 
-| Time to read a block (256 us) | |
-|---|---|
-| Pico W, 125 MHz | 242 us |
-| Pico W, 200 MHz | 159 us |
-| Pico 2 W, 150 MHz | 193 us |
+| | Pico W, 125 MHz | Pico 2 W, 150 MHz |
+|---|---|---|
+| `cyw_stream_pop_blocks()`, per block | 168 us | 132 us |
+| the same while the other core reads from flash all the time | 209 us | 183 us |
+| CPU time when reading in two steps | 33 us | 18 us |
 
-On a Pico W, call `set_sys_clock_khz(200000, true)` before `cyw_run()`. Do the signal processing on the other core.
+`cyw_stream_pop_blocks()` waits until the data has arrived. To use that time, read in two steps:
 
-If the other core reads a lot of data from flash, reading blocks becomes slower and blocks are lost. In a test with constant flash access, a Pico W at 125 MHz lost 37 % of the blocks and a Pico 2 W 4 %. This option keeps the functions that read from the chip in RAM; both boards then lost none:
-
-```cmake
-set(CYW_HOST_IN_RAM ON)                         # before including cyw43_fun.cmake
+```c
+int n = cyw_stream_pop_start_blocks(blocks, 2);     // returns at once
+while (n > 0 && !cyw_pop_ready())
+    draw_something();
+n = cyw_stream_pop_finish_blocks();                 // now n blocks are valid
 ```
+
+It returns 3 blocks at most. If you change the system clock, do it before `cyw_run()`.

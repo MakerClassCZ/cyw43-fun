@@ -1,0 +1,39 @@
+; SPDX-License-Identifier: MIT
+; The gSPI bus of the CYW43439 with one data pin. Runs whole transactions without the CPU, one
+; after another as long as the TX FIFO has more.
+;
+; A transaction in the TX FIFO:
+;   (bits to send - 1) << 16 | bits to read    0 to read: a write
+;   the command, for a write followed by its data
+;   for a read: the number of padding bits. The chip sends them before the data; they are not stored
+; What was read comes out of the RX FIFO, 32 bits at a time.
+;
+; Pins: side-set = clock; set = data and CS, which are next to each other; out, in = data.
+; The host adds the delays that make the bus clock, see bus_claim() in cyw_host.c.
+
+.program cyw_gspi
+.side_set 1
+
+rd:
+    out x, 32           side 0
+public pad:
+    jmp x-- pad_low     side 1      ; one rising edge more than padding bits
+public get:
+    in pins, 1          side 0      ; the chip changes the data after the falling edge
+    jmp y-- get         side 1
+    nop                 side 0      ; the clock is low before CS rises
+.wrap_target
+public idle:
+    set pins, 2         side 0      ; CS high
+    out x, 16           side 0      ; waits here for the next transaction
+    out y, 16           side 0
+    set pindirs, 3      side 0      ; data pin: output
+    set pins, 0         side 0      ; CS low
+public put:
+    out pins, 1         side 0
+    jmp x-- put         side 1
+    set pindirs, 2      side 0      ; data pin: input
+    jmp y-- rd          side 0      ; leaves bits to read - 1
+.wrap
+public pad_low:
+    jmp pad             side 0

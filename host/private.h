@@ -8,17 +8,15 @@ enum { CYW_BT_FREE, CYW_BT_PROGRAM, CYW_BT_FIRMWARE };
 
 enum { CYW_WIFI_CPU, CYW_BT_CPU };
 
-// Everything cyw_get() and _pop_ need, see CYW_HOST_IN_RAM in cyw43_fun.cmake
-#if CYW_HOST_IN_RAM
-#define CYW_FAST(name) __not_in_flash_func(name)
-#else
-#define CYW_FAST(name) name
-#endif
-
 extern uint32_t cyw_box_at[2], cyw_log_at[2];
 extern bool cyw_stopped[2];  // cyw_running[] is not cleared then, its text can still be printed
 void cyw_bus_read(uint32_t address, void *to, size_t bytes);  // address: a multiple of 4
 void cyw_bus_write(uint32_t address, const void *from, size_t bytes);
+// Starts a read and returns; `to` and bytes: multiples of 4. Every other bus function waits for
+// its end first. With cyw_wifi it reads at once.
+enum { CYW_BUS_RUN = 1600 };  // bytes at most
+void cyw_bus_read_start(uint32_t address, void *to, size_t bytes);
+bool cyw_bus_busy(void);
 void cyw_box_init(int cpu, uint32_t mhz, const cyw_program_t *program);
 int cyw_wait_state(int cpu, uint32_t want);
 void cyw_ring(void);  // wakes a program or the loader that sleeps next to the firmware

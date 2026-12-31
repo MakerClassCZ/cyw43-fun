@@ -64,10 +64,21 @@ void cyw_set_timeout(const cyw_program_t *program, uint32_t ms);
 bool cyw_ready(const cyw_program_t *program);
 int cyw_wait(const cyw_program_t *program, uint32_t ms);
 
+// Reading a queue while doing something else. _pop_ of a queue is _pop_start_ and _pop_finish_:
+//     int n = chip_pop_start_blocks(blocks, 2);  // returns at once; negative on error
+//     while (n > 0 && !cyw_pop_ready()) work();  // the items are on their way into blocks[]
+//     n = chip_pop_finish_blocks();              // waits if needed; now n items are valid
+// One queue at a time. Other functions of the library may be called in between; they wait for the
+// read to end. With cyw_host, do not measure the supply voltage on pin 29 before cyw_pop_ready().
+bool cyw_pop_ready(void);
+
 // ---- Power, only with cyw_host ------------------------------------------------------------------
 
 // cyw_up() power-cycles the chip in 0.08 s, which also recovers it from a hang. It is not needed
 // before the first cyw_run(), which powers the chip up. cyw_down() powers the chip off.
+//
+// The bus clock is the system clock of the Pico divided by a whole number, 50 MHz at most. It is set
+// here, so call set_sys_clock_khz() before.
 int cyw_up(void);
 void cyw_down(void);
 

@@ -70,6 +70,10 @@ int cyw_put_items(const cyw_program_t *program, uint32_t at, uint32_t size, uint
 // CYW_QUEUE() queues: returns the number of items read, or an error
 int cyw_pop_items(const cyw_program_t *program, uint32_t at, uint32_t size, uint32_t length, void *to,
                   uint32_t most);
+// The same in two steps, see cyw_pop_ready() in host.h. One queue at a time
+int cyw_pop_start(const cyw_program_t *program, uint32_t at, uint32_t size, uint32_t length, void *to,
+                  uint32_t most);
+int cyw_pop_finish(void);
 
 static inline uint32_t cyw_float_bits(float f) {
     uint32_t bits;

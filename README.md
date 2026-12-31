@@ -26,7 +26,7 @@ What you can do with it:
 Limits:
 
 - A program running alongside the Wi-Fi firmware cannot use Bluetooth or the radio directly.
-- The Wi-Fi CPU is slower than the Pico: one RP2040 core at 200 MHz is about 1.5 times faster. The bus between them carries 2 to 3 MB/s, so offloading suits work with small inputs and results.
+- The Wi-Fi CPU is slower than the Pico: one RP2040 core at 200 MHz is about 1.5 times faster. The bus between them carries about 4 MB/s, so offloading suits work with small inputs and results.
 
 **Experimental and unofficial.** Not made or supported by Infineon or Raspberry Pi. Much of the chip documentation here comes from measurement and reverse engineering, and the API may still change. Tested on a Pico W module (PicoPad) and a Pico 2 W with pico-sdk 2.3.1 and Wi-Fi firmware 7.95.49.
 

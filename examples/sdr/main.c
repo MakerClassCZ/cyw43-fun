@@ -6,7 +6,9 @@
 #include "stream.h"
 
 int main(void) {
-    set_sys_clock_khz(200000, true);
+#if PICO_RP2040
+    set_sys_clock_khz(200000, true);  // for the filter in stream.c
+#endif
     stdio_init_all();
     stdio_set_translate_crlf(&stdio_usb, false);
     cyw_check(cyw_wifi_set_mhz(160));
