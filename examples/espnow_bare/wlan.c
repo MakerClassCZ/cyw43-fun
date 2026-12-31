@@ -10,6 +10,7 @@
 #include "cyw_radio.h"
 #include "frame.h"
 #include "rom.h"
+#include "wifi_mac.h"
 
 enum {
     BUFFER = 0x100,  // in the shared memory, in 16-bit words
@@ -38,18 +39,8 @@ static uint32_t crc(uint32_t c, const uint8_t *p, uint32_t bytes) {
 
 // w: the PLCP header and the frame without its checksum. From now on only MAC_TX_CONTROL is missing
 static void load(uint32_t at, const uint32_t *w, uint32_t bytes, bool ofdm) {
-    // not cyw_radio_play_load(): that ends a capture, and with it the way to the transmitter
-    for (uint32_t i = 0; i < bytes; i += 4) {
-        REG32(MAC_SAMPLE_ADDR) = at + i;
-        REG32(MAC_SAMPLE_DATA) = *w++;
-    }
-    REG16(MAC_TX_CONTROL) = 0;
-    REG16(MAC_TX_MOVE) = 0;
-    REG16(MAC_TX_RATE) = ofdm ? 0x41 : 0x40;
-    REG16(MAC_TX_OFDM) = 2;  // 6 Mb/s
-    REG16(MAC_TX_FROM) = at / 4;
-    REG16(MAC_TX_BYTES) = bytes;
-    REG16(MAC_TX_MOVE) = 0x826;
+    mac_put(at, w, bytes);
+    mac_ready(at, bytes, ofdm, 2);  // 6 Mb/s
 }
 
 static void header(uint8_t *p, uint32_t bytes) {  // PLCP of 1 Mb/s, the MAC adds its checksum
@@ -57,15 +48,8 @@ static void header(uint8_t *p, uint32_t bytes) {  // PLCP of 1 Mb/s, the MAC add
 }
 
 static bool on_air(uint32_t us) {  // false = it did not get there in this time
-    uint32_t t = cyw_time_us();
-    while (!(REG16(MAC_TX_STATUS) & MAC_TX_STATUS_ON_AIR_M))
-        if (cyw_time_us() - t > us) {
-            REG16(MAC_TX_CONTROL) = 0;
-            if (!(REG16(MAC_TX_STATUS) & MAC_TX_STATUS_ON_AIR_M))
-                return false;
-        }
-    while (REG16(MAC_TX_STATUS) & MAC_TX_STATUS_ON_AIR_M && cyw_time_us() - t < us + 10000) {
-    }
+    if (!mac_on_air(us, us + 10000))
+        return false;
     count.sent++;
     return true;
 }
@@ -142,25 +126,14 @@ static bool ccm(int k, uint8_t *f, uint32_t n, bool encrypt) {
 
 // ---- receiver ----------------------------------------------------------------------------------
 
-static void drop(void) {  // makes room for the next one
-    REG16(MAC_RX_QUEUE) = 0x14;
-    for (int i = 0; i < 200 && REG16(MAC_RX_QUEUE) & 4; i++) {
-    }
-}
-
 static bool wants_answer(const uint8_t *f) {
     return !memcmp(f + 4, me, 6) && (f[0] & 0x0c) != 4;  // for us, and no control frame
-}
-
-// p: the PLCP header. Its first byte is not enough: 12 Mb/s with some lengths looks like 1 Mb/s
-static bool is_ofdm(const uint8_t *p) {
-    return !(p[2] >> 2 | p[3] | p[4] | p[5]);  // the others have their time and a checksum there
 }
 
 static void load_ack(const uint8_t *in) {
     static uint32_t w[4];
     uint8_t *p = (uint8_t *)w;
-    bool ofdm = is_ofdm(in + 2);
+    bool ofdm = mac_is_ofdm(in + 2);
     memset(w, 0, sizeof w);
     if (ofdm) {
         uint32_t v = 0xb | 14 << 5;  // 6 Mb/s, 14 bytes with the checksum
@@ -195,7 +168,7 @@ static int hear(void) {
             more = REG16(MAC_RX_STATUS) & SIGNAL && cyw_time_us() - t < 25000;
         bytes = REG16(MAC_RX_BYTES) + 2;
         if (!more && (bytes < HEAD + 14 || bytes > ROOM)) {
-            drop();
+            mac_drop();
             return HEARD;
         }
         if (i == (HEAD + 16) / 4 && !loaded && wants_answer(f)) {
@@ -215,7 +188,7 @@ static int hear(void) {
     bool good = c == 0xdebb20e3;  // what is left when the checksum is included and right
     if (good && loaded)
         REG16(MAC_TX_CONTROL) = ANSWER;
-    drop();
+    mac_drop();
     if (!good) {
         count.bad++;
         return HEARD;
@@ -264,7 +237,7 @@ static int hear(void) {
 
 CYW_CALL(int, tune, uint32_t channel) {  // 1 to 13
     int e = cyw_radio_tune(2407 + 5 * channel);
-    drop();
+    mac_drop();
     return e < 0 ? e : CYW_OK;
 }
 
@@ -279,13 +252,9 @@ CYW_CALL(int, start, const uint8_t address[6], uint32_t channel, int dbm) {
             v = v >> 1 ^ (v & 1 ? 0xedb88320u : 0);
         crcs[i] = v;
     }
-    REG32(MAC_CONTROL) = 0x04000400 | MAC_CONTROL_SHARED_M;
-    REG16(MAC_RX_EXPECT) = 0;
+    mac_setup();
     REG16(MAC_CRYPTO) = 0x100;  // nothing is encrypted; without this nothing is sent
-    REG16(MAC_TX_AUX) = 0xc0;
-    REG16(MAC_IFS_CONTROL) = 0x0f07;
-    REG16(MAC_EIFS) = 42 * 8;  // 50 us between frames
-    REG16(MAC_BACKOFF_CONTROL) = MAC_BACKOFF_CONTROL_ON_M;
+    mac_timing();
     cyw_radio_power(dbm);
     e = tune(channel);
     runs = !e;
@@ -311,17 +280,10 @@ CYW_CALL(void, block, const uint8_t key[16], const uint8_t from[16], uint8_t to[
     CYW_ROM(ROM_AES_ENCRYPT, (uint32_t)schedule, rounds, (uint32_t)from, (uint32_t)to);
 }
 
-// A random number of free slots to wait, so that two devices do not start at once. It is drawn after
-// a frame of ours and counts while the next one is prepared, or when the channel was busy. The range
-// doubles with each try
-static void backoff(uint32_t k) {
-    REG16(MAC_BACKOFF) = cyw_cycles() >> 3 & ((16u << (k < 6 ? k - 1 : 5)) - 1);
-}
-
 static int listen(void) {
     int what = hear();
     if (what != NOTHING && !REG16(MAC_BACKOFF))
-        backoff(1);  // the answer to that frame may follow
+        mac_backoff(1);  // the answer to that frame may follow
     return what;
 }
 
@@ -358,21 +320,21 @@ CYW_CALL(int, send, const uint8_t f[WLAN_MOST], uint32_t bytes, uint32_t tries) 
             REG16(MAC_TX_CONTROL) = ANSWER | MAC_TX_CONTROL_LISTEN_M;
             out = on_air(20);
             if (!out)
-                backoff(k);
+                mac_backoff(k);
         } while (!out && cyw_time_us() - t < 50000);
         if (!out)
             continue;
         if (f[4] & 1) {
-            backoff(1);
+            mac_backoff(1);
             return k;
         }
         t = cyw_time_us();
         while (cyw_time_us() - t < 250)  // it begins 10 us later, and is seen after 144 more
             if (listen() == ACK) {
-                backoff(1);
+                mac_backoff(1);
                 return k;
             }
-        backoff(k + 1);
+        mac_backoff(k + 1);
     }
     return 0;
 }

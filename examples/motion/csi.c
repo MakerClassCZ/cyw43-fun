@@ -7,6 +7,7 @@
 #include <string.h>
 #include "cyw_radio.h"
 #include "csi_types.h"
+#include "wifi_mac.h"
 
 enum {
     RTS = 16,            // bytes without the checksum
@@ -36,37 +37,9 @@ static uint32_t period, next;
 
 // ---- question ----------------------------------------------------------------------------------
 
-static void drop(void) {  // what the MAC received
-    REG16(MAC_RX_QUEUE) = 0x14;
-    for (int i = 0; i < 200 && REG16(MAC_RX_QUEUE) & 4; i++) {
-    }
-}
-
 static void load(void) {
-    for (uint32_t i = 0; i < sizeof rts; i += 4) {
-        REG32(MAC_SAMPLE_ADDR) = RTS_AT + i;
-        REG32(MAC_SAMPLE_DATA) = rts[i / 4];
-    }
-    REG16(MAC_TX_CONTROL) = 0;
-    REG16(MAC_TX_MOVE) = 0;
-    REG16(MAC_TX_RATE) = 0x41;  // OFDM
-    REG16(MAC_TX_OFDM) = 2;     // 6 Mb/s
-    REG16(MAC_TX_FROM) = RTS_AT / 4;
-    REG16(MAC_TX_BYTES) = 6 + RTS;
-    REG16(MAC_TX_MOVE) = 0x826;
-}
-
-static bool on_air(void) {  // false = the channel is busy
-    uint32_t t = cyw_time_us();
-    while (!(REG16(MAC_TX_STATUS) & MAC_TX_STATUS_ON_AIR_M))
-        if (cyw_time_us() - t > 20) {
-            REG16(MAC_TX_CONTROL) = 0;
-            if (!(REG16(MAC_TX_STATUS) & MAC_TX_STATUS_ON_AIR_M))
-                return false;
-        }
-    while (REG16(MAC_TX_STATUS) & MAC_TX_STATUS_ON_AIR_M && cyw_time_us() - t < 1000) {
-    }
-    return true;
+    mac_put(RTS_AT, rts, sizeof rts);
+    mac_ready(RTS_AT, 6 + RTS, true, 2);  // OFDM, 6 Mb/s
 }
 
 static bool send(void) {
@@ -74,11 +47,11 @@ static bool send(void) {
     do {
         while (REG16(MAC_BACKOFF) && cyw_time_us() - t < 5000) {
         }
-        drop();
+        mac_drop();
         load();
         REG16(MAC_TX_CONTROL) =
             MAC_TX_CONTROL_START_M | MAC_TX_CONTROL_CHECKSUM_M | MAC_TX_CONTROL_LISTEN_M;
-        if (on_air())
+        if (mac_on_air(20, 1000))  // else the channel is busy
             return true;
         REG16(MAC_BACKOFF) = cyw_cycles() >> 3 & 15;  // free slots to wait
     } while (cyw_time_us() - t < 5000);
@@ -228,17 +201,13 @@ CYW_CALL(int, start, const csi_setup_t *s) {
     int e = cyw_radio_start();
     if (e)
         return e;
-    REG32(MAC_CONTROL) = 0x04000400 | MAC_CONTROL_SHARED_M;
-    REG16(MAC_RX_EXPECT) = 0;
+    mac_setup();
     REG16(MAC_CRYPTO) = 0x100;  // nothing is encrypted; without this nothing is sent
-    REG16(MAC_TX_AUX) = 0xc0;
-    REG16(MAC_IFS_CONTROL) = 0x0f07;
-    REG16(MAC_EIFS) = 42 * 8;  // 50 us between frames
-    REG16(MAC_BACKOFF_CONTROL) = MAC_BACKOFF_CONTROL_ON_M;
+    mac_timing();
     cyw_radio_power(s->dbm);
     if ((e = cyw_radio_tune(2407 + 5 * s->channel)) < 0)
         return e;
-    drop();
+    mac_drop();
     cyw_radio_gain(s->gain);
 
     uint8_t *f = (uint8_t *)rts + 6;  // behind the PLCP header
