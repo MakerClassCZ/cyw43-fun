@@ -43,6 +43,8 @@ while (true) {
 
 The receiver leaves the old frequency up to 16 samples after the requested one and receives on the new one at most 60 samples after it. The samples in between are set to zero and counted in `silent`. Request the change at least 2 ms ahead. Tested with 500 changes per second.
 
+For an immediate change, pass the sample number of the latest block you received. The call returns the tuning result. For a future change, check `health.error` afterwards. A failed change stops the stream.
+
 ## Speed
 
 A block arrives every 256 us. No overclocking is needed to read them:
@@ -59,7 +61,8 @@ A block arrives every 256 us. No overclocking is needed to read them:
 int n = cyw_stream_pop_start_blocks(blocks, 2);     // returns at once
 while (n > 0 && !cyw_pop_ready())
     draw_something();
-n = cyw_stream_pop_finish_blocks();                 // now n blocks are valid
+if (n > 0)
+    n = cyw_stream_pop_finish_blocks();             // now n blocks are valid
 ```
 
 It returns 3 blocks at most. If you change the system clock, do it before `cyw_run()`.

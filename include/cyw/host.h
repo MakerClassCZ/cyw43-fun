@@ -67,9 +67,10 @@ int cyw_wait(const cyw_program_t *program, uint32_t ms);
 // Reading a queue while doing something else. _pop_ of a queue is _pop_start_ and _pop_finish_:
 //     int n = chip_pop_start_blocks(blocks, 2);  // returns at once; negative on error
 //     while (n > 0 && !cyw_pop_ready()) work();  // the items are on their way into blocks[]
-//     n = chip_pop_finish_blocks();              // waits if needed; now n items are valid
-// One queue at a time. Other functions of the library may be called in between; they wait for the
-// read to end. With cyw_host, do not measure the supply voltage on pin 29 before cyw_pop_ready().
+//     if (n > 0) n = chip_pop_finish_blocks();   // waits if needed; now n items are valid
+// One queue at a time. Other pops return CYW_E_BUSY until finish. Stopping or replacing the
+// program cancels the read and finish returns 0. Other bus accesses wait for the read to end.
+// With cyw_host, do not measure the supply voltage on pin 29 before cyw_pop_ready().
 bool cyw_pop_ready(void);
 
 // ---- Power, only with cyw_host ------------------------------------------------------------------

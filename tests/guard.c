@@ -1,5 +1,5 @@
-// Test builds only (cmake -DCYW_GUARD=1): after a crash or a hang of 8 s the board restarts into
-// its USB bootloader-friendly idle and says where it was.
+// Test builds only (cmake -DCYW_GUARD=1): after a crash or 4 s without timer interrupts the board
+// restarts into its USB bootloader-friendly idle. A stuck main loop alone does not reset it.
 #include <stdio.h>
 #include "pico/stdlib.h"
 #include "pico/bootrom.h"

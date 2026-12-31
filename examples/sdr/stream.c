@@ -162,6 +162,10 @@ static int listen(uint32_t hz, uint32_t gain) {
             sdr_hz = hz;
             return CYW_OK;
         }
+        if (e || result == CYW_E_TUNE) {
+            on = false;
+            return e ? e : result;
+        }
     }
     sdr_hz = start_hz = hz;
     sdr_gain = was_gain = gain;

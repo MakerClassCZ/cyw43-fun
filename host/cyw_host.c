@@ -36,7 +36,9 @@ enum { F0, F1 };  // bus functions: the bus itself, the inside of the chip
 
 enum { BUS_ERRORS = 0x99 };  // data not ready, command, data, write too fast; writing 1 clears them
 
-enum { JOBS = 100 };  // words; enough for CYW_BUS_RUN bytes with three changes of the window
+enum { JOBS = 100 };
+// Three words per read, including a partial first block, and up to two complete window changes.
+_Static_assert(JOBS >= 3 * ((CYW_BUS_RUN + 63) / 64 + 1) + 2 * 9, "job buffer too small");
 
 static PIO pio;
 static uint sm, off;
@@ -333,6 +335,7 @@ static void core_start(uint32_t wrap) {
 }
 
 void cyw_down(void) {
+    cyw_cancel_pop();
     bus_free();
     gpio_init(CYW_PIN_ON);  // leaves the output low
     gpio_set_dir(CYW_PIN_ON, true);
@@ -441,6 +444,7 @@ uint32_t cyw_chip_id(void) {
 }
 
 void cyw_halt(void) {
+    cyw_cancel_pop();
     cyw_w32(PMU_WATCHDOG, 0);  // else it would end the next program
     core_reset(CM3_WRAP);
     cyw_stopped[CYW_WIFI_CPU] = true;

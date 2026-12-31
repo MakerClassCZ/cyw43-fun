@@ -55,6 +55,12 @@ def bus(c):
     print("     memory to the PC %.0f KB/s" % (64 / (time.time() - t)))
     b = c.bench()
     ok("384 KB both ways", b["errors"] == 0, b)
+    c.down()
+    try:
+        c.call(1)
+        ok("call while off", False)
+    except CywError as e:
+        ok("call while off", str(e) == ERR[2], e)
 
 
 def run(c):
@@ -87,6 +93,8 @@ def radio(c):
     c.radio()
     ok("the AES of the ROM keeps its numbers", c.r32(0x3C0) == 0x08070A)
     ok("radio start", True, "%.1f ms" % ((time.time() - t) * 1000))
+    ok("zero frequency refused", not tunes(c, 0))
+    ok("invalid sample counts", c.power(0) == 0 and c.power(65536) == 0)
     e = [f for f in range(2390, 2501, 5) if c.tune(f) < 0]
     ok("tune 2390 to 2500", not e, e)
     e = [f for f in range(2310, 2861, 2) if not tunes(c, f)]

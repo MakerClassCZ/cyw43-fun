@@ -164,6 +164,8 @@ int cyw_radio_tune(uint32_t mhz) {
 }
 
 int cyw_radio_tune_hz(uint32_t hz) {
+    if (!hz)
+        return CYW_E_TUNE;
     // radio register of each column of the table, from column 2 on
     static const uint8_t col[31] = {0x62, 0x53, 0x54, 0x57, 0x58, 0x64, 0x51, 0x5c,
                                     0x5d, 0x5a, 0x5b, 0x63, 0x56, 0x59, 0x61, 0x55,
@@ -348,6 +350,8 @@ void cyw_radio_gain_auto(void) {
 }
 
 uint32_t cyw_radio_level(uint32_t count) {
+    if (!count || count > 65535)
+        return 0;
     // Without the forced clock the measurement only advances during register accesses
     uint32_t clock = REG32(MAC_WRAP + AI_IOCTRL);
     REG32(MAC_WRAP + AI_IOCTRL) = clock | AI_IOCTRL_FORCE_M;

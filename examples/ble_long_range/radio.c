@@ -389,7 +389,7 @@ static int go_back(int i, int q) {  // to the primary channel, with its zero of 
 }
 
 CYW_CALL(int, send, uint32_t channel, uint32_t s, uint32_t length, const uint8_t pdu[LR_MAX]) {
-    if (channel > 39 || length < 2 || length > LR_MAX)
+    if (channel > 39 || length < 2 || length > LR_MAX || (s != 2 && s != 8))
         return CYW_E_RANGE;
     int i = gfsk_dc_i, q = gfsk_dc_q, e = gfsk_tune(mhz_of(channel));
     make(long_bits, pdu, length, channel, s);
@@ -405,7 +405,7 @@ CYW_CALL(int, advertise, const lr_advertisement_t *a) {
 
     static uint8_t id;
     const uint32_t channel = a->channel, s = a->s, length = a->length;
-    if (a->channel > 36 || a->length > LR_DATA)
+    if (channel > 36 || length > LR_DATA || (s != 2 && s != 8))
         return CYW_E_RANGE;
     const int i = gfsk_dc_i, q = gfsk_dc_q;
     id++;

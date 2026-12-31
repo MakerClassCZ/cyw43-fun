@@ -282,12 +282,13 @@ void cyw_timer(uint32_t us, void (*handler)(void)) {
     if (!us)
         return;
     timer_handler = handler;
-    timer_left = timer_parts = us / 100000 + 1;  // it has only 24 bits
+    uint32_t cycles = us * (uint64_t)CYW_CYCLES_5US / 5;
+    timer_left = timer_parts = 1 + ((cycles - 1) >> 24);  // SysTick has a 24-bit reload
     uint32_t was = cyw_lock();
     SCB_SHPR3 |= 0xffu << 24;           // the last in line
     vectors[15] = VECTOR timer_irq;
     cyw_unlock(was);
-    SYST_LOAD = us * (uint64_t)CYW_CYCLES_5US / 5 / timer_parts - 1;
+    SYST_LOAD = cycles / timer_parts - 1;
     SYST_VALUE = 0;
     SYST_CTRL = 7;  // CPU clock, interrupt, on
     __asm volatile("cpsie i");

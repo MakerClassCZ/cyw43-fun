@@ -9,6 +9,7 @@
 #define P(x) wcalls##x
 #else
 #include "calls_own.h"
+#include "check_bt.h"
 #define P(x) calls_own##x
 #endif
 
@@ -123,6 +124,26 @@ int api_test(void) {
     int k = P(_pop_jobs)(some, 8);
     ok("queue is full, goes round", !e && n == 4 && lost == 2 && k == 5 && some[0].sum == 102 && some[4].sum == 203, k);
     ok("queue is empty", P(_pop_jobs)(some, 8) == 0 && P(_pop_jobs)(some, 0) == 0, 0);
+    // The queue is empty at slot 1 of 6. Move to slot 5 so the next batch wraps.
+    e = P(_make)(300, 4, &n);
+    ok("advance queue", !e && n == 4 && P(_pop_jobs)(some, 4) == 4, e);
+    e = P(_make)(400, 3, &n);
+    k = P(_pop_start_jobs)(some, 8);
+    ok("up to the end of the ring", !e && k == 1, k);
+    ok("no overlapping pops", P(_pop_start_jobs)(some, 1) == CYW_E_BUSY &&
+       P(_pop_jobs)(some, 1) == CYW_E_BUSY, 0);
+#ifndef API_WIFI
+    ok("start the other CPU during a pop", !cyw_run(&check_bt), 0);
+#endif
+    k = P(_pop_finish_jobs)();
+    ok("finish after another bus access", k == 1 && some[0].sum == 400 && cyw_pop_ready(), k);
+    k = P(_pop_start_jobs)(some, 8);
+    t = time_us_32();
+    while (!cyw_pop_ready() && time_us_32() - t < 100000) {
+    }
+    ok("rest after wrap", k == 2 && cyw_pop_ready() && P(_pop_finish_jobs)() == 2 &&
+       some[0].sum == 401 && some[1].sum == 402 && !P(_pop_finish_jobs)(), k);
+    ok("empty asynchronous pop", !P(_pop_start_jobs)(some, 8), 0);
     P(_start_ticks)(500);
     uint8_t part[64], next = 0;
     int items = 0;
@@ -163,7 +184,14 @@ int api_test(void) {
     cyw_print_log();
     e = cyw_run(p);
     ok("starts again, with fresh variables", !e && !P(_read_count)(&n) && n == 5, n);
+    e = P(_make)(500, 1, &n);
+    ok("pop before stop", !e && P(_pop_start_jobs)(some, 1) == 1, e);
     ok("stop", !cyw_stop(p) && !cyw_stop(p) && P(_slow)(1, &n) == CYW_E_NOT_RUNNING, 0);
+    ok("stop cancels the pop", !P(_pop_finish_jobs)(), 0);
+    e = cyw_run(p);
+    ok("pop before restart", !e && !P(_make)(600, 1, &n) && P(_pop_start_jobs)(some, 1) == 1, e);
+    e = cyw_run(p);
+    ok("restart cancels the pop", !e && !P(_pop_finish_jobs)() && !P(_pop_jobs)(some, 1), e);
     for (int i = 0; i < 3; i++) {
         e = cyw_run(p);
         ok("run", !e, e);

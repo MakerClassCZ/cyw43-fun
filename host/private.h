@@ -4,7 +4,7 @@
 #include "pico/platform.h"
 #include "cyw/program.h"
 
-enum { CYW_BT_FREE, CYW_BT_PROGRAM, CYW_BT_FIRMWARE };
+enum { CYW_BT_FREE, CYW_BT_PROGRAM, CYW_BT_STARTING, CYW_BT_FIRMWARE };
 
 enum { CYW_WIFI_CPU, CYW_BT_CPU };
 
@@ -19,6 +19,8 @@ void cyw_bus_read_start(uint32_t address, void *to, size_t bytes);
 bool cyw_bus_busy(void);
 void cyw_box_init(int cpu, uint32_t mhz, const cyw_program_t *program);
 int cyw_wait_state(int cpu, uint32_t want);
+void cyw_cancel_pop(void);  // only the Wi-Fi CPU can own queues
+void cyw_bt_air_reset(void);
 void cyw_ring(void);  // wakes a program or the loader that sleeps next to the firmware
 // Failed accesses. The chip keeps a flag; library functions look at it when they begin and end.
 bool cyw_bus_failed(void);  // since the last call of it

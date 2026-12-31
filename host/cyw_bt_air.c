@@ -23,12 +23,17 @@ static uint32_t mode, at, sent;  // mode: 0 or the test that runs
 static uint8_t number, last[252], old[252];
 static bool number_set, whiten, adv;  // adv: listens to advertisements
 static int index_now;                 // channel index of the whitening, -1 = off
-static uint8_t adv_last[37], adv_last_n;
+static uint8_t adv_last[37], adv_last_n, adv_last_head;
 static int last_n, old_n;  // bytes in last[] and old[], -1 = none
 
 // The baseband page answers late now and then (7 to 15 % of the reads here): the bus reports it and
 // the next read is good. Reads of BT_LE_HEARD did not fail in 150000.
 static bool lost;  // the bus did not answer at all
+
+void cyw_bt_air_reset(void) {
+    mode = adv_last_n = 0;
+    lost = false;
+}
 
 static uint32_t r(uint32_t reg) {
     for (int i = 0; i < 16; i++) {
@@ -44,8 +49,9 @@ static void w(uint32_t reg, uint32_t v) {
     for (int i = 0; i < 8 && !lost; i++) {
         cyw_w32(CYW_BT_WINDOW + reg, v);
         if (r(reg) == v)
-            break;
+            return;
     }
+    lost = true;
 }
 
 static int result(int e) {
@@ -75,6 +81,8 @@ static int command(uint16_t op, const uint8_t *arg, uint8_t n) {
 static int start(uint32_t want, uint32_t mhz) {
     if (mhz < 2402 || mhz > 2480 || mhz & 1)
         return CYW_E_RANGE;
+    if (cyw_bt_owner != CYW_BT_FIRMWARE)
+        return CYW_E_NO_START;
     if (mode == want && at == mhz)
         return CYW_OK;
     int e = cyw_bt_air_stop();
@@ -91,7 +99,7 @@ static int start(uint32_t want, uint32_t mhz) {
     sleep_us(200);
     w(BT_LE_ACCESS_ADDRESS, 0);  // nothing goes out or comes in until the caller has set the rest
     mode = want;
-    at = mhz;
+    at = lost ? 0 : mhz;  // on failure, end the test and try again next time
     sent = 37;
     index_now = -1;  // the test command cleared it
     return result(CYW_OK);
@@ -111,7 +119,8 @@ static int test(uint32_t want, uint32_t mhz, int index) {
         uint32_t v = r(BT_LE_CONTROL);
         if (!lost)
             w(BT_LE_CONTROL, index < 0 ? v & ~both : v | both);
-        index_now = index;
+        if (!lost)
+            index_now = index;
     }
     return result(CYW_OK);
 }
@@ -192,7 +201,7 @@ int cyw_bt_air_listen(uint32_t mhz, uint32_t address) {
 }
 
 int cyw_bt_air_recv(void *data, size_t size) {
-    if (mode != TEST_LISTEN || adv)
+    if (cyw_bt_owner != CYW_BT_FIRMWARE || mode != TEST_LISTEN || adv)
         return CYW_E_NOT_STARTED;
     uint8_t p[252];
     int n = heard(p);
@@ -280,7 +289,7 @@ static int adv_length(const uint8_t *p, uint8_t *head) {
 }
 
 int cyw_bt_adv_recv(struct cyw_bt_adv *a) {
-    if (mode != TEST_LISTEN || !adv)
+    if (cyw_bt_owner != CYW_BT_FIRMWARE || mode != TEST_LISTEN || !adv)
         return CYW_E_NOT_STARTED;
     uint32_t b[11];
     uint8_t *p = (uint8_t *)b, head = 0;
@@ -288,13 +297,12 @@ int cyw_bt_adv_recv(struct cyw_bt_adv *a) {
         b[i] = cyw_r32(CYW_BT_WINDOW + BT_LE_HEARD + 4 * i);
     if (result(CYW_OK))
         return CYW_E_BUS;
-    if (adv_last_n && !memcmp(p, adv_last, adv_last_n))
-        return CYW_E_TIMEOUT;
     int n = adv_length(p, &head);
-    if (!n)
+    if (!n || (n == adv_last_n && head == adv_last_head && !memcmp(p, adv_last, n)))
         return CYW_E_TIMEOUT;
     memcpy(adv_last, p, n);
     adv_last_n = n;
+    adv_last_head = head;
     a->kind = head & 15;
     a->random = head >> 6 & 1;
     for (int i = 0; i < 6; i++)

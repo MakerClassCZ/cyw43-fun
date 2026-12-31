@@ -425,6 +425,8 @@ To build the examples, set `PICO_SDK_PATH` and run `cmake -S examples -B build -
 | `docs/psm.md` | PSM and its assembler, `tools/psm.py` |
 | `regs/` | register tables; `tools/gen_regs.py` generates the headers and the document |
 | `template/` | project template for `new_project.py` |
+| `tests/offline.py` | generator, Python API and host tests with a simulated bus, using GCC and arm-none-eabi-gcc |
+| `tests/emulate.py` | optional chip tests with Unicorn 2 after building examples with `-DCYW_GUARD=1` |
 | `tests/board.py` | board test through the monitor, about a minute |
 | `tests/air.py` | radio test with two boards running the monitor |
 | `tests/psm.py` | tests of the assembler and, with a board running the monitor, the PSM |

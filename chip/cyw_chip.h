@@ -121,9 +121,18 @@ bool cyw_every_ms(uint32_t *timer, uint32_t ms);
 #define CYW_CYCLES_5US (CYW_BOX->mhz * 5)
 #endif
 static inline void cyw_wait_us(uint32_t us) {
-    uint32_t start = cyw_cycles(), cycles = us * CYW_CYCLES_5US / 5;
-    while (cyw_cycles() - start < cycles) {
-    }
+    // Keep each interval within one turn of the counter even at 192 MHz.
+    do {
+        uint32_t start = cyw_cycles(), part = us > 20000000 ? 20000000 : us;
+#ifdef CYW_WIFI
+        uint32_t cycles = part * 81 + part * 3 / 5;  // 81.6 MHz
+#else
+        uint32_t cycles = part * CYW_BOX->mhz;
+#endif
+        while (cyw_cycles() - start < cycles) {
+        }
+        us -= part;
+    } while (us);
 }
 
 static inline void cyw_wait_ms(uint32_t ms) {

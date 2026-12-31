@@ -98,6 +98,8 @@ int main(void) {
             while (n-- > 0)
                 in();
             out4(CYW_E_NO_CHIP);
+            if (c == 'c')
+                out4(0);  // calls always return a word, even on error
         } else if (c == 'R') {
             uint32_t a = in4();
             uint32_t v = in() == 2 ? cyw_r16(a) : cyw_r32(a);

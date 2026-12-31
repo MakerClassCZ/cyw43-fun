@@ -197,24 +197,15 @@ static int get_memory(uint32_t *to, uint32_t bytes) {
     return *to ? CYW_OK : CYW_E_TOO_BIG;
 }
 
-static void give_back(uint32_t a) {
-    if (!a)
-        return;
-    ask(FW_FREE, a);
-    answer(NULL, 1000);
-}
-
 // The largest free block; also adds up all of them
-static uint32_t largest(uint32_t *start, uint32_t *all) {
+static uint32_t largest(uint32_t *all) {
     uint32_t best = 0, sum = 0, a = cyw_r32(FW_FREE_LIST);
     for (int i = 0; a && a < CYW_RAM_BYTES && i < 100; i++) {
         uint32_t b[2];
         cyw_read(a, b, 8);
         sum += b[0];
-        if (b[0] > best) {
+        if (b[0] > best)
             best = b[0];
-            *start = a;
-        }
         a = b[1];
     }
     *all = sum;
@@ -222,8 +213,8 @@ static uint32_t largest(uint32_t *start, uint32_t *all) {
 }
 
 static int place(const cyw_program_t *p) {
-    uint32_t start, all, bytes = p->total + ALIGN;
-    if (largest(&start, &all) < bytes || all < bytes + KEEP_FREE)
+    uint32_t all, bytes = p->total + ALIGN;
+    if (largest(&all) < bytes || all < bytes + KEEP_FREE)
         return CYW_E_TOO_BIG;
     int e = get_memory(&block, bytes);
     cyw_wifi_base = (block + ALIGN - 1) & ~(ALIGN - 1);
@@ -247,10 +238,10 @@ static bool load(const cyw_program_t *p) {
 }
 
 uint32_t cyw_wifi_free(void) {
-    uint32_t start, all;
+    uint32_t all;
     if (!chip_on())
         return 0;
-    largest(&start, &all);
+    largest(&all);
     return all;
 }
 
@@ -262,9 +253,15 @@ static int stop(void) {
             return CYW_E_TIMEOUT;  // it hangs, so its memory stays in use
         running = false;
     }
-    give_back(block);
-    block = cyw_wifi_base = 0;
+    cyw_cancel_pop();
     cyw_running[CYW_WIFI_CPU] = NULL;
+    cyw_wifi_base = 0;
+    if (block) {
+        ask(FW_FREE, block);
+        block = 0;  // never free the same block twice, even if the answer is late
+        if (!answer(NULL, 1000))
+            return CYW_E_TIMEOUT;
+    }
     return CYW_OK;
 }
 

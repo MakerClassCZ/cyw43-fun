@@ -37,7 +37,6 @@ void cyw_box_init(int cpu, uint32_t mhz, const cyw_program_t *p) {
     cyw_box_t b = {.mhz = mhz};
     cyw_write(cyw_box_at[cpu], &b, sizeof b);
     memset(&calls[cpu], 0, sizeof calls[cpu]);
-    pop.n = 0;
     cyw_log_reset(cpu);
     cyw_running[cpu] = p;
     cyw_stopped[cpu] = false;
@@ -160,12 +159,15 @@ static int taken(const cyw_program_t *p, uint32_t at, uint32_t slots, uint32_t o
         return e;  // the items stay in the queue
     out = out + n < slots ? out + n : out + n - slots;
     cyw_put(p, at + 4, &out, 4);
-    return n;
+    e = cyw_bus_result(CYW_OK);
+    return e ? e : (int)n;
 }
 
 int cyw_pop_items(const cyw_program_t *p, uint32_t at, uint32_t size, uint32_t length, void *to,
                   uint32_t most) {
     uint32_t out, first, slots = length + 1, items = at + 16;
+    if (pop.n)
+        return CYW_E_BUSY;
     int n = waiting(p, at, slots, most, &out, &first);
     if (n <= 0)
         return n;
@@ -191,6 +193,10 @@ int cyw_pop_start(const cyw_program_t *p, uint32_t at, uint32_t size, uint32_t l
         cyw_get(p, a, to, n * size);
     pop.p = p, pop.at = at, pop.slots = slots, pop.out = out, pop.n = n;
     return n;
+}
+
+void cyw_cancel_pop(void) {
+    pop.n = 0;
 }
 
 bool cyw_pop_ready(void) {
@@ -314,7 +320,7 @@ static void bt_clock(void) {  // a multiple of the 37.4 MHz crystal
 int cyw_bt_set_mhz(uint32_t mhz) {
     if (mhz < 24 || mhz > 120)
         return CYW_E_BAD_MHZ;
-    if (cyw_bt_owner == CYW_BT_FIRMWARE)
+    if (cyw_bt_owner == CYW_BT_FIRMWARE || cyw_bt_owner == CYW_BT_STARTING)
         return CYW_E_BT_BUSY;
     bool faster = mhz > bt_mhz;
     bt_mhz = mhz;

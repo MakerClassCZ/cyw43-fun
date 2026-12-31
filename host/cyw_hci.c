@@ -74,7 +74,9 @@ static int start(uint32_t buffer) {
         return CYW_OK;
     if (cyw_bt_owner != CYW_BT_FREE)
         return CYW_E_BT_BUSY;
-    cyw_bt_owner = CYW_BT_FIRMWARE;
+    // A partial download also owns the CPU until the next power cycle, but cannot take packets.
+    cyw_bt_owner = CYW_BT_STARTING;
+    cyw_bt_air_reset();
     base = buffer;
     in = out = 0;
     static const uint8_t zero[64];
@@ -102,7 +104,10 @@ static int start(uint32_t buffer) {
 }
 
 int cyw_bt_firmware(uint32_t buffer) {
-    return cyw_bus_result(start(buffer));
+    int e = cyw_bus_result(start(buffer));
+    if (!e)
+        cyw_bt_owner = CYW_BT_FIRMWARE;
+    return e;
 }
 
 static void put(const void *from, uint32_t n) {
@@ -126,7 +131,7 @@ int cyw_hci_send(uint8_t type, const void *packet,
     uint32_t need = 4 + ((len + 3) & ~3u), h = len | (uint32_t)type << 24, t0 = time_us_32(), old = in;
     if (cyw_bt_owner != CYW_BT_FIRMWARE)
         return CYW_E_NO_START;
-    if (need > RING - 4)
+    if (len > RING - 8)
         return CYW_E_TOO_BIG;
     while ((cyw_r32(base + INDEX + 4) - in - 4) % RING < need)
         if (time_us_32() - t0 > 100000)

@@ -99,6 +99,12 @@ CYW_CALL(void, bad_jump) {
     printf("not here\n");
 }
 
+CYW_CALL(uint32_t, delay_us, uint32_t us) {
+    uint32_t start = cyw_time_us();
+    cyw_wait_us(us);
+    return cyw_time_us() - start;
+}
+
 static volatile uint32_t ticks, passes;
 static bool sleepy;
 

@@ -45,9 +45,9 @@ CYW_CALL(uint32_t, check_bytes) {  // the sum, to see what cyw_write() did to th
     return sum;
 }
 
-CYW_CALL(uint32_t, slow, uint32_t ms) {
-    cyw_wait_ms(ms);
-    return ms;
+CYW_CALL(uint32_t, slow, uint32_t e) {  // e is also a local name in the generated wrapper
+    cyw_wait_ms(e);
+    return e;
 }
 
 CYW_QUEUE(answer_t, jobs, 5);

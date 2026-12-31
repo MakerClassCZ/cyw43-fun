@@ -125,7 +125,7 @@ int printf(const char *format, ...) {
             int len = 0;
             if (!text)
                 text = "(null)";
-            while (text[len] && (s.precision < 0 || len < s.precision))
+            while ((s.precision < 0 || len < s.precision) && text[len])
                 len++;
             put_padded(text, len, 0, &s);
             break;

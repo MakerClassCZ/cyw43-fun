@@ -6,7 +6,7 @@
 It needs arm-none-eabi-gcc in the PATH, or its path in --gcc.
 """
 
-import argparse, json, os, pathlib, re, subprocess, sys, struct
+import argparse, copy, json, os, pathlib, re, subprocess, sys, struct
 from concurrent.futures import ThreadPoolExecutor
 import psm
 
@@ -256,6 +256,10 @@ def c_source(name, bt, wifi, image, calls, shared, address, rows):
     o.append("};")
     room = address.get("cyw_arguments", 0)
     for ret, fn, args in calls:
+        # Only the definitions need private parameter names. The header and JSON keep the originals.
+        args = [copy.copy(v) for v in args]
+        for i, v in enumerate(args):
+            v.name = f"arg{i}" if name != f"arg{i}" else f"arg{i}_"
         call, start, wait = signatures(name, ret, fn, args)
         o += ["", start + " {", f"    int e = cyw_may_call(&{name});", "    if (e)", "        return e;"]
         bits = []
@@ -383,6 +387,16 @@ def main():
     if not re.fullmatch(r"[A-Za-z_]\w*", name):
         p.error(f"'{name}' is not a name for C; give another one with --name")
     out = pathlib.Path(a.out or sources[0].parent)
+    headers = [pathlib.Path(h).resolve() for h in a.header]
+    outputs = [f"{name}_types.c", f"{name}_arguments.c"]
+    if a.c:
+        outputs += [f"{name}.c", f"{name}.h"]
+    if a.radio:
+        outputs.append("chan_tab.c")
+    for file in outputs:
+        path = (out / file).resolve()
+        if path in sources or path in headers:
+            p.error(f"{path} is an input file. Use --out with a separate build folder.")
     out.mkdir(parents=True, exist_ok=True)
     tool = lambda t: re.sub(r"gcc(\.exe)?$", lambda m: t + (m[1] or ""), a.gcc)
     elf, binary = out / f"{name}.elf", out / f"{name}.bin"
@@ -425,7 +439,6 @@ def main():
         shared += found[1]
         buffers += found[2]
     a.name = name
-    headers = [pathlib.Path(h).resolve() for h in a.header]
     if any(h.name == f"{name}.h" for h in headers):
         sys.exit(f"{name}.h is made from the program {name}: give the header or the program another name")
     items = [v for c in calls for v in c[2] if v.pointer] + shared

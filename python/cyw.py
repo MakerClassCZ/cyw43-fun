@@ -55,7 +55,14 @@ PRE = {"CORE": "", "WRAP": ""}
 REG = {}
 FIELD = {}
 _here = pathlib.Path(__file__).resolve().parent.parent / "regs"
-for _r in csv.DictReader(open(_here / "registers.csv", encoding="utf-8")):
+
+
+def _rows(name):
+    with (_here / name).open(encoding="utf-8", newline="") as f:
+        yield from csv.DictReader(f)
+
+
+for _r in _rows("registers.csv"):
     if _r["space"] not in BASE:
         continue
     _n = PRE.get(_r["space"], _r["space"] + "_") + _r["reg"]
@@ -63,9 +70,7 @@ for _r in csv.DictReader(open(_here / "registers.csv", encoding="utf-8")):
     if _r["bits"]:
         _p = [int(x) for x in _r["bits"].split(":")]
         FIELD[_n + "." + _r["field"]] = (_p[-1], ((1 << (_p[0] - _p[-1] + 1)) - 1) << _p[-1])
-ROM = {
-    r["name"]: int(r["addr"], 0) for r in csv.DictReader(open(_here / "rom.csv", encoding="utf-8"))
-}
+ROM = {r["name"]: int(r["addr"], 0) for r in _rows("rom.csv")}
 RUN, RADIO, TUNE, GAIN, POWER, CAPTURE, CALL, PHY, HASH, TEMPERATURE = range(1, 11)
 R32, W32, R16, W16, PHY_R, PHY_W, PHY_M, RADIO_R, RADIO_W, US = range(10)
 
@@ -169,6 +174,8 @@ class Program:
     def pop(p, name):
         at, size, length = p.queues[name]
         i, o = struct.unpack("<2I", p.chip.read(at, 8))
+        if i > length or o > length:
+            raise CywError(f"{name}: invalid queue indices {i}, {o}")
         items = []
         while o != i:
             items.append(p.chip.read(at + 16 + o * size, size))
@@ -261,7 +268,7 @@ class Chip:
 
     def up(c, mhz=96):
         c._bt_used = False
-        c._air = None
+        c._air = c._adv_last = None
         c._prog = c._bt_prog = None  # no own program, so the monitor runs
         c.s.write(b"U" + struct.pack("<I", mhz))
         c._both = True
@@ -318,11 +325,14 @@ class Chip:
         c._both = True
         return c._ans("<I")[0]
 
-    def _mon(c, *a, **k):
+    def _need_monitor(c):
         if c._prog:
             raise CywError(
                 "this needs the monitor, but your program runs instead; up() brings it back"
             )
+
+    def _mon(c, *a, **k):
+        c._need_monitor()
         return c.call(*a, **k)
 
     # from inside the chip, through the monitor
@@ -439,9 +449,15 @@ class Chip:
         c.w32("CC_BT_HOST_CTRL", c._ctl)
 
     def hci_send(c, kind, d):  # kind: 1 command, 2 ACL data
+        if len(d) > 0x1000 - 8:  # header and one empty word to distinguish full from empty
+            raise CywError(ERR[9])
         d = struct.pack("<I", len(d) | kind << 24) + d
         d += bytes(-len(d) % 4)
         i = c.r32(c._hci + 0x2000)
+        end = time.monotonic() + 0.1
+        while (c.r32(c._hci + 0x2004) - i - 4) % 0x1000 < len(d):
+            if time.monotonic() >= end:
+                raise CywError(ERR[8])
         n = min(len(d), 0x1000 - i)
         c.write(c._hci + i, d[:n])
         if n < len(d):
@@ -609,12 +625,10 @@ class Chip:
 
     def bt_adv_recv(c):  # (kind, address, data) that differs from the last one, or None
         d = b"".join(struct.pack("<I", c.r32(c.BT + 0x370A00 + i)) for i in range(0, 44, 4))
-        if c._adv_last and d.startswith(c._adv_last):
-            return None
         n, h = c._adv_length(d)
-        if not n:
+        if not n or c._adv_last == (h, d[:n]):
             return None
-        c._adv_last = d[:n]
+        c._adv_last = h, d[:n]
         return h & 15, d[5::-1].hex(":"), d[6:n]
 
     def bt_air_stop(c):
@@ -623,10 +637,11 @@ class Chip:
         c._air = None
 
     def ops(c, l):  # [(op, address, value)] in one go -> values; at most 1024
+        c._need_monitor()
         if len(l) > 1024:
             return c.ops(l[:1024]) + c.ops(l[1024:])
         c.write(c._ops, b"".join(struct.pack("<3I", o, c.addr(a), v & 0xFFFFFFFF) for o, a, v in l))
-        c.faults = c._mon(RUN, len(l))
+        c.faults = c.call(RUN, len(l))
         return list(struct.unpack("<%dI" % (3 * len(l)), c.read(c._ops, 12 * len(l))))[2::3]
 
     def chip_r32(c, a):
@@ -659,8 +674,9 @@ class Chip:
         return (v & m) >> s
 
     def rom(c, f, *a):
+        c._need_monitor()
         c.write(c._ops, struct.pack("<6I", *(list(a) + [0] * 6)[:6]))
-        return c._mon(CALL, ROM[f] if isinstance(f, str) else f)
+        return c.call(CALL, ROM[f] if isinstance(f, str) else f)
 
     def phy_struct(c):
         return c._mon(PHY)  # first argument of the ROM functions with "phy"

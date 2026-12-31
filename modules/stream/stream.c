@@ -181,6 +181,10 @@ CYW_CALL(int, tune_at, uint32_t sample, uint32_t hz) {
     if (hz < CYW_RADIO_MHZ_MIN * 1000000u + 1000000 || hz > CYW_RADIO_MHZ_MAX * 1000000u)
         return CYW_E_TUNE;
     due = sample, due_hz = hz, planned = true;
+    if ((int32_t)(sample - (b.sample + fill)) <= 0) {
+        tune_now();  // the caller can still get the result of an immediate change
+        return health.error;
+    }
     return CYW_OK;
 }
 

@@ -54,6 +54,16 @@ int main(void) {
         printf("the programs are gone: %s\n", cyw_strerror(check_bt_negative(5, &n)));
         cyw_check(cyw_run(&check));
         cyw_check(cyw_run(&check_bt));
+        if (!i) {  // 192 MHz: 90 ms exceeds one SysTick period, 5 s used to overflow
+            uint32_t n_ticks, elapsed;
+            cyw_check(check_count_ticks(90000, 405, &n_ticks));
+            cyw_set_timeout(&check, 6000);
+            cyw_check(check_delay_us(5000000, &elapsed));
+            cyw_set_timeout(&check, 1000);
+            printf("192 MHz timer and delay: %s (%lu ticks, %lu us)\n",
+                   n_ticks == 4 && elapsed >= 5000000 && elapsed < 5001000 ? "ok" : "WRONG",
+                   n_ticks, elapsed);
+        }
         cyw_print_log();
     }
     check_formats();
