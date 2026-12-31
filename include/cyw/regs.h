@@ -453,6 +453,7 @@
 #define BT_TIMER2_VALUE          0x32a024u
 #define BT_TIMER2_CONTROL        0x32a028u
 #define BT_TIMER2_CLEAR          0x32a02cu
+#define BT_BR_DATA_PATH          0x314018u
 #define BT_BR_STATUS             0x31400cu
 #define   BT_BR_STATUS_DONE_M          0x1u
 #define   BT_BR_STATUS_ANSWERING_M     0x20u
