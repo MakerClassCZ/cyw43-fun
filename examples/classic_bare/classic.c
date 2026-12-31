@@ -241,7 +241,7 @@ CYW_CALL(void, start, uint32_t where) {
     REG32(BT_BR_CLASS) = s->device_class;
     REG32(BT_BR_INQUIRY_SYNC) = (uint32_t)inquiry;
     REG32(BT_BR_INQUIRY_SYNC + 4) = inquiry >> 32 & 0x3ffffff;
-    REG32(BT_BR_INQUIRY_SETUP) = 0x290;
+    REG32(BT_BR_FHS_HEADER) = 0x290;
     REG32(BT_BR_INQUIRY_ANSWER) = BT_BR_INQUIRY_ANSWER_MORE_M;
     REG32(BT_BR_PACKET_TABLE) = 1;  // basic rate
     REG32(BT_BR_WINDOW) = WINDOW_US;
