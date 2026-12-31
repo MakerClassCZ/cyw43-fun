@@ -19,7 +19,7 @@ enum {
     FIRST_MS = 100,              // or if the first one does not come
 };
 enum { TYPE_NULL = 0, TYPE_FHS = 2, TYPE_DM1 = 3, TYPE_DH1 = 4 };  // packets
-enum { LLID_LMP = 3, LLID_START = 2 };                             // what the data is
+enum { LLID_LMP = 3, LLID_START = 2, LLID_MORE = 1 };  // data: LMP, start or rest of an L2CAP frame
 
 // ---- Hardware ------------------------------------------------------------------------------------
 
@@ -71,15 +71,42 @@ static bool scan(uint32_t what) {
 
 static struct {
     uint8_t bytes, llid, data[PROTO_MOST];
-} queue[4];  // answers to send
+} queue[8];  // packets to send
 static uint32_t queue_in, queue_out;
+static uint8_t frame[L2CAP_MOST];  // the L2CAP frame that is arriving
+static uint32_t frame_have, frame_want;
 
+// Queues an answer, in as many packets as it needs
 static void send(uint32_t llid, const uint8_t *data, uint32_t bytes) {
-    if (!bytes || queue_in - queue_out == 4)
+    if (!bytes || queue_in - queue_out + (bytes + PROTO_MOST - 1) / PROTO_MOST > 8)
         return;  // the other side asks again
-    queue[queue_in % 4].bytes = bytes, queue[queue_in % 4].llid = llid;
-    memcpy(queue[queue_in % 4].data, data, bytes);
-    queue_in++;
+    for (uint32_t i = 0; i < bytes; i += PROTO_MOST) {
+        uint32_t part = bytes - i < PROTO_MOST ? bytes - i : PROTO_MOST;
+        queue[queue_in % 8].bytes = part, queue[queue_in % 8].llid = i ? LLID_MORE : llid;
+        memcpy(queue[queue_in % 8].data, data + i, part);
+        queue_in++;
+    }
+}
+
+// A packet of an L2CAP frame: answers when the frame is whole
+static void l2cap_packet(uint32_t llid, const uint8_t *data, uint32_t bytes) {
+    if (llid == LLID_START) {
+        frame_have = 0;
+        frame_want = bytes >= 2 ? 4 + (data[0] | data[1] << 8) : 0;
+        if (frame_want > L2CAP_MOST)
+            frame_want = 0;
+    }
+    if (!frame_want || frame_have + bytes > frame_want) {
+        frame_want = 0;
+        return;
+    }
+    memcpy(frame + frame_have, data, bytes);
+    frame_have += bytes;
+    if (frame_have < frame_want)
+        return;
+    uint8_t answer[L2CAP_MOST];
+    frame_want = 0;
+    send(LLID_START, answer, l2cap_request(frame, frame_have, answer));
 }
 
 // fhs: the packet with which the central introduced itself
@@ -88,7 +115,7 @@ static void connection(const uint32_t fhs[5]) {
     uint32_t sequence = 1, acknowledge = 0, last_sequence = 2;
     bool loaded = false, on_air = false, first = true, end = false;
     uint32_t heard = cyw_time_ms();
-    queue_in = queue_out = 0;
+    queue_in = queue_out = frame_want = 0;
 
     REG32(BT_BR_SELECT) = 1;
     REG32(BT_BR_PEER_UAP) = fhs[2] & 0xff;
@@ -127,10 +154,11 @@ static void connection(const uint32_t fhs[5]) {
             uint32_t length = (result & BT_BR_RESULT_LENGTH_M) >> BT_BR_RESULT_LENGTH_S;
             uint32_t bytes = length >> 3, llid = length & 3;
             uint8_t data[32], answer[PROTO_MOST];
-            acknowledge = !!(result & BT_BR_RESULT_GOOD_M);
-            if (!acknowledge) {
+            bool room = 8 - (queue_in - queue_out) >= (L2CAP_MOST + PROTO_MOST - 1) / PROTO_MOST;
+            acknowledge = result & BT_BR_RESULT_GOOD_M && room;  // without room for an answer: send it again
+            if (!(result & BT_BR_RESULT_GOOD_M)) {
                 shared->bad++;
-            } else if ((header >> 9 & 1) != last_sequence) {  // not a repetition
+            } else if (room && (header >> 9 & 1) != last_sequence) {  // not a repetition
                 last_sequence = header >> 9 & 1;
                 for (uint32_t i = 0; i < bytes; i += 4) {
                     uint32_t word = REG32(BT_BR_HEARD + i);
@@ -138,19 +166,19 @@ static void connection(const uint32_t fhs[5]) {
                 }
                 if (llid == LLID_LMP)
                     send(LLID_LMP, answer, lmp_request(data, bytes, answer, &end));
-                else if (llid == LLID_START && bytes <= PROTO_MOST)
-                    send(LLID_START, answer, l2cap_request(data, bytes, answer));
+                else if (llid)
+                    l2cap_packet(llid, data, bytes);
             }
         }
         if (!loaded && queue_in != queue_out) {
-            const uint8_t *data = queue[queue_out % 4].data;
-            uint32_t bytes = queue[queue_out % 4].bytes;
+            const uint8_t *data = queue[queue_out % 8].data;
+            uint32_t bytes = queue[queue_out % 8].bytes;
             for (uint32_t i = 0; i < bytes; i += 4) {
                 uint32_t word = 0;
                 memcpy(&word, data + i, bytes - i < 4 ? bytes - i : 4);
                 REG32(BT_BR_SEND + i) = word;
             }
-            REG32(BT_BR_SEND_LENGTH) = queue[queue_out % 4].llid | 4 | bytes << 3;
+            REG32(BT_BR_SEND_LENGTH) = queue[queue_out % 8].llid | 4 | bytes << 3;
             loaded = true;
         }
         REG32(BT_BR_SEND_HEADER) = (loaded ? 0xc00 | TYPE_DM1 << 3 : TYPE_NULL << 3) | sequence << 9 |
@@ -176,6 +204,7 @@ CYW_CALL(void, start, uint32_t where) {
     REG32(BT_BR_INQUIRY_SYNC) = (uint32_t)inquiry;
     REG32(BT_BR_INQUIRY_SYNC + 4) = inquiry >> 32 & 0x3ffffff;
     REG32(BT_BR_INQUIRY_SETUP) = 0x290;
+    REG32(BT_BR_RECEIVE_SETUP) = 1;
     REG32(BT_BR_WINDOW) = WINDOW_US;
     shared = s;
 }

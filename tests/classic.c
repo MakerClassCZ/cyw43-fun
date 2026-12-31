@@ -5,7 +5,7 @@
 #include <string.h>
 #include "proto.h"
 
-static uint8_t a[64];
+static uint8_t a[96];
 static uint32_t n;
 static bool end;
 
@@ -13,7 +13,7 @@ static bool end;
 #define ASK(f, ...)                                                                                \
     (memset(a, 0xee, sizeof a),                                                                    \
      n = f((const uint8_t[]){__VA_ARGS__}, sizeof((const uint8_t[]){__VA_ARGS__}), a),             \
-     CHECK(n <= PROTO_MOST), CHECK(a[PROTO_MOST] == 0xee))
+     CHECK(n <= L2CAP_MOST), CHECK(a[L2CAP_MOST] == 0xee))
 #define ANSWER(...)                                                                                \
     CHECK(n == sizeof((const uint8_t[]){__VA_ARGS__}) &&                                           \
           !memcmp(a, (const uint8_t[]){__VA_ARGS__}, n))
@@ -65,17 +65,27 @@ int main(void) {
     CHECK(n == 0);
     ASK(l2cap_request, 9, 0, 1, 0, 8, 7, 4, 0, 'p', 'i', 'n', 'g');  // wrong length
     CHECK(n == 0);
+    {  // the longest frame, and one byte more
+        uint8_t in[L2CAP_MOST + 1] = {L2CAP_MOST - 4, 0, 1, 0, 8, 3, L2CAP_MOST - 8, 0};
+        for (int i = 8; i < L2CAP_MOST; i++)
+            in[i] = i;
+        memset(a, 0xee, sizeof a);
+        n = l2cap_request(in, L2CAP_MOST, a);
+        CHECK(n == L2CAP_MOST && a[4] == 9 && !memcmp(a + 8, in + 8, L2CAP_MOST - 8) && a[L2CAP_MOST] == 0xee);
+        in[0]++, in[6]++;
+        CHECK(l2cap_request(in, L2CAP_MOST + 1, a) == 0);
+    }
     // nonsense must not write past the answer or read past the message
     srand(1);
     for (int i = 0; i < 2000000; i++) {
-        uint8_t *in = malloc(32);  // its own block, so that the sanitizer sees a read past the end
-        uint32_t bytes = rand() % 32;
+        uint8_t *in = malloc(80);  // its own block, so that the sanitizer sees a read past the end
+        uint32_t bytes = rand() % 80;
         uint8_t *exact = malloc(bytes ? bytes : 1);
         for (uint32_t k = 0; k < bytes; k++)
             exact[k] = in[k] = i & 1 ? rand() : (uint8_t[]){8, 0, 1, 0, 8, 1, 4, 0, 2, 10, 39 << 1, 1 << 1}[rand() % 12];
         memset(a, 0xee, sizeof a);
         n = i & 2 ? lmp(exact, bytes, a) : l2cap_request(exact, bytes, a);
-        CHECK(n <= PROTO_MOST && a[PROTO_MOST] == 0xee);
+        CHECK(n <= (i & 2 ? PROTO_MOST : L2CAP_MOST) && a[i & 2 ? PROTO_MOST : L2CAP_MOST] == 0xee);
         free(in);
         free(exact);
     }

@@ -19,7 +19,7 @@ Flash the board and search for Bluetooth devices on a computer or a phone. "Pico
 What can be done with it:
 
 - **Name:** the search shows it. The other side connects for a moment to ask.
-- **Echo:** an L2CAP echo request with up to 9 bytes of data is answered. On Linux `sudo l2ping -s 9 <address>` should send one; not tested.
+- **Echo:** an L2CAP echo request with up to 56 bytes of data is answered. On Linux `sudo l2ping <address>` should work, it sends 44 bytes; not tested.
 - **Pairing or a service** such as a serial port: refused.
 
 ## Test results
@@ -31,18 +31,19 @@ The other side was a second board with the vendor firmware, driven with HCI comm
 | Inquiry from the second board | found in every one of 8 tries, in 0.02 to 0.6 s |
 | Connection, name, 20 echoes, disconnection | 6 of 6, connected in 0.05 s, all 120 echoes answered |
 | The same with the finished UF2, 10 echoes | 3 of 3 on the PicoPad, 3 of 3 on the Pico W |
+| Echoes with 0 to 56 bytes of data, 10 of each size at once | 100 of 100 came back right |
 | 15 s connected without traffic | 601 packets received, none with a wrong checksum |
 | Central switched off | noticed after 2.0 s, the next connection worked |
 | Windows search, both boards at once | both listed; the first search showed them without a name, the second as "Pico classic" |
 | Windows connects to a serial port | refused, as intended |
 
-The first four rows were measured with the programs loaded through the monitor, before the last change of the inquiry scan setting; the UF2 rows and the Windows rows with the final code. Not tested with a phone, with `l2ping`, or on a Pico 2 W.
+Not tested with a phone, with `l2ping`, or on a Pico 2 W.
 
 ## Limitations
 
 - **No security:** no pairing, no authentication and no encryption.
 - No services: no SDP, no serial port, no audio.
 - One connection at a time, as the peripheral. No role switch, no power saving modes.
-- Only the smallest packets (DM1, DH1 received). L2CAP frames of up to 17 bytes, in one packet.
+- Only the smallest packets: DM1 and DH1 are received, DM1 sent. L2CAP frames of up to 64 bytes, longer ones are ignored.
 - No adaptive frequency hopping: the device says it does not support it, so the central uses all 79 channels.
 - The name is not in the answer to a search (no extended inquiry response).

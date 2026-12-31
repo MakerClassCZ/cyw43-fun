@@ -439,6 +439,7 @@ Addresses as seen by this CPU, for `REG32()` in a program built with `BT`. On th
 | 0x318acc | `BT_BR_SEND_HEADER` |  |  | header of the packet sent in every answer slot of a connection: LT_ADDR in bits 2:0, type 6:3, FLOW 7, ARQN 8, SEQN 9; 0xc00 more for a packet with data. The program sets ARQN and SEQN | measured | Pico W, PicoPad |
 | 0x318ad0 | `BT_BR_SEND_LENGTH` |  |  | payload header of the packet to send: LLID in bits 1:0, FLOW 2, length 7:3 | measured | Pico W, PicoPad |
 | 0x318ad4 | `BT_BR_INQUIRY_SETUP` |  |  | 0x290 is needed for the answer to an inquiry; meaning not known | measured | Pico W, PicoPad |
+| 0x318ae0 | `BT_BR_RECEIVE_SETUP` |  |  | 1 is needed to receive packets without error correction (DH1): with 0 their data and length were wrong. Other meaning not known | measured | Pico W, PicoPad |
 | 0x318b0c | `BT_BR_WINDOW` |  |  | length of a scan window in us; a page scan heard no page without it | measured | Pico W, PicoPad |
 | 0x318b28 | `BT_BR_HEADER` |  |  | header of the last received packet, as in BR_SEND_HEADER | measured | Pico W, PicoPad |
 | 0x318b2c | `BT_BR_RESULT` | 0 | HEADER_BAD | the header checksum of the last packet was wrong | measured | Pico W, PicoPad |

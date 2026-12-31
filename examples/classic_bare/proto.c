@@ -86,11 +86,11 @@ uint32_t l2cap_request(const uint8_t *in, uint32_t bytes, uint8_t *out) {
     enum { CONTROL = 1 };
     enum { REJECT = 1, CONNECTION_REQ = 2, CONNECTION_RES = 3, ECHO_REQ = 8, ECHO_RES = 9,
            INFORMATION_REQ = 10, INFORMATION_RES = 11 };
-    if (bytes < 8 || bytes > PROTO_MOST || get16(in) != bytes - 4 || get16(in + 2) != CONTROL ||
+    if (bytes < 8 || bytes > L2CAP_MOST || get16(in) != bytes - 4 || get16(in + 2) != CONTROL ||
         get16(in + 6) != bytes - 8)
         return 0;
     uint32_t code = in[4], data = bytes - 8, answer;
-    memset(out, 0, PROTO_MOST);
+    memset(out, 0, 16);
     out[2] = CONTROL, out[5] = in[5];
     if (code == ECHO_REQ) {  // the same data back
         out[4] = ECHO_RES;
