@@ -225,6 +225,16 @@ class Build(unittest.TestCase):
             ], cwd=ROOT, check=True)
             subprocess.run([exe], check=True)
 
+    def test_ble_bare(self):
+        with tempfile.TemporaryDirectory() as t:
+            exe = Path(t) / ("gatt.exe" if os.name == "nt" else "gatt")
+            subprocess.run([
+                "gcc", "-std=c11", "-O2", "-Wall", "-Werror", "-fsanitize=undefined",
+                "-fsanitize-undefined-trap-on-error", "-Iexamples/ble_bare",
+                "tests/gatt.c", "examples/ble_bare/gatt.c", "-o", exe,
+            ], cwd=ROOT, check=True)
+            subprocess.run([exe], check=True)
+
 
 if __name__ == "__main__":
     unittest.main()

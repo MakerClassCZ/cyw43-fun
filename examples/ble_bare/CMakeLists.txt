@@ -1,0 +1,7 @@
+cyw_add_program(ble SOURCES ble.c gatt.c HEADERS shared.h INCLUDES . BT)
+cyw_add_program(board SOURCES board.c HEADERS shared.h RADIO)
+add_executable(ble_bare main.c ${CYW_GUARD_SRC})
+target_link_libraries(ble_bare cyw_host ble board pico_unique_id hardware_watchdog hardware_exception)
+pico_enable_stdio_usb(ble_bare 1)
+pico_enable_stdio_uart(ble_bare 0)
+pico_add_extra_outputs(ble_bare)
