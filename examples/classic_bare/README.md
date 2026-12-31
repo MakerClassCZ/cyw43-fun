@@ -32,6 +32,7 @@ The other side was a second board with the vendor firmware, driven with HCI comm
 | Connection, name, 20 echoes, disconnection | 6 of 6, connected in 0.05 s, all 120 echoes answered |
 | The same with the finished UF2, 10 echoes | 3 of 3 on each: PicoPad, Pico W, Pico 2 W |
 | Echoes with 0 to 56 bytes of data, 10 of each size at once | 100 of 100 came back right |
+| 10 minutes connected, 5 echoes of 44 bytes every second | all 2985 came back right; 81 of 39262 received packets had a wrong checksum and were repeated |
 | 15 s connected without traffic | 601 packets received, none with a wrong checksum |
 | Central switched off | noticed after 2.0 s, the next connection worked |
 | Windows search, both boards at once | both listed; the first search showed them without a name, the second as "Pico classic" |

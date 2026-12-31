@@ -109,6 +109,11 @@ static void l2cap_packet(uint32_t llid, const uint8_t *data, uint32_t bytes) {
     send(LLID_START, answer, l2cap_request(frame, frame_have, answer));
 }
 
+static uint32_t send_header(bool data, uint32_t sequence, uint32_t acknowledge, uint32_t address) {
+    return (data ? 0xc00 | TYPE_DM1 << 3 : TYPE_NULL << 3) | sequence << 9 | acknowledge << 8 | 0x80 |
+           address;
+}
+
 // fhs: the packet with which the central introduced itself
 static void connection(const uint32_t fhs[5]) {
     uint32_t address = fhs[3] >> 16 & 7;  // our number in the piconet
@@ -131,6 +136,10 @@ static void connection(const uint32_t fhs[5]) {
         REG32(BT_RADIO_EVENTS) = events;
         if (events & BT_RADIO_EVENTS_SENT_M)
             on_air = loaded;
+        if (events & BT_RADIO_EVENTS_HEADER_M && !(events & BT_RADIO_EVENTS_DONE_M)) {
+            acknowledge = 0;  // a packet is coming: not acknowledged until its checksum is right
+            REG32(BT_BR_SEND_HEADER) = send_header(loaded, sequence, 0, address);
+        }
         if (!(events & BT_RADIO_EVENTS_DONE_M))
             continue;
         uint32_t result = REG32(BT_BR_RESULT), header = REG32(BT_BR_HEADER);
@@ -156,6 +165,7 @@ static void connection(const uint32_t fhs[5]) {
             uint8_t data[32], answer[PROTO_MOST];
             bool room = 8 - (queue_in - queue_out) >= (L2CAP_MOST + PROTO_MOST - 1) / PROTO_MOST;
             acknowledge = result & BT_BR_RESULT_GOOD_M && room;  // without room for an answer: send it again
+            REG32(BT_BR_SEND_HEADER) = send_header(loaded, sequence, acknowledge, address);  // at once
             if (!(result & BT_BR_RESULT_GOOD_M)) {
                 shared->bad++;
             } else if (room && (header >> 9 & 1) != last_sequence) {  // not a repetition
@@ -181,8 +191,7 @@ static void connection(const uint32_t fhs[5]) {
             REG32(BT_BR_SEND_LENGTH) = queue[queue_out % 8].llid | 4 | bytes << 3;
             loaded = true;
         }
-        REG32(BT_BR_SEND_HEADER) = (loaded ? 0xc00 | TYPE_DM1 << 3 : TYPE_NULL << 3) | sequence << 9 |
-                                   acknowledge << 8 | 0x80 | address;
+        REG32(BT_BR_SEND_HEADER) = send_header(loaded, sequence, acknowledge, address);
     }
     reset();
     shared->connected = 0;
