@@ -50,6 +50,7 @@ BASE = {
     "MAC": 0x18001000,
     "PHY": 0,
     "RADIO": 0,
+    "BT": 0x19000000,  # as the host and the Wi-Fi CPU see the Bluetooth CPU
 }
 PRE = {"CORE": "", "WRAP": ""}
 REG = {}
@@ -71,6 +72,9 @@ for _r in _rows("registers.csv"):
         _p = [int(x) for x in _r["bits"].split(":")]
         FIELD[_n + "." + _r["field"]] = (_p[-1], ((1 << (_p[0] - _p[-1] + 1)) - 1) << _p[-1])
 ROM = {r["name"]: int(r["addr"], 0) for r in _rows("rom.csv")}
+# The memory layout that programs and the host share: CYW_BT_BOX_ADDR and so on
+BOX_H = (_here.parent / "include/cyw/box.h").read_text(encoding="utf-8")
+LAYOUT = {n: int(v, 16) for n, v in re.findall(r"#define (CYW_\w+)[\s\\]+0x(\w+?)u\b", BOX_H)}
 RUN, RADIO, TUNE, GAIN, POWER, CAPTURE, CALL, PHY, HASH, TEMPERATURE = range(1, 11)
 R32, W32, R16, W16, PHY_R, PHY_W, PHY_M, RADIO_R, RADIO_W, US = range(10)
 
@@ -80,7 +84,7 @@ class CywError(Exception):
 
 
 BOX = "state fault_pc fault_status fault_addr mhz seq done cmd a b c d result beat user0 user1".split()
-LOG_BYTES = 0x3FC
+LOG_BYTES = LAYOUT["CYW_LOG_BYTES"]
 
 
 class Program:
@@ -184,7 +188,7 @@ class Program:
         return items
 
     def log(p):  # what it printed since the last call
-        at = 0x7FBC0 if p._bt else 0x7F7C0
+        at = LAYOUT["CYW_BT_LOG_ADDR" if p._bt else "CYW_LOG_ADDR"]
         n = p.chip.r32(at)
         text = p.chip.read(at + 4, LOG_BYTES)
         lost = n - p._out > LOG_BYTES
@@ -337,13 +341,17 @@ class Chip:
 
     # from inside the chip, through the monitor
     # A program on the Bluetooth CPU (built with BT). The mailbox is in the Wi-Fi RAM, see box.h; the monitor goes on. Once after each up().
-    BT = 0x19000000
-    BT_BOX = 0x7FFC0
+    BT = LAYOUT["CYW_BT_WINDOW"]
+    BT_BOX = LAYOUT["CYW_BT_BOX_ADDR"]
+
+    @classmethod
+    def _bt_box(c, field):  # address of a field of the mailbox
+        return c.BT_BOX + 4 * BOX.index(field)
 
     def _bt_state(c, want):
         t = time.time()
         while (s := c.r32(c.BT_BOX)) != want:
-            if s == 0xC43DEAD:
+            if s == LAYOUT["CYW_FAULT"]:
                 raise c._bt_prog._crash(c.bt_box())
             if time.time() - t > 1:
                 raise CywError("the program did not start")
@@ -354,47 +362,48 @@ class Chip:
             image = open(image, "rb").read()
         image = bytes(image) + bytes(-len(image) % 4)
         words = re.findall(r"0x[0-9a-f]{8}", open(_here.parent / "host/bt_loader.h").read())
-        if len(image) > 0x20000:
+        if len(image) > LAYOUT["CYW_BT_RAM_BYTES"]:
             raise CywError("the program is too big")
-        if c._bt_used or c.r32(c.BT + 0x204164):
+        if c._bt_used or c.r32("BT_HOOK"):
             raise CywError(ERR[10])
         c.write(c.BT_BOX, struct.pack("<16I", 0, 0, 0, 0, 48, *[0] * 11))
-        c.w32(0x7FBC0, 0)  # what it printed
+        c.w32(LAYOUT["CYW_BT_LOG_ADDR"], 0)  # what it printed
         c._bt_prog = p
         c._bt_seq = 0
         c._bt_used = True
-        c.write(c.BT + 0xD8000, struct.pack("<%dI" % len(words), *[int(w, 16) for w in words]))
-        c.w32(c.BT + 0x204164, 0xD8001)
-        c._bt_state(0xC43B7000)
-        c.write(c.BT + 0x200000, image)
-        c.w32(c.BT_BOX, 0xC43B7001)
-        c._bt_state(0xC43A11FE)
+        loader = LAYOUT["CYW_BT_RAM2"]
+        c.write(c.BT + loader, struct.pack("<%dI" % len(words), *[int(w, 16) for w in words]))
+        c.w32("BT_HOOK", loader | 1)
+        c._bt_state(LAYOUT["CYW_BT_WAITS"])
+        c.write(c.BT + LAYOUT["CYW_BT_RAM"], image)
+        c.w32(c.BT_BOX, LAYOUT["CYW_BT_GO"])
+        c._bt_state(LAYOUT["CYW_ALIVE"])
         return p
 
     def bt_set_mhz(c, mhz):  # 24 to 120, while a program runs on the Bluetooth CPU
         if not 24 <= mhz <= 120:
             raise CywError(ERR[5])
-        c.w32(c.BT_BOX + 16, max(mhz, c.r32(c.BT_BOX + 16)))
-        c.w32(c.BT + 0x321008, 1 << 24 | (mhz * 655360 + 187) // 374)
-        c.w32(c.BT_BOX + 16, mhz)
+        c.w32(c._bt_box("mhz"), max(mhz, c.r32(c._bt_box("mhz"))))
+        c.w32("BT_PLL_MULTIPLY", 1 << 24 | (mhz * 655360 + 187) // 374)
+        c.w32(c._bt_box("mhz"), mhz)
 
     def bt_box(c):
         return dict(zip(BOX, struct.unpack("<16I", c.read(c.BT_BOX, 64))))
 
     def bt_call(c, cmd, a=0, b=0, d=0, e=0, timeout=1.0):
-        c.write(c.BT_BOX + 28, struct.pack("<5I", cmd, a, b, d, e))
+        c.write(c._bt_box("cmd"), struct.pack("<5I", cmd, a, b, d, e))
         c._bt_seq += 1
-        c.w32(c.BT_BOX + 20, c._bt_seq)
+        c.w32(c._bt_box("seq"), c._bt_seq)
         t = time.time()
-        while c.r32(c.BT_BOX + 24) != c._bt_seq:
-            if c.r32(c.BT_BOX) == 0xC43DEAD:
+        while c.r32(c._bt_box("done")) != c._bt_seq:
+            if c.r32(c.BT_BOX) == LAYOUT["CYW_FAULT"]:
                 c._bt_state(0)
             if time.time() - t > timeout:
                 raise CywError(ERR[8])
-        return c.r32(c.BT_BOX + 48)
+        return c.r32(c._bt_box("result"))
 
     # The official Bluetooth firmware instead, driven with HCI packets, see include/cyw/bluetooth.h. The monitor goes on.
-    HCI = 0x2010
+    HCI = LAYOUT["CYW_HCI_BYTES"]
 
     def bt_firmware(
         c, header=None, buffer=0x70000
@@ -408,7 +417,7 @@ class Chip:
                 r"0x([0-9a-fA-F]{2})\b", open(header).read().split("{", 1)[1].split("}")[0]
             )
         )
-        if c._bt_used or c.r32(c.BT + 0x204164):
+        if c._bt_used or c.r32("BT_HOOK"):
             raise CywError(ERR[10])
         c._bt_used = True
         p = f[0] + 2
@@ -427,25 +436,25 @@ class Chip:
         c._hci = buffer
         c.write(buffer, bytes(c.HCI))
         c.w32("CC_BT_BUFFER", buffer)
-        c.w32(c.BT + 0x640894, 3)
+        c.w32("BT_WLAN_PWRUP", 3)
         time.sleep(0.02)
-        for a, d in sorted(blocks, key=lambda b: b[0] == 0x204164):
+        for a, d in sorted(blocks, key=lambda b: c.BT + b[0] == REG["BT_HOOK"]):
             c.write(
                 c.BT + a, bytes(d) + bytes(-len(d) % 4)
             )  # the hook last, it starts the firmware
         t = time.time()
-        while not c.r32("CC_BT_CTRL") >> 24 & 1:
+        while not c.r32("CC_BT_CTRL") & FIELD["CC_BT_CTRL.FW_READY"][1]:
             if time.time() - t > 1:
                 raise CywError("the program did not start")
         c.write(buffer + 0x2000, bytes(16))
-        c._ctl = c.r32("CC_BT_HOST_CTRL") | 1 << 17
+        c._ctl = c.r32("CC_BT_HOST_CTRL") | FIELD["CC_BT_HOST_CTRL.WAKE_BT"][1]
         c.w32("CC_BT_HOST_CTRL", c._ctl)
         time.sleep(0.02)
-        c._ctl |= 1 << 24
+        c._ctl |= FIELD["CC_BT_HOST_CTRL.HOST_READY"][1]
         c._kick()
 
     def _kick(c):
-        c._ctl ^= 2
+        c._ctl ^= FIELD["CC_BT_HOST_CTRL.DATA_VALID"][1]
         c.w32("CC_BT_HOST_CTRL", c._ctl)
 
     def hci_send(c, kind, d):  # kind: 1 command, 2 ACL data
@@ -509,22 +518,23 @@ class Chip:
             c._air_sent = 37
             c._air_index = None
             t = time.time()  # the firmware sets the registers of its test packet a moment after it answers
-            while c.r32(c.BT + 0x318B70) != 0x71764129 and time.time() - t < 0.05:
+            while c.r32("BT_LE_ACCESS_ADDRESS") != 0x71764129 and time.time() - t < 0.05:
                 pass
             time.sleep(0.0002)
-            c.w32(c.BT + 0x318B70, 0)
-        c.w32(c.BT + 0x318B70, 0)  # nobody hears a packet that is half changed
+            c.w32("BT_LE_ACCESS_ADDRESS", 0)
+        c.w32("BT_LE_ACCESS_ADDRESS", 0)  # nobody hears a packet that is half changed
         if send:
             time.sleep((c._air_sent * 8 + 250) * 1e-6)
         if index != c._air_index:
             if index is not None:
-                c.w32(c.BT + 0x318BF4, index)
-            v = c.r32(c.BT + 0x318B6C) & ~(3 << 20)
-            c.w32(c.BT + 0x318B6C, v if index is None else v | 3 << 20)
+                c.w32("BT_LE_WHITEN_INDEX", index)
+            both = FIELD["BT_LE_CONTROL.WHITEN_SEND"][1] | FIELD["BT_LE_CONTROL.WHITEN_HEARD"][1]
+            v = c.r32("BT_LE_CONTROL") & ~both
+            c.w32("BT_LE_CONTROL", v if index is None else v | both)
             c._air_index = index
-        c.w32(c.BT + 0x318BA4, crc)
+        c.w32("BT_LE_CRC_START", crc)
         if not send:
-            c.w32(c.BT + 0x318B70, address)
+            c.w32("BT_LE_ACCESS_ADDRESS", address)
 
     @staticmethod
     def _air_crc(d):
@@ -543,20 +553,20 @@ class Chip:
         d = bytes([len(data), c._air_seq]) + bytes(data)
         d += bytes(-len(d) % 4)
         for i in range(0, len(d), 4):
-            c.w32(c.BT + 0x370800 + i, struct.unpack_from("<I", d, i)[0])
-        c.w32(c.BT + 0x318B68, (len(data) + 2) << 8 | 2)
-        c.w32(c.BT + 0x318B70, address)
+            c.w32(REG["BT_LE_SEND"] + i, struct.unpack_from("<I", d, i)[0])
+        c.w32("BT_LE_HEADER", (len(data) + 2) << 8 | 2)
+        c.w32("BT_LE_ACCESS_ADDRESS", address)
         c._air_sent = len(data) + 2
 
     def _air_heard(c):  # length, number and data as they lie in the buffer, None = nothing whole
         for _ in range(3):
-            w = c.r32(c.BT + 0x370A00)
+            w = c.r32("BT_LE_HEARD")
             n = w & 0xFF
             if n > 250:
                 return None
             at = (n + 5) & ~3
             d = struct.pack("<I", w) + b"".join(
-                struct.pack("<I", c.r32(c.BT + 0x370A00 + i)) for i in range(4, at + 4, 4)
+                struct.pack("<I", c.r32(REG["BT_LE_HEARD"] + i)) for i in range(4, at + 4, 4)
             )
             if c._air_crc(bytes([2, n + 2]) + d[: n + 2]) == d[at : at + 3]:
                 return d[: n + 2]
@@ -571,7 +581,7 @@ class Chip:
         if d is None:
             return None
         if d == c._air_last:  # the old packet again, or is it on the air right now?
-            if d != c._air_old or c.r32(c.BT + 0x318B98) & 0xFFFF != d[0] + 2 << 8 | 2:
+            if d != c._air_old or c.r32("BT_LE_HEADER_NOW") & 0xFFFF != d[0] + 2 << 8 | 2:
                 return None
         c._air_last, c._air_old = d, None
         return d[2:]
@@ -592,9 +602,9 @@ class Chip:
         d = bytes(a) + bytes(data)
         c._air_test(True, mhz, 0, 0x555555, c.ADV[mhz])
         for i in range(0, len(d), 4):
-            c.w32(c.BT + 0x370800 + i, struct.unpack("<I", d[i : i + 4].ljust(4, b"\0"))[0])
-        c.w32(c.BT + 0x318B68, len(d) << 8 | 0x42)
-        c.w32(c.BT + 0x318B70, 0x8E89BED6)
+            c.w32(REG["BT_LE_SEND"] + i, struct.unpack("<I", d[i : i + 4].ljust(4, b"\0"))[0])
+        c.w32("BT_LE_HEADER", len(d) << 8 | 0x42)
+        c.w32("BT_LE_ACCESS_ADDRESS", 0x8E89BED6)
         c._air_sent = len(d)
 
     def bt_adv_listen(c, mhz):
@@ -624,7 +634,7 @@ class Chip:
     _adv_last = None
 
     def bt_adv_recv(c):  # (kind, address, data) that differs from the last one, or None
-        d = b"".join(struct.pack("<I", c.r32(c.BT + 0x370A00 + i)) for i in range(0, 44, 4))
+        d = b"".join(struct.pack("<I", c.r32(REG["BT_LE_HEARD"] + i)) for i in range(0, 44, 4))
         n, h = c._adv_length(d)
         if not n or c._adv_last == (h, d[:n]):
             return None
@@ -702,7 +712,7 @@ class Chip:
 
     def iq_fix(c, a, b):  # see cyw_radio_iq_fix(); (0, 0) = off
         c._iq = (a, b)
-        c.ops([(PHY_W, 0x9DE, a & 0x3FF), (PHY_W, 0x9DF, b & 0x3FF)])
+        c.ops([(PHY_W, "PHY_IQ_FIX_A", a & 0x3FF), (PHY_W, "PHY_IQ_FIX_B", b & 0x3FF)])
 
     def temperature(c):  # of the chip, degrees Celsius; after radio()
         return c._mon(TEMPERATURE)

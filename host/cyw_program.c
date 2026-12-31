@@ -378,5 +378,6 @@ const char *cyw_strerror(int e) {
                                     "cyw_up() cures it",
                                     "no transmitting on this frequency, only from 2400 to 2483 MHz",
                                     "the chip was reset by its watchdog, cyw_run() starts the program again"};
+    _Static_assert(sizeof s / sizeof *s == 1 - CYW_E_RESET, "one text for each cyw_err_t");
     return e <= 0 && e >= CYW_E_RESET ? s[-e] : "unknown";
 }
