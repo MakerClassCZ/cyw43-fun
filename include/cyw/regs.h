@@ -480,6 +480,10 @@
 #define BT_BR_PICONET_CLOCK      0x31822cu
 #define BT_BR_CLOCK_OFFSET       0x318234u
 #define BT_BR_CHANNEL            0x3186a0u
+#define BT_BR_POWER              0x318304u
+#define   BT_BR_POWER_STEP_M           0x700u
+#define   BT_BR_POWER_STEP_S           8
+#define   BT_BR_POWER_LOWER_M          0x2u
 #define BT_BR_AFH                0x318620u
 #define   BT_BR_AFH_ON_M               0x1u
 #define BT_BR_AFH_COUNT          0x318638u
