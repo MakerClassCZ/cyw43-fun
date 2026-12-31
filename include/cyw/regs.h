@@ -494,7 +494,7 @@
 #define BT_BR_SEND_HEADER        0x318accu
 #define BT_BR_SEND_LENGTH        0x318ad0u
 #define BT_BR_INQUIRY_SETUP      0x318ad4u
-#define BT_BR_RECEIVE_SETUP      0x318ae0u
+#define BT_BR_PACKET_TABLE       0x318ae0u
 #define BT_BR_WINDOW             0x318b0cu
 #define BT_BR_HEADER             0x318b28u
 #define BT_BR_RESULT             0x318b2cu
