@@ -417,6 +417,9 @@
 #define BT_LE_SEND               0x370800u
 #define BT_LE_SEND_2             0x370900u
 #define BT_LE_HEARD              0x370a00u
+#define BT_RADIO_RSSI            0x410434u
+#define   BT_RADIO_RSSI_DBM_M          0xffu
+#define   BT_RADIO_RSSI_DBM_S          0
 #define BT_RADIO_MHZ             0x600104u
 #define BT_RADIO_POWER           0x60010cu
 #define BT_WLAN_PWRUP            0x640894u
@@ -479,6 +482,8 @@
 #define BT_BR_CHANNEL            0x3186a0u
 #define BT_BR_AFH                0x318620u
 #define   BT_BR_AFH_ON_M               0x1u
+#define BT_BR_AFH_COUNT          0x318638u
+#define BT_BR_AFH_MAP            0x3186b0u
 #define BT_BR_HOP                0x3186a8u
 #define BT_BR_SCAN_PHASE         0x3186acu
 #define BT_BR_SEND_HEADER        0x318accu
