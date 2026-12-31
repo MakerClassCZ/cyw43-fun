@@ -303,7 +303,7 @@ cyw_add_program(chip SOURCES chip.c WIFI STACK 9000 LIBRARIES chip_lwip)
 
 **Receiving**
 
-- Tuning from 2300 to 2860 MHz; reception of signals was tested from 2390 to 2500 MHz and with LTE at 2670 MHz. Manual or automatic gain, and a narrow filter for signals up to about 2 MHz wide.
+- Tuning from 2310 to 2860 MHz in steps of 48 Hz, in 43 us. Some boards also reach 2300 MHz. Reception of signals was tested from 2390 to 2500 MHz and with LTE at 2670 MHz. Manual or automatic gain, and a narrow filter for signals up to about 2 MHz wide.
 - `cyw_radio_capture()` records 410 us at 20 MS/s and can stop on an event such as the start of a Wi-Fi frame.
 - `cyw_radio_listen()` writes samples continuously at 40 MS/s into a 205 us ring buffer. The Wi-Fi CPU can read only part of them, even at 160 MHz.
 - `cyw_radio_dbm()` returns the signal strength with the narrow filter, from -100 to about -60 dBm. The scale is derived from receiver noise, not a calibrated source: absolute values can be off by 5 dB, differences were accurate within 1 dB.
@@ -391,7 +391,7 @@ Flash `examples/monitor` and install `pyserial` and `numpy` to access the chip f
 from cyw import Chip                            # python/cyw.py
 c = Chip("COM5"); c.up(96)
 hex(c.r32("CC_CHIP_ID"))                        # registers by name or address
-c.radio(); c.tune(2437); c.gain(24)
+c.radio(); c.tune(2437); c.gain(24)             # MHz, also 2437.25
 c.temperature()                                 # chip temperature in degrees Celsius
 c.iq_fix(4, 26)                                 # I/Q correction, values differ per board: cyw_radio.h
 iq = c.capture()                                # 8192 complex samples, 410 us

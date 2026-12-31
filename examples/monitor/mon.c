@@ -94,7 +94,7 @@ uint32_t cyw_command(uint32_t cmd, const uint32_t a[4]) {
     case MON_RADIO:
         return cyw_radio_start();
     case MON_TUNE:
-        return cyw_radio_tune(a[0]);
+        return cyw_radio_tune_hz(a[0]);
     case MON_GAIN:
         if (a[0] >= 100)  // 100 to 107: with the narrow filter
             cyw_radio_gain_narrow(a[0] - 100);

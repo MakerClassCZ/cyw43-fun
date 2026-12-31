@@ -252,6 +252,8 @@ RADIO,0x4e,LO_HI,,,"oscillator divider, 2^20 / 49.8667 per MHz, bits 31:16",meas
 RADIO,0x4f,LO_LO,,,bits 15:0,measured,PicoPad; rom 0x8714e4
 RADIO,0x51,VCO_RESET,0,RUN,"write 0, then 1 before the calibration",measured,PicoPad; rom 0x8720a4
 RADIO,0x55,LO_MHZ,,,frequency in MHz,measured,PicoPad
+RADIO,0x53,VCO_TIME_A,,,"a wait of the oscillator calibration in crystal clocks. The table of the firmware has 374, 10 us; 5 works, 2 does not",measured,PicoPad and Pico 2 W
+RADIO,0x63,VCO_TIME_B,,,"another one, 37 in the table; 4 works, 2 does not",measured,PicoPad and Pico 2 W
 RADIO,0x65,LO_STATUS,0,LOCKED,"reads 1 also outside the tuning range, see RESULT",measured,PicoPad; rom 0x8714e4
 RADIO,0x65,LO_STATUS,3:0,RESULT,"calibration: 5 good, 3 frequency too low, 15 too high; 3 and 15 also appear at some good frequencies above 2765 MHz",measured,PicoPad and Pico W
 RADIO,0x66,VCO_CODE,,,"capacitor code found by the calibration, 4088 at the lowest frequency, 0 at the highest",measured,PicoPad and Pico W

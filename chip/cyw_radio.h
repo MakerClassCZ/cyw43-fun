@@ -12,12 +12,16 @@ bool cyw_rom_ok(void);
 // CYW_E_ROM or CYW_E_RADIO.
 int cyw_radio_start(void);
 
-// Tunes the receiver. Returns the oscillator lock time in us, or CYW_E_TUNE.
+// Tunes the radio, for receiving and transmitting. Takes 43 us at 160 MHz; then the frequency is
+// settled. Returns the oscillator lock time in us, or CYW_E_TUNE.
 // The limits of the oscillator differ per board: 2295 to 2886 MHz on a PicoPad, 2257 to 2861 MHz on
-// a Pico W. Reception of signals was tested only from 2390 to 2500 MHz; the antenna and the input
-// stage are made for 2.4 GHz.
+// a Pico W, and from 2307 MHz on a Pico 2 W. Reception of signals was tested only from 2390 to 2500
+// MHz; the antenna and the input stage are made for 2.4 GHz.
 enum { CYW_RADIO_MHZ_MIN = 2300, CYW_RADIO_MHZ_MAX = 2860 };
 int cyw_radio_tune(uint32_t mhz);
+// The same in Hz, in steps of 48 Hz. The crystal adds its own error, the same share of every
+// frequency: two boards were 42 kHz apart.
+int cyw_radio_tune_hz(uint32_t hz);
 
 enum { CYW_RADIO_GAIN_MAX = 32 };  // 3 dB per step, about -8 to 88 dB
 
@@ -71,8 +75,8 @@ uint32_t cyw_radio_level(uint32_t count);
 // cyw_radio_start().
 // Useful levels are -90 and higher; receiver noise is at about -97. The scale is that of the signal
 // strength reported for received frames, not calibrated. Tested with signals from -90 to -63 dBm.
-// Measured on a Pico W: true about 7 us after a signal starts, 200 us bursts lasted 197 us, about 2%
-// true readings at 2490 MHz without a signal. Non-Wi-Fi signals below the level can also return
+// Measured on a Pico W: true about 7 us after a signal starts, 200 us bursts lasted 197 us, about
+// 2% true readings at 2490 MHz without a signal. Non-Wi-Fi signals below the level can also return
 // true, in about half of the readings, because the receiver searches them for a frame.
 // The level also applies to transmissions that wait for a free channel (MAC_BACKOFF and
 // MAC_TX_CONTROL_LISTEN_M): at -105 dBm no frame was sent. The default is -69.

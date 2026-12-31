@@ -340,6 +340,8 @@
 #define RADIO_VCO_RESET          0x51u
 #define   RADIO_VCO_RESET_RUN_M        0x1u
 #define RADIO_LO_MHZ             0x55u
+#define RADIO_VCO_TIME_A         0x53u
+#define RADIO_VCO_TIME_B         0x63u
 #define RADIO_LO_STATUS          0x65u
 #define   RADIO_LO_STATUS_LOCKED_M     0x1u
 #define   RADIO_LO_STATUS_RESULT_M     0xfu

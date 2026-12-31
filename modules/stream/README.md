@@ -17,7 +17,7 @@ cyw_check(cyw_wifi_set_mhz(160));                   // required
 cyw_check(cyw_run(&cyw_stream));
 cyw_check(cyw_stream_start(&result));
 cyw_check(result);
-cyw_check(cyw_stream_listen(2440, 3, &result));     // MHz, gain 0 to 7
+cyw_check(cyw_stream_listen(2440000000, 3, &result)); // Hz, gain 0 to 7
 cyw_check(result);
 while (true) {
     int n = cyw_stream_pop_blocks(blocks, 8);       // number of blocks, negative on error
@@ -31,9 +31,9 @@ while (true) {
 | | |
 |---|---|
 | `cyw_stream_start(&result)` | start the radio, once after `cyw_run()` |
-| `cyw_stream_listen(mhz, gain, &result)` | tune and start the stream, 2301 to 2860 MHz, gain 0 to 7 in 3 dB steps. Sample numbers start from 0 |
+| `cyw_stream_listen(hz, gain, &result)` | tune and start the stream, 2301 to 2860 MHz, gain 0 to 7 in 3 dB steps. Sample numbers start from 0 |
 | `cyw_stream_pop_blocks(to, most)` | read received blocks. The chip stores 48 blocks, 12 ms |
-| `cyw_stream_tune_at(sample, mhz, &result)` | change the frequency when this sample arrives, or immediately if it already has. `CYW_E_BUSY` if the previous change is still waiting |
+| `cyw_stream_tune_at(sample, hz, &result)` | change the frequency when this sample arrives, or immediately if it already has. `CYW_E_BUSY` if the previous change is still waiting |
 | `cyw_stream_stop()` | stop |
 | `cyw_stream_read_health(&health)` | counters of delays and lost blocks, see [cyw_stream_types.h](cyw_stream_types.h) |
 
@@ -41,7 +41,7 @@ while (true) {
 
 ## Changing the frequency
 
-The receiver leaves the old frequency up to 16 samples after the requested one and receives on the new one after 110 samples. The samples in between are set to zero and counted in `silent`. Request the change at least 2 ms ahead. Tested with 500 changes per second.
+The receiver leaves the old frequency up to 16 samples after the requested one and receives on the new one at most 60 samples after it. The samples in between are set to zero and counted in `silent`. Request the change at least 2 ms ahead. Tested with 500 changes per second.
 
 ## Speed
 

@@ -6,7 +6,6 @@
 // ESP-WebSDR page the one for the browser.
 //
 // Lines from USB for tests: key u|d|l|r|a|b|x|y, open 1 to 6, state, shot
-#include "hardware/clocks.h"
 #include "hardware/gpio.h"
 #include "pico/stdio_usb.h"
 #include <stdlib.h>
@@ -181,9 +180,6 @@ static void read_buttons(void) {
 }
 
 int main(void) {
-#if PICO_RP2040
-    set_sys_clock_khz(200000, true);  // for the filter in ../sdr/stream.c
-#endif
     stdio_init_all();
     stdio_set_translate_crlf(&stdio_usb, false);  // the SDR programs get binary data
     lcd_init();

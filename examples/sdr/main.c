@@ -1,14 +1,10 @@
 // Pico W as a receiver for SDR programs. On the PC runs rtl_tcp.py, the work is done in stream.c.
-#include "hardware/clocks.h"
 #include "pico/stdio_usb.h"
 #include "pico/stdlib.h"
 #include "cyw/host.h"
 #include "stream.h"
 
 int main(void) {
-#if PICO_RP2040
-    set_sys_clock_khz(200000, true);  // for the filter in stream.c
-#endif
     stdio_init_all();
     stdio_set_translate_crlf(&stdio_usb, false);
     cyw_check(cyw_wifi_set_mhz(160));

@@ -1,5 +1,5 @@
-// The chip gives 1 MS/s, see modules/stream. Core 1 turns the rest of the frequency away, filters,
-// and keeps every 4th sample, or in the wide mode all of them with 2 bits. Core 0 moves the data.
+// The chip gives 1 MS/s, see modules/stream. Core 1 filters, and keeps every 4th sample, or in the
+// wide mode all of them with 2 bits. Core 0 moves the data.
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -40,12 +40,13 @@ typedef struct {
 static cyw_stream_block_t in[IN];
 static packet_t out[OUT];
 static volatile uint32_t in_w, in_r, out_w, out_r, lost;
-static volatile uint32_t turn;  // of the rest of the frequency in a sample, 2^32 = once
-static int16_t taps[TAPS / 2], wave[1024];
+static volatile uint32_t retuned;  // sample number when the frequency last changed
+static int16_t taps[TAPS / 2];
 
 uint32_t sdr_hz = 2440000000, sdr_gain = 3;
 bool sdr_to_pc;
 static bool on;
+static uint32_t newest;  // sample number of the last block from the chip
 static volatile bool wide;
 static uint8_t *volatile copy_to;
 
@@ -58,12 +59,10 @@ static void make_tables(void) {
     }
     for (int i = 0; i < TAPS / 2; i++)
         taps[i] = lroundf(h[i] / sum * 8192);
-    for (int i = 0; i < 1024; i++)
-        wave[i] = lroundf(16383 * cosf(i * 6.2831853f / 1024));
 }
 
 static uint8_t byte(int v) {
-    v = (v >> 14) + 128;
+    v = (v >> 12) - 127;  // twice the size, and the middle from 127.5 * 2 to 128
     return v < 0 ? 0 : v > 255 ? 255 : v;
 }
 
@@ -74,26 +73,27 @@ static inline uint32_t two_bits(int v, int level, int32_t *above) {
     return (v < 0) << 1 | large;
 }
 
-static void __not_in_flash_func(filter)(void) {  // core 1
-    static int16_t x[TAPS + SAMPLES], y[TAPS + SAMPLES];
-    uint32_t phase = 0, last = 0, number = 0, fill = 0;
+static void __not_in_flash_func(filter)(void) {           // core 1
+    static uint8_t x[TAPS + SAMPLES], y[TAPS + SAMPLES];  // bytes are the fastest to read
+    uint32_t last = 0, number = 0, fill = 0;
     int32_t level = 20 << 16;
     bool was_wide = false;
     while (true) {
         while (in_r == in_w)
             tight_loop_contents();
         const cyw_stream_block_t *b = &in[in_r % IN];
-        if (b->sample)  // else tuned again
-            lost += (b->sample - last) / SAMPLES + !!b->silent;
+        if (b->sample) {  // else tuned again
+            lost += (b->sample - last) / SAMPLES;
+            if (b->silent && b->sample - retuned > 8192)  // else only the change of the frequency
+                lost++;
+        }
         last = b->sample + SAMPLES;
-        memcpy(x, x + SAMPLES, sizeof(int16_t) * TAPS);
-        memcpy(y, y + SAMPLES, sizeof(int16_t) * TAPS);
+        memcpy(x, x + SAMPLES, TAPS);
+        memcpy(y, y + SAMPLES, TAPS);
         const uint8_t *p = b->iq;
-        for (int k = 0; k < SAMPLES; k++, p += 2, phase += turn) {
-            int i = 2 * p[0] - 255, q = 2 * p[1] - 255;
-            int c = wave[phase >> 22], s = wave[((phase >> 22) - 256) & 1023];
-            x[TAPS + k] = (i * c + q * s + 4096) >> 13;
-            y[TAPS + k] = (q * c - i * s + 4096) >> 13;
+        for (int k = 0; k < SAMPLES; k++, p += 2) {
+            x[TAPS + k] = p[0];
+            y[TAPS + k] = p[1];
         }
         __dmb();
         in_r++;
@@ -107,11 +107,11 @@ static void __not_in_flash_func(filter)(void) {  // core 1
             if (w) {
                 uint32_t v = 0;
                 for (int k = TAPS + g; k < TAPS + g + 2; k++)
-                    v = v << 4 | two_bits(x[k], level >> 16, &above) << 2 |
-                        two_bits(y[k], level >> 16, &above);
+                    v = v << 4 | two_bits(4 * x[k] - 510, level >> 16, &above) << 2 |
+                        two_bits(4 * y[k] - 510, level >> 16, &above);
                 o->iq[fill++] = v;
             } else {
-                const int16_t *u = x + g + 1, *v = y + g + 1;
+                const uint8_t *u = x + g + 1, *v = y + g + 1;
                 int i = 0, q = 0;
 #pragma GCC unroll 16
                 for (int k = 0; k < TAPS / 2; k++) {
@@ -150,18 +150,25 @@ static void say(const char *text) {
 }
 
 static int listen(uint32_t hz, uint32_t gain) {
-    static uint32_t was_mhz, was_gain;
-    uint32_t mhz = (hz + 500000) / 1000000;
-    int32_t rest = hz - mhz * 1000000;
-    sdr_hz = hz;
-    sdr_gain = gain;
-    turn = (int64_t)rest * 4294967296LL / 1000000;
-    if (on && mhz == was_mhz && gain == was_gain)
+    static uint32_t start_hz, was_gain;
+    int32_t far = hz - start_hz;
+    int result = 0, e;
+    if (on && hz == sdr_hz && gain == was_gain)
         return CYW_OK;
-    int result = 0, e = cyw_stream_listen(mhz, gain, &result);
+    if (on && gain == was_gain && abs(far) < 2000000) {  // the stream goes on, 0.06 ms are missing
+        e = cyw_stream_tune_at(newest, hz, &result);     // has passed, so at once
+        if (!e && !result) {
+            retuned = newest;
+            sdr_hz = hz;
+            return CYW_OK;
+        }
+    }
+    sdr_hz = start_hz = hz;
+    sdr_gain = was_gain = gain;
+    newest = retuned = 0;
+    e = cyw_stream_listen(hz, gain, &result);
     e = e ? e : result;
     on = !e;
-    was_mhz = mhz, was_gain = gain;
     return e;
 }
 
@@ -266,6 +273,8 @@ int sdr_step(void) {
             say(cyw_strerror(k));
             return k;
         }
+        if (k)
+            newest = in[(w + k - 1) % IN].sample;
         in_w = w + k;
     }
     if (!sdr_to_pc && !done)

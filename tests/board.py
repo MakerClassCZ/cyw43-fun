@@ -89,8 +89,8 @@ def radio(c):
     ok("radio start", True, "%.1f ms" % ((time.time() - t) * 1000))
     e = [f for f in range(2390, 2501, 5) if c.tune(f) < 0]
     ok("tune 2390 to 2500", not e, e)
-    e = [f for f in range(2300, 2861, 2) if not tunes(c, f)]
-    ok("tune 2300 to 2860", not e, e)
+    e = [f for f in range(2310, 2861, 2) if not tunes(c, f)]
+    ok("tune 2310 to 2860", not e, e)
     e = [f for f in (1000, 1600, 1740, 1860, 2100, 2220, 2920, 3040, 3180, 3400) if tunes(c, f)]
     ok("an error outside of the range", not e, e)
     c.tune(2500)

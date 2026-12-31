@@ -9,7 +9,7 @@ static uint32_t lcn[0x400] __attribute__((aligned(16))), shared[0x80] __attribut
 #define PH        ((uint32_t)cyw_phy)
 
 static bool narrow;     // the filter of cyw_radio_gain_narrow() is set
-static uint32_t tuned;  // MHz
+static uint32_t tuned;  // Hz
 
 static void filter(bool on);
 static uint32_t narrow_step;
@@ -71,7 +71,7 @@ int cyw_radio_start(void) {
     REG32(0x3c0) = aes;
     REG32(0x124) = (uint32_t)rom_timer;
     REG32(0x3b4) = CYW_BOX->mhz;  // [0x3d0] = 0: no messages
-    tuned = 2437;
+    tuned = 2437000000;
     memset(cyw_phy, 0, sizeof cyw_phy);
     memset(lcn, 0, sizeof lcn);
     memset(shared, 0, sizeof shared);
@@ -145,7 +145,8 @@ int cyw_radio_start(void) {
     narrow = true;  // perhaps, from the program before
     filter(false);
     cyw_radio_antenna(true);
-    dc_calibration();  // the one above often ends wrong: then no Wi-Fi frame of 1 to 11 Mb/s is read
+    dc_calibration();  // the one above often ends wrong: then no Wi-Fi frame of 1 to 11 Mb/s is
+                       // read
     return 0;
 }
 
@@ -158,25 +159,29 @@ static bool on_frequency(uint32_t f) {
            (f >= CYW_RADIO_MHZ_MIN && f <= CYW_RADIO_MHZ_MAX && code > 0 && code < 4088);
 }
 
-int cyw_radio_tune(uint32_t f) {
-    tuned = f;
+int cyw_radio_tune(uint32_t mhz) {
+    return mhz > 4000 ? CYW_E_TUNE : cyw_radio_tune_hz(mhz * 1000000);
+}
+
+int cyw_radio_tune_hz(uint32_t hz) {
     // radio register of each column of the table, from column 2 on
     static const uint8_t col[31] = {0x62, 0x53, 0x54, 0x57, 0x58, 0x64, 0x51, 0x5c,
                                     0x5d, 0x5a, 0x5b, 0x63, 0x56, 0x59, 0x61, 0x55,
                                     0x5f, 0x52, 0x4e, 0x4f, 0x4d, 0x4c, 0x4a, 0x4b,
                                     0x48, 0x49, 0x45, 0x46, 0x18, 0x3c, 0x86};
-    uint32_t k = f <= 2412 ? 0 : (f - 2412 + 2) / 5;
+    uint32_t f = (hz + 500000ull) / 1000000, k = f <= 2412 ? 0 : (f - 2412 + 2) / 5;
+    tuned = hz;
     if (k > 12)
         k = 12;
     const uint16_t *row = cyw_chan_tab[k];  // the nearest channel, only the divider differs
-    int32_t d = f - row[1];
-    uint32_t div = ((uint32_t)row[0x14] << 16 | row[0x15]) + d * 21028 -
-                   d * 76 / 187;  // 2^20 / 49.8667 = 21028 - 76 / 187 per MHz
+    uint32_t div = (hz * 15728640ull + 374000000) / 748000000;  // 2^20 / 49.8667 per MHz
     for (int i = 0; i < 31; i++)
-        radio_w(col[i], col[i] == RADIO_LO_MHZ  ? f
-                        : col[i] == RADIO_LO_HI ? div >> 16
-                        : col[i] == RADIO_LO_LO ? div & 0xffff
-                                                : row[i + 2]);
+        radio_w(col[i], col[i] == RADIO_LO_MHZ       ? f
+                        : col[i] == RADIO_LO_HI      ? div >> 16
+                        : col[i] == RADIO_LO_LO      ? div & 0xffff
+                        : col[i] == RADIO_VCO_TIME_A ? 20  // instead of 374 and 37: 9 us, not 20.
+                        : col[i] == RADIO_VCO_TIME_B ? 18  // Same result down to 5 and 4, not at 2
+                                                     : row[i + 2]);
     radio_m(RADIO_TUNE_A, 0x1000, 0);
     radio_m(0x71, 0x1000, 0);
     radio_m(0x72, 0x2000, 0);
@@ -199,28 +204,29 @@ int cyw_radio_tune(uint32_t f) {
     radio_m(RADIO_VCO_CONTROL, 0x40, 0x40);
     int n = 0;
     do
-        cyw_wait_us(10);
-    while (!(radio_r(RADIO_LO_STATUS) & 1) && ++n < 100);
+        cyw_wait_us(1);
+    while (!(radio_r(RADIO_LO_STATUS) & 1) && ++n < 1000);
     radio_m(RADIO_VCO_CAL, 0x100, 0);
     // The sample clock is made from the carrier: tell the PHY the ratio, or the sample rate is off
     // by f / 2437.
-    uint32_t g = 1, q = ((245760ull << 16) + f / 2) / f, d5 = f % 5 ? 1 : 5;
+    uint32_t g = 1, q = ((245760000000ull << 16) + hz / 2) / hz, d5 = f % 5 ? 1 : 5;
     while (!(f & g) && g < 256)
         g <<= 1;
-    phy_w(PHY_SFO_A, (f * 4 + 5) / 10);
-    phy_w(PHY_SFO_B, (2621440 + f / 2) / f);
+    phy_w(PHY_SFO_A, (hz / 1000 * 4 + 5000) / 10000);
+    phy_w(PHY_SFO_B, (2621440000000ull + hz / 2) / hz);
     phy_w(PHY_RESAMPLE_A_HI, q >> 16);
     phy_w(PHY_RESAMPLE_A_LO, q & 0xffff);
     phy_w(PHY_RESAMPLE_B_HI, q >> 16);
     phy_w(PHY_RESAMPLE_B_LO, q & 0xffff);
     phy_w(PHY_RATIO_F, f / (g > 128 ? 128 : g) / (f % 3 ? 1 : 3) / d5);
     phy_w(PHY_RATIO_1280, 1280 / g / d5);
-    phy_w(PHY_RATE, 0x1800 | f / 5);
-    phy_w(PHY_RATE_FRACTION, (f % 5 * 65536 + 2) / 5);
-    // Above 2560 MHz this correction adds half a sample per period instead, up to 1.5 %
-    phy_m(PHY_GAIN_DIG, PHY_GAIN_DIG_DRIFT_M, f > 2560 ? 0 : PHY_GAIN_DIG_DRIFT_M);
-    cyw_wait_us(60);
-    return n < 100 && on_frequency(f) ? n * 10 + 10 : CYW_E_TUNE;
+    phy_w(PHY_RATE, 0x1800 | hz / 5000000);
+    phy_w(PHY_RATE_FRACTION, (hz % 5000000 * 8192ull + 312500) / 625000);
+    // This correction is made for whole MHz. Above 2560 MHz it adds half a sample per period
+    // instead, up to 1.5 %
+    phy_m(PHY_GAIN_DIG, PHY_GAIN_DIG_DRIFT_M, f > 2560 || hz % 1000000 ? 0 : PHY_GAIN_DIG_DRIFT_M);
+    cyw_wait_us(10);  // within 5 kHz after 8 us
+    return n < 1000 && on_frequency(f) ? n + 1 : CYW_E_TUNE;
 }
 
 // The chip's own gain table (ROM 0x8902b0, 0x8903e0): switch, LNA1, LNA2, gm, TIA, digital; 4 bits
@@ -285,8 +291,8 @@ int cyw_radio_temperature(void) {
 int cyw_radio_dbm(uint32_t power) {
     if (!power)
         power = 1;
-    int n = 31 - __builtin_clz(power);                     // 10 * log10(power), within 0.3 dB:
-    uint32_t rest = (power << (31 - n) >> 23) & 255;       // octaves, and the rest in a straight line
+    int n = 31 - __builtin_clz(power);                // 10 * log10(power), within 0.3 dB:
+    uint32_t rest = (power << (31 - n) >> 23) & 255;  // octaves, and the rest in a straight line
     return (int)((n * 256 + rest) * 301 / 25600) - 3 * (int)narrow_step - 112;
 }
 
@@ -481,7 +487,7 @@ void cyw_radio_play_load(uint32_t at, uint32_t n, const uint32_t *samples) {
 int cyw_radio_play_on(uint32_t first, uint32_t last) {
     enum { CLOCKS = PHY_CLOCKS_PLAY_A_M | PHY_CLOCKS_PLAY_B_M | PHY_CLOCKS_PLAY_C_M };
 
-    if (tuned < 2400 || tuned > 2483)
+    if (tuned < 2400000000u || tuned > 2483000000u)
         return CYW_E_BAND;
     phy_m(PHY_TABLE_ACCESS, PHY_TABLE_ACCESS_ON_M, 0);  // else half of the starts are silent
     phy_m(PHY_PLAYER, PHY_PLAYER_ON_M, PHY_PLAYER_ON_M);

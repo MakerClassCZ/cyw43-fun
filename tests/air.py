@@ -35,7 +35,7 @@ def ring(p, narrow, step):
 def peak(x, mhz=None):  # the strongest line, or that near mhz: where, dB
     y = abs(np.fft.fft(x * np.hanning(len(x)))) ** 2
     f = np.fft.fftfreq(len(x), 1 / 40)
-    k = int(np.argmax(y if mhz is None else y * (abs(f - mhz) < 0.1)))
+    k = int(np.argmax(y * (abs(f) > 0.2 if mhz is None else abs(f - mhz) < 0.1)))  # the carrier leaks
     return f[k], 10 * np.log10(y[max(k - 3, 0) : k + 4].sum())
 
 

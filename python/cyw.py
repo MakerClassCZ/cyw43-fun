@@ -231,7 +231,7 @@ class Chip:
         c.s.reset_input_buffer()
         c.s.write(b"?")
         m, c._ops, c._smp = c._ans("<III")
-        if m != 0x32575943:
+        if m != 0x33575943:
             raise CywError("no monitor on %s, or an old one" % port)
 
     def _get(c, n):
@@ -674,9 +674,9 @@ class Chip:
             raise CywError(ERR[2**32 - e])
 
     def tune(c, mhz):
-        us = c._mon(TUNE, mhz)
+        us = c._mon(TUNE, round(mhz * 1e6))
         if us >> 31:
-            raise CywError("no lock at %d MHz" % mhz)
+            raise CywError("no lock at %g MHz" % mhz)
         return us
 
     def gain(c, step, narrow=False):  # None = automatic; narrow: step 0 to 7, see cyw_radio_gain_narrow()

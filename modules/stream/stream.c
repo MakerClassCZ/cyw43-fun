@@ -24,7 +24,7 @@ CYW_QUEUE(cyw_stream_block_t, blocks, 48);
 CYW_SHARED(cyw_stream_health_t, health);
 static cyw_stream_block_t b;
 static uint32_t at, fill;  // place in the ring and in the block of the next result
-static uint32_t due, due_mhz;
+static uint32_t due, due_hz;
 static uint32_t seen_p, seen_c;  // the newest sample at the last look, and when that was
 static bool on, planned;
 
@@ -131,7 +131,7 @@ static void take(uint32_t n) {
 static void tune_now(void) {
     uint32_t c0, p0 = place(&c0), c1, p1, next, rest = (p0 - at - MARGIN) % RING / RAW;
     planned = false;
-    if (cyw_radio_tune(due_mhz - 1) < 0)
+    if (cyw_radio_tune_hz(due_hz - 1000000) < 0)
         on = false, health.error = CYW_E_TUNE;
     p1 = place(&c1);
     uint32_t us = (c1 - c0) / (RAW * CYCLES), n = between(p0, c0, p1, c1, true, &next) - rest;
@@ -154,9 +154,9 @@ CYW_CALL(int, start) {
     return cyw_radio_start();
 }
 
-CYW_CALL(int, listen, uint32_t mhz, uint32_t gain) {  // 2301 to 2860; gain 0 to 7, 3 dB each
+CYW_CALL(int, listen, uint32_t hz, uint32_t gain) {  // gain 0 to 7, 3 dB each
     on = planned = false;
-    int e = cyw_radio_tune(mhz - 1);
+    int e = cyw_radio_tune_hz(hz - 1000000);
     if (e < 0)
         return e;
     cyw_radio_gain_narrow(gain);
@@ -173,14 +173,14 @@ CYW_CALL(int, listen, uint32_t mhz, uint32_t gain) {  // 2301 to 2860; gain 0 to
 
 // Tunes when the sample with this number arrives, or now if it has. CYW_E_BUSY: the one before is
 // still to come
-CYW_CALL(int, tune_at, uint32_t sample, uint32_t mhz) {
+CYW_CALL(int, tune_at, uint32_t sample, uint32_t hz) {
     if (!on)
         return CYW_E_NOT_RUNNING;
     if (planned)
         return CYW_E_BUSY;
-    if (mhz <= CYW_RADIO_MHZ_MIN || mhz > CYW_RADIO_MHZ_MAX)
+    if (hz < CYW_RADIO_MHZ_MIN * 1000000u + 1000000 || hz > CYW_RADIO_MHZ_MAX * 1000000u)
         return CYW_E_TUNE;
-    due = sample, due_mhz = mhz, planned = true;
+    due = sample, due_hz = hz, planned = true;
     return CYW_OK;
 }
 

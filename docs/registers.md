@@ -331,6 +331,8 @@ Accessible only on the chip with `radio_r()`, `radio_w()` and `radio_m()`.
 | 0x4f | `RADIO_LO_LO` |  |  | bits 15:0 | measured | PicoPad; rom 0x8714e4 |
 | 0x51 | `RADIO_VCO_RESET` | 0 | RUN | write 0, then 1 before the calibration | measured | PicoPad; rom 0x8720a4 |
 | 0x55 | `RADIO_LO_MHZ` |  |  | frequency in MHz | measured | PicoPad |
+| 0x53 | `RADIO_VCO_TIME_A` |  |  | a wait of the oscillator calibration in crystal clocks. The table of the firmware has 374, 10 us; 5 works, 2 does not | measured | PicoPad and Pico 2 W |
+| 0x63 | `RADIO_VCO_TIME_B` |  |  | another one, 37 in the table; 4 works, 2 does not | measured | PicoPad and Pico 2 W |
 | 0x65 | `RADIO_LO_STATUS` | 0 | LOCKED | reads 1 also outside the tuning range, see RESULT | measured | PicoPad; rom 0x8714e4 |
 | 0x65 | `RADIO_LO_STATUS` | 3:0 | RESULT | calibration: 5 good, 3 frequency too low, 15 too high; 3 and 15 also appear at some good frequencies above 2765 MHz | measured | PicoPad and Pico W |
 | 0x66 | `RADIO_VCO_CODE` |  |  | capacitor code found by the calibration, 4088 at the lowest frequency, 0 at the highest | measured | PicoPad and Pico W |

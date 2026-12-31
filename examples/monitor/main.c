@@ -66,10 +66,10 @@ int main(void) {
         uint8_t c = in();
         if (c == '?') {
             out4(0);
-            out4(0x32575943);
+            out4(0x33575943);
             out4(mon_ops);
             out4(mon_samples);
-        }  // "CYW2"
+        }  // "CYW3"
         else if (c == 'U') {
             uint32_t mhz = in4(), t = time_us_32();
             cyw_down();
