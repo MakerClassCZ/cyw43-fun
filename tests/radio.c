@@ -1,5 +1,5 @@
 // For tests/board.py and tests/air.py: the parts of cyw_radio.h that the monitor does not use.
-// Only on_air() sets the power; without it nothing worth mentioning leaves the antenna.
+// Only on_air() and power() set the power; without it nothing worth mentioning leaves the antenna.
 #include <math.h>
 #include "cyw_radio.h"
 CYW_SHARED(uint32_t, seen[8192]);
@@ -72,6 +72,39 @@ CYW_CALL(int, tones, int turns, int then) {
     cyw_radio_samples(4096 + oldest, 4096 - oldest, seen);
     cyw_radio_samples(4096, oldest, seen + 4096 - oldest);
     return 0;
+}
+
+// Segments of 1 us in this order, k = a tone of k + 1 MHz, sent many times 40 us apart. Returns the
+// late segments
+static void waves(void) {
+    static uint32_t w[CYW_RADIO_PIECE];
+    for (int k = 0; k < 8; k++) {
+        for (int i = 0; i < CYW_RADIO_PIECE; i++) {
+            float x = 6.2831853f * i * (k + 1) / CYW_RADIO_PIECE;
+            w[i] = cyw_radio_word(CYW_RADIO_FULL * cosf(x), CYW_RADIO_FULL * sinf(x));
+        }
+        cyw_radio_play_load(k * CYW_RADIO_PIECE, CYW_RADIO_PIECE, w);
+    }
+}
+
+CYW_CALL(int, many, const uint8_t order[128], uint32_t times) {
+    cyw_radio_play_t p = {.at = cyw_cycles()};
+    uint32_t late = 0;
+    waves();
+    while (times--) {
+        int e = cyw_radio_play_at(&p, p.at + 40 * CYW_BOX->mhz, order[0] * CYW_RADIO_PIECE);
+        if (e)
+            return e;
+        for (uint32_t i = 1; i < 128; i++)
+            cyw_radio_play_then(&p, order[i] * CYW_RADIO_PIECE);
+        cyw_radio_play_end(&p);
+        late += p.late;
+    }
+    return late;
+}
+
+CYW_CALL(void, power, int dbm) {  // on_air() does it by itself
+    cyw_radio_power(dbm);
 }
 
 // One tone for tests/air.py, 0 dBm with size = CYW_RADIO_FULL

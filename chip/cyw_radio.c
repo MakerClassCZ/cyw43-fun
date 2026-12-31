@@ -282,7 +282,10 @@ void cyw_radio_gain_narrow(uint32_t g) {
 
 int cyw_radio_temperature(void) {
     uint32_t a = phy_r(0x4a4), b = phy_r(0x480), c = phy_r(0x6da);  // the ROM leaves them changed
+    uint32_t was = REG16(MAC_CAPTURE);
+    REG16(MAC_CAPTURE) = was | MAC_CAPTURE_ON_A_M;  // off after a recording: 15 too high
     int raw = (int16_t)CYW_ROM(ROM_SENSE, (uint32_t)cyw_phy, 1);
+    REG16(MAC_CAPTURE) = was;
     phy_w(0x4a4, a), phy_w(0x480, b), phy_w(0x6da, c);
     // Scale and zero are those of the firmware; here the reading comes with the other sign
     return (26127 - 161 * raw + 128) >> 8;
@@ -518,4 +521,35 @@ void cyw_radio_play_off(void) {
     phy_m(PHY_RX_ENABLE, PHY_RX_ENABLE_ON_M, PHY_RX_ENABLE_ON_M);
     phy_m(PHY_PLAYER, PHY_PLAYER_ON_M, 0);
     phy_r(PHY_PLAYER);  // that write waits for the next access, and a carrier would stay on air
+}
+
+static void until(uint32_t t) {
+    while ((int32_t)(cyw_cycles() - t) < 0) {
+    }
+}
+
+int cyw_radio_play_at(cyw_radio_play_t *p, uint32_t at, uint32_t piece) {
+    uint32_t us = CYW_BOX->mhz, now = cyw_cycles();
+    if ((int32_t)(at - now) < CYW_RADIO_PLAY_LEAD)
+        at = now + CYW_RADIO_PLAY_LEAD;
+    until(at - CYW_RADIO_PLAY_LEAD);
+    *p = (cyw_radio_play_t){.at = at, .piece = piece, .us = us, .lock = cyw_lock()};
+    cyw_radio_capture_stop();
+    int e = cyw_radio_play_on(piece, piece + CYW_RADIO_PIECE - 1);
+    if (e) {
+        cyw_unlock(p->lock);
+        return e;
+    }
+    if ((int32_t)(cyw_cycles() - at) > 0)
+        p->at = cyw_cycles();
+    until(at);
+    cyw_radio_play_start();
+    return CYW_OK;
+}
+
+void cyw_radio_play_end(cyw_radio_play_t *p) {
+    p->at += p->us;
+    until(p->at - p->us / 4);  // the segment must not start again
+    cyw_radio_play_off();
+    cyw_unlock(p->lock);
 }

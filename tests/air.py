@@ -48,6 +48,40 @@ def heard(tx, rx, turns, *how, size=950):  # rings while the tone is on air
     return x
 
 
+def plan(x, order):  # share of the energy that fits the segments, at the best shift
+    c = []
+    for k in range(8):
+        s = np.cumsum(np.append(0, x * np.exp(-2j * np.pi * (k + 1) * np.arange(len(x)) / 40)))
+        c.append(abs(s[40:] - s[:-40]) ** 2 / 40)
+    c = np.array(c)
+    e = np.cumsum(np.append(0, abs(x) ** 2))
+    e = e[40:] - e[:-40] + 1
+    best = 0
+    for s in range(-87 * 40, len(e) - 40 * 40, 2):
+        i = s + np.arange(128) * 40
+        m = (i >= 0) & (i < len(e))
+        best = max(best, np.median(c[order[m], i[m]] / e[i[m]]))
+    return best
+
+
+def segments(tx, rx):
+    order = np.random.randint(0, 8, 128).astype(np.uint8)
+    late = []
+    tx.power(0)
+    t = threading.Thread(target=lambda: late.append(tx.many(order.tobytes(), 2400, timeout=3)))
+    t.start()
+    time.sleep(0.02)
+    x = [ring(rx, False, 22) for _ in range(8)]
+    t.join()
+    fit = [max(plan(x, order), plan(x.conj(), order)) for x in x]
+    ok(
+        "1 us segments",
+        late == [0] and sum(f > 0.7 for f in fit) >= 4,  # others may be on air too
+        "late %s, fit" % late,
+        " ".join("%.2f" % f for f in fit),
+    )
+
+
 boards = [Chip(p) for p in sys.argv[1:3]]
 for a, b, name in ((0, 1, "first to second"), (1, 0, "second to first")):
     print("--", name)
@@ -61,6 +95,7 @@ for a, b, name in ((0, 1, "first to second"), (1, 0, "second to first")):
         f = peak(x)[0]
         ok("tone at %+.2f MHz" % (turns / 1.6), abs(f - turns / 1.6) < 0.1, "%+.3f" % f)
         ok("silent afterwards", after < 2 * before + 10, "%.0f, before %.0f" % (after, before))
+    segments(tx, rx)
     r = {}
     for turns in (1, -1, 5, -5, 8, -8, 14, -14):
         x = heard(tx, rx, turns, (True, 3), (False, 22), size=120)  # more is too much for the input

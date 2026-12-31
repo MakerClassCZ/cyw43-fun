@@ -6,7 +6,7 @@
 // signs of the turns from chip to chip are compared with the 16 symbols. If none fits well, the
 // symbol is done again: coherently, and a strong narrow neighbour (Bluetooth) is measured and taken
 // away. That takes longer than the symbol lasts; the ring of 205 us makes up for it. Transmitter: a
-// frame is put together from 8 pieces of 1 us, see cyw_radio_play_next().
+// frame is put together from 8 pieces of 1 us, see cyw_radio_play_at().
 //
 // Built with CYW_154_PSM, the PSM looks for the start of frames, also while this CPU is busy, and
 // plays the pieces: mac.py.
@@ -183,37 +183,21 @@ static void transmit(const ready_t *r, uint32_t t) {  // on air at t, or as soon
         return;
     }
 #endif
-    if ((int32_t)(t - cyw_cycles()) < (LEAD_US + 2) * US)
-        t = cyw_cycles() + (LEAD_US + 2) * US;
-    while ((int32_t)(cyw_cycles() - (t - LEAD_US * US)) < 0) {
+    while ((int32_t)(t - cyw_cycles()) > LEAD_US * US) {
     }
-    uint32_t was = cyw_lock();
-    sent_at = t + r->symbols * 16 * US;
+    cyw_radio_play_t p;
     cyw_radio_play_load(0, 8 * PIECE, wave);
-    uint32_t first = PIECE * r->piece[0];
-    if (cyw_radio_play_on(first, first + PIECE - 1) == CYW_OK) {
-        while ((int32_t)(cyw_cycles() - t) < 0) {
-        }
-        cyw_radio_play_start();
-        t += US / 4;
-        for (uint32_t i = 0; i < 16 * r->symbols; i++, t += US) {
-            uint32_t last = PIECE * r->piece[i] + PIECE - 1, next = PIECE * r->piece[i + 1];
-            int32_t d = cyw_cycles() - t;
-            if (d > US / 2)
-                count.late++;
-            while (d < 0)
-                d = cyw_cycles() - t;
-            cyw_radio_play_next(last, next);
-        }
-        while ((int32_t)(cyw_cycles() - t - US / 2) < 0) {  // half a piece more: the last odd chip
-        }
-        cyw_radio_play_off();
+    if (cyw_radio_play_at(&p, t, PIECE * r->piece[0]) == CYW_OK) {
+        for (uint32_t i = 1; i <= 16 * r->symbols; i++)
+            cyw_radio_play_then(&p, PIECE * r->piece[i]);
+        cyw_radio_play_end(&p);
+        sent_at = p.at - US;  // the last piece is only the second half of an odd chip
+        count.late += p.late;
     }
     listen();
 #ifdef CYW_154_PSM
     cyw_psm_resume();
 #endif
-    cyw_unlock(was);
 }
 
 // ---- noise -------------------------------------------------------------------------------------

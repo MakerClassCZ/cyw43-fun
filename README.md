@@ -315,7 +315,7 @@ cyw_add_program(chip SOURCES chip.c WIFI STACK 9000 LIBRARIES chip_lwip)
 
 **Transmitting**
 
-- `cyw_radio_play_...()` transmits custom samples at 40 MS/s, at about -4 to 10 dBm (measured on one board). The CPU can join 1 us segments into a signal of any length.
+- `cyw_radio_play_...()` transmits custom samples at 40 MS/s, at about -4 to 10 dBm (measured on one board). `cyw_radio_play_at()` starts at a given time and `cyw_radio_play_then()` adds 1 us segments, so a signal can have any length.
 - The sample memory is shared between receiving and transmitting. Switching takes 10 to 50 us.
 - You are responsible for complying with local radio regulations. The library only rejects carriers outside 2400 to 2483 MHz. This is not a certified transmitter; its spectrum was only compared with an ESP32-C5 and checked with another Pico W.
 

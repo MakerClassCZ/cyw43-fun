@@ -18,6 +18,7 @@ int cyw_radio_start(void);
 // a Pico W, and from 2307 MHz on a Pico 2 W. Reception of signals was tested only from 2390 to 2500
 // MHz; the antenna and the input stage are made for 2.4 GHz.
 enum { CYW_RADIO_MHZ_MIN = 2300, CYW_RADIO_MHZ_MAX = 2860 };
+
 int cyw_radio_tune(uint32_t mhz);
 // The same in Hz, in steps of 48 Hz. The crystal adds its own error, the same share of every
 // frequency: two boards were 42 kHz apart.
@@ -61,9 +62,10 @@ void cyw_radio_iq_fix(int a, int b);
 void cyw_radio_zero(void);
 
 // Chip temperature in degrees Celsius from the internal sensor. Call it after cyw_radio_start();
-// takes 0.13 ms. The Wi-Fi firmware provides the same value as "phy_tempsense": both read 28 to 30
-// on a Pico 2 W while the RP2350 sensor read 28. Readings start about 4 degrees lower in the first
-// seconds after power-up.
+// takes 0.13 ms. Transmitting really heats the chip: by 9 degrees in 20 ms and 21 in 2 s at full
+// power, most of it gone 0.1 s later. The Wi-Fi firmware provides the same value as
+// "phy_tempsense": both read 28 to 30 on a Pico 2 W while the RP2350 sensor read 28. Readings start
+// about 4 degrees lower in the first seconds after power-up.
 int cyw_radio_temperature(void);
 // Current signal level: 16 * mean of I*I + Q*Q over count samples (up to 65535). 0 = below the
 // resolution; use more gain or more samples. Takes count / 20 us, the CPU waits.
@@ -186,11 +188,58 @@ static inline void cyw_radio_play_start(void) {
 }
 
 // Continues playback at `first` after the word `last`, without a gap. `last` is the end of the
-// segment now playing, so call this during its playback. The CPU can join 1 us segments into a
-// signal of any length.
+// segment now playing, so call this during its playback. For a signal made of many short segments
+// use cyw_radio_play_at().
 static inline void cyw_radio_play_next(uint32_t last, uint32_t first) {
     REG16(MAC_PLAY_END) = last;
     REG16(MAC_PLAY_START) = first;
 }
 
 void cyw_radio_play_off(void);
+
+// Transmits a signal of any length, made of segments of 1 us (CYW_RADIO_PIECE words) without gaps,
+// at an exact time. A segment is given by the position of its first word in the sample memory:
+//     cyw_radio_play_load(0, 8 * CYW_RADIO_PIECE, waves);      // 8 different segments
+//     cyw_radio_play_t p;
+//     if (cyw_radio_play_at(&p, at, 40 * first) == CYW_OK) {   // at: time in cyw_cycles()
+//         for (int i = 0; i < n; i++)
+//             cyw_radio_play_then(&p, 40 * next[i]);           // waits for the right moment
+//         cyw_radio_play_end(&p);
+//     }
+//     cyw_radio_listen();
+// The code between two calls may take 100 cycles at 160 MHz. Interrupts are off from
+// cyw_radio_play_at() to cyw_radio_play_end(). Used by modules/ieee802154, modules/gfsk1m and
+// examples/nrf24.
+enum {
+    CYW_RADIO_PIECE = 40,
+    CYW_RADIO_PLAY_LEAD = 2900,  // cycles to turn the transmitter on
+};
+
+typedef struct {
+    uint32_t at;    // cyw_cycles() when the last segment starts, after cyw_radio_play_end() when it
+                    // ended
+    uint32_t late;  // segments that came too late; the signal is damaged there
+    uint32_t piece;  // the last segment
+    uint32_t us;     // cycles in 1 us
+    uint32_t lock;
+} cyw_radio_play_t;
+
+// Starts with this segment at `at`, or as soon as possible if that is less than CYW_RADIO_PLAY_LEAD
+// ahead. Measured on a Pico W: on air 0.05 to 0.3 us later. Stops a capture. Returns CYW_OK or
+// CYW_E_BAND.
+int cyw_radio_play_at(cyw_radio_play_t *p, uint32_t at, uint32_t piece);
+
+static inline void cyw_radio_play_then(cyw_radio_play_t *p, uint32_t piece) {
+    uint32_t from = p->at + p->us / 4;  // the segment before has surely started
+    int32_t d = cyw_cycles() - from;
+    if (d > (int32_t)p->us / 2)
+        p->late++;
+    while (d < 0)
+        d = cyw_cycles() - from;
+    cyw_radio_play_next(p->piece + CYW_RADIO_PIECE - 1, piece);
+    p->piece = piece;
+    p->at += p->us;
+}
+
+// Turns the transmitter off when the last segment is over
+void cyw_radio_play_end(cyw_radio_play_t *p);

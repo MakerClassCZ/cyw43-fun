@@ -7,18 +7,17 @@
 // Receiver: a look at the signal level every few us. If it is loud, the address is searched with
 // two samples in a bit, then the best sampling point is found, then the bits are read. The CPU is
 // slower than the signal at times; the ring of samples makes up for it. Transmitter: a packet is
-// put together from pieces of 1 us, see cyw_radio_play_next().
+// put together from pieces of 1 us, see cyw_radio_play_at().
 #include <math.h>
 #include <string.h>
 #include "cyw_radio.h"
 #include "types.h"
 
 enum {
-    N = 6144,      // samples in the ring at 40 MS/s; the rest of the memory keeps the waveforms
-    US = 160,      // cycles
-    AHEAD = 760,   // nobody waits for a sample further ahead
-    LEAD_US = 18,  // to turn the transmitter on
-    LOUD = 3,      // so many times the noise is a signal
+    N = 6144,     // samples in the ring at 40 MS/s; the rest of the memory keeps the waveforms
+    US = 160,     // cycles
+    AHEAD = 760,  // nobody waits for a sample further ahead
+    LOUD = 3,     // so many times the noise is a signal
     MOST = 8 + 40 + 9 + 256 + 16,  // bits
 };
 
@@ -126,34 +125,17 @@ static void listen(void) {
     cyw_wait_us(10);
 }
 
-static void transmit(uint32_t t) {  // on air at t, or as soon as it can
-    if ((int32_t)(t - cyw_cycles()) < (LEAD_US + 1) * US)
-        t = cyw_cycles() + (LEAD_US + 1) * US;
-    while ((int32_t)(cyw_cycles() - (t - LEAD_US * US)) < 0) {
-    }
-    uint32_t was = cyw_lock();
-    sent_at = t + pieces * US;
-    cyw_radio_capture_stop();
-    if (cyw_radio_play_on(piece[0], piece[0] + 39) == CYW_OK) {
-        while ((int32_t)(cyw_cycles() - t) < 0) {
-        }
-        cyw_radio_play_start();
-        t += US / 4;
-        for (uint32_t i = 0; i + 1 < pieces; i++, t += US) {
-            int32_t d = cyw_cycles() - t;
-            if (d > US / 2)
-                count.late++;
-            while (d < 0)
-                d = cyw_cycles() - t;
-            cyw_radio_play_next(piece[i] + 39, piece[i + 1]);
-        }
-        while ((int32_t)(cyw_cycles() - t - US / 2) < 0) {
-        }
-        cyw_radio_play_off();
+static void transmit(uint32_t at) {  // on air then, or as soon as it can
+    cyw_radio_play_t p;
+    if (cyw_radio_play_at(&p, at, piece[0]) == CYW_OK) {
+        for (uint32_t i = 1; i < pieces; i++)
+            cyw_radio_play_then(&p, piece[i]);
+        cyw_radio_play_end(&p);
+        sent_at = p.at;
+        count.late += p.late;
     }
     count.sent++;
     listen();
-    cyw_unlock(was);
 }
 
 // ---- noise, as in modules/ieee802154

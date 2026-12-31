@@ -4,9 +4,8 @@
 enum {
     N = GFSK_RING,
     US = GFSK_US,
-    AHEAD = 760,   // nobody waits for a sample further ahead
-    LEAD_US = 18,  // to turn the transmitter on
-    STEP = 20,     // samples of the ring between two of the search: two in a bit
+    AHEAD = 760,  // nobody waits for a sample further ahead
+    STEP = 20,    // samples of the ring between two of the search: two in a bit
 };
 
 int gfsk_dc_i, gfsk_dc_q;
@@ -50,40 +49,19 @@ static void listen(void) {
     lost = true;
 }
 
-uint32_t gfsk_send(const uint8_t *bits, uint32_t n, uint32_t t) {
-    uint32_t late = 0, phase = 0, before = bits[0];
-    if ((int32_t)(t - cyw_cycles()) < (LEAD_US + 1) * US)
-        t = cyw_cycles() + (LEAD_US + 1) * US;
-    while ((int32_t)(cyw_cycles() - (t - LEAD_US * US)) < 0) {
-    }
-    uint32_t was = cyw_lock();
-    cyw_radio_capture_stop();
-    uint32_t piece = N + (before * 3 * phases + phase) * 40;
-    if (cyw_radio_play_on(piece, piece + 39) == CYW_OK) {
-        while ((int32_t)(cyw_cycles() - t) < 0) {
-        }
-        cyw_radio_play_start();
-        t += US / 4;
-        for (uint32_t i = 0; i < n; i++, t += US) {
-            uint32_t bit = i + 1 < n ? bits[i + 1] : bits[i], k = before | bits[i] << 1;
+uint32_t gfsk_send(const uint8_t *bits, uint32_t n, uint32_t at) {
+    cyw_radio_play_t p = {0};
+    uint32_t phase = 0, k = bits[0] * 3;  // half a bit more in front
+    if (cyw_radio_play_at(&p, at, N + (k * phases + phase) * 40) == CYW_OK) {
+        for (uint32_t i = 0; i < n; i++) {
             phase = (phase + phases + (k == 3) - (k == 0)) % phases;
-            k = bits[i] | bit << 1, before = bits[i];
-            uint32_t to = N + (k * phases + phase) * 40;
-            int32_t d = cyw_cycles() - t;
-            if (d > US / 2)
-                late++;
-            while (d < 0)
-                d = cyw_cycles() - t;
-            cyw_radio_play_next(piece + 39, to);
-            piece = to;
+            k = bits[i] | bits[i + 1 < n ? i + 1 : i] << 1;
+            cyw_radio_play_then(&p, N + (k * phases + phase) * 40);
         }
-        while ((int32_t)(cyw_cycles() - t - US / 2) < 0) {
-        }
-        cyw_radio_play_off();
+        cyw_radio_play_end(&p);
     }
     listen();
-    cyw_unlock(was);
-    return late;
+    return p.late;
 }
 
 // ---- noise --------------------------------------------------------------------------------------
