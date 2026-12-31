@@ -28,8 +28,8 @@ The other side was a second board with the vendor firmware, driven with HCI comm
 
 | | Result |
 |---|---|
-| Inquiry from the second board | found in every one of 8 tries, in 0.02 to 0.6 s |
-| Connection, name, 20 echoes, disconnection | 6 of 6, connected in 0.05 s, all 120 echoes answered |
+| Inquiry from the second board | found with its name in every one of 8 tries on three boards, in 0.02 to 0.5 s |
+| Connection, name, 20 echoes, disconnection | 3 of 3, connected in 0.05 s |
 | The same with the finished UF2, 10 echoes | 3 of 3 on each: PicoPad, Pico W, Pico 2 W |
 | Echoes with 0 to 56 bytes of data, 10 of each size at once | 100 of 100 came back right |
 | 10 minutes connected, 5 echoes of 44 bytes every second | all 2985 came back right; 81 of 39262 received packets had a wrong checksum and were repeated |
@@ -37,6 +37,8 @@ The other side was a second board with the vendor firmware, driven with HCI comm
 | Central switched off | noticed after 2.0 s, the next connection worked |
 | Windows search of an address it had not seen before | listed as "Pico classic" in the first search, without a connection |
 | Windows connects to a serial port | refused, as intended |
+
+The 10 minutes were measured before the name was added to the answer to a search, everything else with the final code.
 
 Not tested with a phone or with `l2ping`.
 
