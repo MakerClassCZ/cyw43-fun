@@ -4,6 +4,7 @@ GSPI,0x01,RESPONSE_DELAY,,,bytes between command and data on function 0,public,d
 GSPI,0x04,INTERRUPT,,,error and interrupt flags; write 1 to clear,public,datasheet
 GSPI,0x04,INTERRUPT,0,NO_DATA,the data of a read were not ready,public,datasheet
 GSPI,0x04,INTERRUPT,7,F1_OVERFLOW,the last write to function 1 came too fast,public,datasheet
+GSPI,0x06,INTERRUPT_ENABLE,13,F1,"the interrupt of function 1, see SDIO_HOST_MASK, drives the data pin high while CS is high",measured,cyw43-driver; PicoPad
 GSPI,0x08,STATUS,,,bus status,public,datasheet
 GSPI,0x08,STATUS,0,NO_DATA,the data of a read were not ready,public,datasheet
 GSPI,0x08,STATUS,2,OVERFLOW,the last write came too fast,public,datasheet
@@ -47,7 +48,10 @@ PMU,0x664,PLL_DATA,,,"words 4 and 5 hold the dividers of the 960 MHz oscillator,
 CORE,0x000,CC_BASE,,,"chipcommon and PMU, wrapper at 0x18100000",public,cyw43-driver
 CORE,0x1000,MAC_BASE,,,"d11: MAC and access to PHY and radio, wrapper at 0x18101000",public,Nexmon
 CORE,0x2000,SDIO_BASE,,,"host interface, wrapper at 0x18102000",public,cyw43-driver
+CORE,0x2020,SDIO_HOST_STATUS,7,NOTIFY,the chip notified the host; write 1 to clear,measured,brcmfmac (sdio.c of Linux); PicoPad
+CORE,0x2024,SDIO_HOST_MASK,7,NOTIFY,which bits of SDIO_HOST_STATUS interrupt the host,measured,brcmfmac (sdio.c of Linux); PicoPad
 CORE,0x2040,SDIO_MAILBOX,1,INT_ACK,the host interrupts the Wi-Fi firmware; this only wakes it up,measured,brcmfmac (sdio.c of Linux); Pico 2 W
+CORE,0x2044,SDIO_HOST_MAILBOX,3,NOTIFY,sets bit 7 of SDIO_HOST_STATUS,measured,brcmfmac (sdio.c of Linux); PicoPad
 CORE,0x3000,CM3_BASE,,,"the Cortex-M3, wrapper at 0x18103000",public,cyw43-driver
 CORE,0x4000,SOCSRAM_BASE,,,"RAM, ROM and ROM patches, wrapper at 0x18104000",public,cyw43-driver
 CORE,0x100000,CC_WRAP,,,wrapper of chipcommon,public,cyw43-driver

@@ -37,8 +37,14 @@
 #define CC_BASE                  0x18000000u
 #define MAC_BASE                 0x18001000u
 #define SDIO_BASE                0x18002000u
+#define SDIO_HOST_STATUS         0x18002020u
+#define   SDIO_HOST_STATUS_NOTIFY_M    0x80u
+#define SDIO_HOST_MASK           0x18002024u
+#define   SDIO_HOST_MASK_NOTIFY_M      0x80u
 #define SDIO_MAILBOX             0x18002040u
 #define   SDIO_MAILBOX_INT_ACK_M       0x2u
+#define SDIO_HOST_MAILBOX        0x18002044u
+#define   SDIO_HOST_MAILBOX_NOTIFY_M   0x8u
 #define CM3_BASE                 0x18003000u
 #define SOCSRAM_BASE             0x18004000u
 #define CC_WRAP                  0x18100000u

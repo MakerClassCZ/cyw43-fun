@@ -20,6 +20,7 @@ Registers of the bus interface. They are managed by the library and have no publ
 | 0x4 | `INTERRUPT` |  |  | error and interrupt flags; write 1 to clear | public | datasheet |
 | 0x4 | `INTERRUPT` | 0 | NO_DATA | the data of a read were not ready | public | datasheet |
 | 0x4 | `INTERRUPT` | 7 | F1_OVERFLOW | the last write to function 1 came too fast | public | datasheet |
+| 0x6 | `INTERRUPT_ENABLE` | 13 | F1 | the interrupt of function 1, see SDIO_HOST_MASK, drives the data pin high while CS is high | measured | cyw43-driver; PicoPad |
 | 0x8 | `STATUS` |  |  | bus status | public | datasheet |
 | 0x8 | `STATUS` | 0 | NO_DATA | the data of a read were not ready | public | datasheet |
 | 0x8 | `STATUS` | 2 | OVERFLOW | the last write came too fast | public | datasheet |
@@ -50,7 +51,10 @@ Base addresses. The wrapper of each core is 1 MB higher.
 | 0x18000000 | `CC_BASE` |  |  | chipcommon and PMU, wrapper at 0x18100000 | public | cyw43-driver |
 | 0x18001000 | `MAC_BASE` |  |  | d11: MAC and access to PHY and radio, wrapper at 0x18101000 | public | Nexmon |
 | 0x18002000 | `SDIO_BASE` |  |  | host interface, wrapper at 0x18102000 | public | cyw43-driver |
+| 0x18002020 | `SDIO_HOST_STATUS` | 7 | NOTIFY | the chip notified the host; write 1 to clear | measured | brcmfmac (sdio.c of Linux); PicoPad |
+| 0x18002024 | `SDIO_HOST_MASK` | 7 | NOTIFY | which bits of SDIO_HOST_STATUS interrupt the host | measured | brcmfmac (sdio.c of Linux); PicoPad |
 | 0x18002040 | `SDIO_MAILBOX` | 1 | INT_ACK | the host interrupts the Wi-Fi firmware; this only wakes it up | measured | brcmfmac (sdio.c of Linux); Pico 2 W |
+| 0x18002044 | `SDIO_HOST_MAILBOX` | 3 | NOTIFY | sets bit 7 of SDIO_HOST_STATUS | measured | brcmfmac (sdio.c of Linux); PicoPad |
 | 0x18003000 | `CM3_BASE` |  |  | the Cortex-M3, wrapper at 0x18103000 | public | cyw43-driver |
 | 0x18004000 | `SOCSRAM_BASE` |  |  | RAM, ROM and ROM patches, wrapper at 0x18104000 | public | cyw43-driver |
 | 0x18100000 | `CC_WRAP` |  |  | wrapper of chipcommon | public | cyw43-driver |
