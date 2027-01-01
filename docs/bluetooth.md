@@ -14,6 +14,8 @@ The other procedures have no example yet. [Status](#status) says what each one w
 - Turn the radio block on first: `RADIO_WAKE |= 0x200`, wait 5 ms. Before that, an access to its registers can hang the bus.
 - Events come in `RADIO_EVENTS`: `DONE` (a packet ended), `HEADER` (a header was received), `SENT` (the own packet or the automatic answer went out). Write the bits back to clear them.
 - Classic Bluetooth counts time in ticks of 312.5 us (`BR_CLOCK`). A slot is 2 ticks, a frame 4 ticks (1.25 ms).
+- Read `BR_CLOCK` before `BR_CLOCK_US`, `BR_PICONET_CLOCK` and `BR_PICONET_CLOCK_US`: that read takes the values of all of them. Without it they show the old ones.
+- A received header is right when `BR_RESULT.HEADER` and `BR_HEADER.GOOD` are set and `BR_RESULT.HEADER_BAD` is not. Check all three before using its acknowledge bit.
 - To move the native clock: `BR_SELECT = 0`, `BR_CLOCK_MOVE = 0`, wait 20 us, `BR_CLOCK_ADD_US` = microseconds (0 to 312), `BR_CLOCK_ADD` = ticks, `BR_CLOCK_MOVE = 5`, wait 50 us. To move it back by d microseconds: `BR_CLOCK_ADD = 0xfffffff` (one tick back), `BR_CLOCK_ADD_US` = 312 - d.
 
 ## Bluetooth LE
@@ -155,11 +157,16 @@ Finding and calling.
 - Inquiry: `BR_TARGET_SYNC` = sync word of 0x9e8b33, `BR_INQUIRY_COUNT = 0xff`, `BR_HOP = 0x20`, `BR_PICONET = 0`, `BR_COMMAND = 0x800004`. Every `DONE` with an FHS packet and a good `BR_RESULT` is a device; its address is in `BR_HEARD`.
 - Page: `BR_TARGET_SYNC` and `BR_TARGET_UAP` of the device, `BR_INQUIRY_ANSWER = 0x60` (the called device gets LT_ADDR 1), `BR_HOP = 0`, `BR_PICONET = 2`, `BR_COMMAND = 0x820000`. `BR_STATUS.ANSWERING` followed by `DONE` means the device answered.
 
+Before every page after the first connection:
+
+1. Make the clock of the connection equal to the own clock again: `BR_SELECT = 0`, `BR_CLOCK_USED = 0`, `LE_CLOCK = 0x84`, `LE_CLOCK = 0x86` for 700 us, `LE_CLOCK = 4`.
+2. Put the phase of the native clock right. `BR_CLOCK_US` at the `DONE` of a page shows it: about 70 after a reset of the chip, 6 less after every page, and it moves with the native clock. It must be between 25 and 60; otherwise the other device answers the page but does not hear the connection. Move the clock by the difference to 45.
+
 ### A connection as the central
 
 After the page:
 
-1. Move the native clock back by 4 ticks (`BR_CLOCK_ADD = 0xffffffc`, see [Common](#common)). The clock is one frame ahead of what the page told the other device.
+1. Reset the state machine and read `BR_CLOCK_US`. Move the native clock back by 4 ticks (`BR_CLOCK_ADD = 0xffffffc`, see [Common](#common)), because it is one frame ahead of what the page told the other device. In the same move add 81 - `BR_CLOCK_US` microseconds; 74 to 92 works. Remember the new phase for the next page.
 2. `LE_CLOCK = 0x84` with `BR_SELECT = 0` (the `CENTRAL` bit).
 3. `BR_HOP = 1`, `BR_SEND_HEADER = 0x689` (a POLL packet for LT_ADDR 1), `BR_PICONET = 0`, `BR_COMMAND = 0x800001`.
 4. Write `BR_SEND_HEADER` again after every event, with the current sequence and acknowledge bits. With a single write only the first poll is answered. An acknowledgement is valid once: clear its bit after every `SENT`. Otherwise, when the next answer is not heard, the old bit confirms a packet that never arrived.
@@ -315,6 +322,8 @@ To receive, before the connection and again after every packet:
 
 Do this on both sides after the page and before the connection command; with AFH on, the page itself fails. In a running connection with another device the map comes in the LMP message `set_AFH`, which also says from which clock on it applies.
 
+To change the map during a connection, turn AFH on with all 79 channels at its start. Then agree on a frame (clock of the central >> 2) from which the new map applies. Both sides write the map and both counts in the frame before it: the central after `DONE`, the peripheral after `SENT`. The peripheral gets the clock of the central as `BR_CLOCK + BR_CLOCK_USED`. Before the next page write 0x60 to `BR_AFH` and 0 to both counts.
+
 ## Status
 
 The procedures ran on a Pico W, a PicoPad or both; the two examples also on a Pico 2 W.
@@ -334,6 +343,7 @@ The procedures ran on a Pico W, a PicoPad or both; the two examples also on a Pi
 | Classic: sniff mode as the central and the peripheral, 100 ms to 2.56 s | the vendor firmware |
 | Classic: sleeping in sniff mode, 100 ms to 1.28 s | the vendor firmware |
 | Classic: all packet types of the table, long data, AFH | a second board with the same program |
+| Classic: repeated connections as the central, acknowledged 2 Mb/s data both ways, changing the channels during a connection | a second board with the same program |
 | Classic: signal strength, transmit power | a second board, the vendor firmware |
 | Classic: a fixed channel | the vendor transmit and receive tests on two boards |
 

@@ -177,7 +177,7 @@ static void connection(const uint32_t fhs[5]) {
             continue;
         uint32_t result = REG32(BT_BR_RESULT), header = REG32(BT_BR_HEADER);
         if (result & BT_BR_RESULT_HEADER_BAD_M || !(result & BT_BR_RESULT_HEADER_M) ||
-            (header & 7) != address)
+            !(header & BT_BR_HEADER_GOOD_M) || (header & 7) != address)
             continue;
         if (first) {
             first = false;

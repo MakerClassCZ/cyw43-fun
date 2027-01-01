@@ -535,6 +535,7 @@
 #define BT_SCO_LENGTH            0x318ae4u
 #define BT_BR_WINDOW             0x318b0cu
 #define BT_BR_HEADER             0x318b28u
+#define   BT_BR_HEADER_GOOD_M          0x40000u
 #define BT_BR_RESULT             0x318b2cu
 #define   BT_BR_RESULT_HEADER_BAD_M    0x1u
 #define   BT_BR_RESULT_HEADER_M        0x2u
