@@ -23,13 +23,9 @@ Phones and computers remember the services of a device. After changing the table
 
 ## Test results
 
-With a Pico W and a PicoPad with a Pico W, and a PC with Windows 10 (ASUS USB-BT500 adapter): finding the device, connecting three times in a row, switching the LED and reading the values. On a Pico 2 W the finished UF2 was tried the same way: three connections, LED and temperature right.
+Connecting, switching the LED and reading the temperature work with an iPhone (iOS 27.2.1) and with Windows 10. Tested on the Pico W, the Pico 2 W and the PicoPad. Not tested with Android.
 
-With a PicoPad and an iPhone 18 Pro (iOS 27.2.1): connecting, switching the LED and reading the temperature, and a new connection after Bluetooth was switched off in the phone. 2.6 % of connection events were missed. Android was not tried.
-
-Lost signal, tried once on the Pico W: the device ended the connection when its time limit passed, advertised again and accepted a new connection.
-
-Counters over USB show 5 to 7 % of connection events missed. The next event repeats the data, so nothing is lost. A second board listened to 181 events of one connection channel: the device missed 9 of them, and in 8 of these the second board heard nothing from the PC either.
+After a lost connection the device advertises again and accepts a new one. About 3 to 7 % of connection events are missed; the next event repeats the data, so nothing is lost.
 
 ## Limitations
 

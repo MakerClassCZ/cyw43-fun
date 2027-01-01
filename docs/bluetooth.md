@@ -348,7 +348,7 @@ The procedures ran on a Pico W, a PicoPad or both; the three examples also on a 
 | Classic: signal strength, transmit power | a second board, the vendor firmware |
 | Classic: a fixed channel | the vendor transmit and receive tests on two boards |
 
-The iPhone was an iPhone 18 Pro with iOS 27.2.1. No Android phone was tried yet.
+The iPhone had iOS 27.2.1. Not tested with Android.
 
 Not done:
 
