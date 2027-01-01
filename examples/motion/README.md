@@ -26,13 +26,7 @@ The board then prints the change of the signal five times per second. The LED is
 
 ## Test results
 
-One room, one access point at -62 dBm, 105 seconds, alternating 15 seconds of walking and 15 seconds of standing still:
-
-- About 85 of 100 requests per second were answered.
-- Walking changed the signal by 8 to 26%, typically 17%. Without movement it was typically below 1.3%, with one short peak of 5%.
-- With the limit derived from the first quiet period, walking was detected all the time. One of the three later quiet periods had a false alarm of about one second.
-
-These numbers come from a recording that was evaluated with `motion.c` on a PC. The example itself was tried by walking and standing still next to a Pico W; on a Pico 2 W, the list of networks and the measurement were checked.
+In one room with an access point at -62 dBm, walking changes the signal by 8 to 26 %. Without movement the change is typically below 1.3 %. Walking was detected all the time; a short false alarm is possible. Walking was tested on a Pico W; on a Pico 2 W only the measurement itself.
 
 ## Limitations
 

@@ -21,7 +21,8 @@ What you can do with it:
 - **HTTPS offload.** TLS runs in the chip and saves RAM and CPU time on the Pico.
 - **Wi-Fi frames without vendor firmware.** The examples include ESP-NOW and a WPA2 client.
 - **Raw radio access.** Receive samples at 20 or 40 MS/s, transmit at 40 MS/s, or use the board as an SDR receiver.
-- **Bluetooth** through BTstack with the Wi-Fi CPU free for your code, or custom GFSK packets without a stack.
+- **Bluetooth without vendor firmware.** The examples include an LE device for a phone and sound over classic Bluetooth. They are basic demonstrations without pairing and encryption.
+- **Bluetooth through BTstack** with the vendor firmware, while the Wi-Fi CPU is free for your code, or custom GFSK packets without a stack.
 
 Limits:
 
@@ -35,7 +36,7 @@ Limits:
 | `cyw_add_program()` option | runs on | Wi-Fi | Bluetooth | direct radio access | memory |
 |---|---|---|---|---|---|
 | none, or `RADIO` | Wi-Fi CPU | no | yes, with the vendor firmware on the Bluetooth CPU | with `RADIO`; shares the antenna with Bluetooth | up to 505 KB |
-| `BT` | Bluetooth CPU | no | no | no | 160 KB |
+| `BT` | Bluetooth CPU | no | without the vendor firmware, by writing registers: [docs/bluetooth.md](docs/bluetooth.md) | Bluetooth radio only | 160 KB |
 | `WIFI` | Wi-Fi CPU, alongside the firmware | yes | no | no | up to about 185 KB |
 
 ## Example
@@ -174,7 +175,7 @@ The build generates `chip.h` from `chip.c`, with a host function for each declar
 | `cyw_up()`, `cyw_down()` | power-cycle the chip; power it off |
 | `cyw_pin_out(CYW_LED, true)`, `cyw_pin_in(CYW_USB_POWER)` | access the three chip pins from the Pico while the chip is powered; not with `cyw_wifi` |
 
-**Overclocking.** The default clocks are 96 MHz (Wi-Fi CPU) and 48 MHz (Bluetooth CPU); anything above is overclocking. 192 and 120 MHz worked on both test boards at room temperature. Changing the Wi-Fi CPU clock restarts the chip. The Bluetooth CPU clock can be changed at run time, but `cyw_dma_start()` returns false there above 48 MHz. Above 96 MHz radio signal quality drops slightly, which only matters at high Wi-Fi data rates.
+**Overclocking.** The default clocks are 96 MHz (Wi-Fi CPU) and 48 MHz (Bluetooth CPU); anything above is overclocking. 192 and 120 MHz work at room temperature on the two boards tested. Changing the Wi-Fi CPU clock restarts the chip. The Bluetooth CPU clock can be changed at run time, but `cyw_dma_start()` returns false there above 48 MHz. Above 96 MHz radio signal quality drops slightly, which only matters at high Wi-Fi data rates.
 
 ### Troubleshooting
 
@@ -203,6 +204,7 @@ bt_primes_wait(&b);
 
 `examples/two_cpus` counts primes on both CPUs in 0.36 s. One RP2040 core at 125 MHz needs 0.78 to 0.80 s.
 
+- The program can use the Bluetooth radio without the vendor firmware. [docs/bluetooth.md](docs/bluetooth.md) describes the procedures, `examples/ble_bare`, `classic_bare` and `classic_audio` use them.
 - Only one program can be loaded after each `cyw_up()`.
 - 128 KB is available for the program and 32 KB in the section `.ram2`.
 - `CYW_SHARED()`, `CYW_QUEUE()`, and structures or arrays as call arguments are not supported, because the Pico cannot safely read the Bluetooth RAM while the CPU runs. The build reports an error.
@@ -248,9 +250,9 @@ cyw_check(cyw_bt_air_listen(2460, 0x5a3c9617));              // receiver
 int n = cyw_bt_air_recv(text, sizeof text);                  // length, or CYW_E_TIMEOUT if nothing new
 ```
 
-A message is repeated until it is replaced or stopped: 1600 times per second up to 36 bytes, 800 times at 60 bytes (longer messages were not measured). The receiver returns each message once. The radio is half-duplex and the transmit power is fixed. `examples/bt_air` is a serial chat between two Picos. `python/cyw.py` has the same functions as `c.bt_air_send()`, `c.bt_air_listen()` and `c.bt_air_recv()`.
+A message is repeated until it is replaced or stopped: 1600 times per second up to 36 bytes, 800 times at 60 bytes. The receiver returns each message once. The radio is half-duplex and the transmit power is fixed. `examples/bt_air` is a serial chat between two Picos. `python/cyw.py` has the same functions as `c.bt_air_send()`, `c.bt_air_listen()` and `c.bt_air_recv()`.
 
-`cyw_bt_adv_send()`, `cyw_bt_adv_listen()` and `cyw_bt_adv_recv()` send and receive standard LE advertisements. `examples/bt_adv` advertises as `cyw43-fun` and lists nearby devices. Connections require BTstack.
+`cyw_bt_adv_send()`, `cyw_bt_adv_listen()` and `cyw_bt_adv_recv()` send and receive standard LE advertisements. `examples/bt_adv` advertises as `cyw43-fun` and lists nearby devices. These functions do not make connections; use BTstack for them.
 
 Both APIs are in [cyw/bluetooth.h](include/cyw/bluetooth.h). Link `cyw_bluetooth`; they cannot be combined with BTstack.
 
@@ -308,20 +310,20 @@ cyw_add_program(chip SOURCES chip.c WIFI STACK 9000 LIBRARIES chip_lwip)
 - `cyw_radio_listen()` writes samples continuously at 40 MS/s into a 205 us ring buffer. The Wi-Fi CPU can read only part of them, even at 160 MHz.
 - `cyw_radio_dbm()` returns the signal strength with the narrow filter, from -100 to about -60 dBm. The scale is derived from receiver noise, not a calibrated source: absolute values can be off by 5 dB, differences were accurate within 1 dB.
 - `cyw_radio_level()` measures the received power in hardware, over up to 65535 samples at 20 MS/s. Useful for comparing channels.
-- `cyw_radio_busy()` returns true while the channel is busy: a signal above the level set with `cyw_radio_busy_level()`, or a Wi-Fi frame. It reacts about 7 us after a signal starts (measured on one Pico W). The level also decides when Wi-Fi frames wait for a free channel.
+- `cyw_radio_busy()` returns true while the channel is busy: a signal above the level set with `cyw_radio_busy_level()`, or a Wi-Fi frame. It reacts about 7 us after a signal starts. The level also decides when Wi-Fi frames wait for a free channel.
 - `cyw_radio_zero()` removes the DC offset in 2 ms. The offset changes with every start, gain and frequency; at high gain it can reach half of the range and hide weak frames. Call it after `cyw_radio_listen()` and after each gain or frequency change.
-- `cyw_radio_iq_fix()` corrects I/Q imbalance. It improves image rejection from 38–40 dB to at least 50 dB with a pair of values found for each board (measured on two boards). Useful for recordings and spectra, not needed for decoding frames.
+- `cyw_radio_iq_fix()` corrects I/Q imbalance. It improves image rejection from 38–40 dB to at least 50 dB with a pair of values found for each board. Useful for recordings and spectra, not needed for decoding frames.
 - The narrow filter mode always uses full input gain; gain steps only scale the output. A strong nearby transmitter overloads it at any setting, for example 0 dBm from an adjacent board.
 
 **Transmitting**
 
-- `cyw_radio_play_...()` transmits custom samples at 40 MS/s, at about -4 to 10 dBm (measured on one board). `cyw_radio_play_at()` starts at a given time and `cyw_radio_play_then()` adds 1 us segments, so a signal can have any length.
+- `cyw_radio_play_...()` transmits custom samples at 40 MS/s, at about -4 to 10 dBm. `cyw_radio_play_at()` starts at a given time and `cyw_radio_play_then()` adds 1 us segments, so a signal can have any length.
 - The sample memory is shared between receiving and transmitting. Switching takes 10 to 50 us.
-- You are responsible for complying with local radio regulations. As a guard against a forgotten retune, `cyw_radio_play_...()` refuses carriers outside 2400 to 2483 MHz unless the program is built with `OPTIONS -DCYW_RADIO_PLAY_ANYWHERE`; frames sent by the Wi-Fi modem are not checked. This is not a certified transmitter; its spectrum was only compared with an ESP32-C5 and checked with another Pico W.
+- You are responsible for complying with local radio regulations. As a guard against a forgotten retune, `cyw_radio_play_...()` refuses carriers outside 2400 to 2483 MHz unless the program is built with `OPTIONS -DCYW_RADIO_PLAY_ANYWHERE`; frames sent by the Wi-Fi modem are not checked. This is not a certified transmitter, and its spectrum was only compared with that of other boards.
 
 **Wi-Fi frames**
 
-- [chip/cyw_rx.h](chip/cyw_rx.h) receives long frames into RAM by DMA; without it only the first 512 bytes are readable. In a test network all 2683 frames of 600 to 1500 bytes at 24 Mb/s arrived (1216 on a Pico W, 1467 on a Pico 2 W), two of them with a wrong checksum. See `tests/rx.c`.
+- [chip/cyw_rx.h](chip/cyw_rx.h) receives long frames into RAM by DMA; without it only the first 512 bytes are readable. Frames of up to 1500 bytes at 24 Mb/s are received with practically no loss. See `tests/rx.c`.
 - [chip/cyw_ccmp.h](chip/cyw_ccmp.h) uses the MAC hardware for WPA2 AES encryption and decryption. The result is known at the end of the frame, early enough to acknowledge it at 96 MHz. See `examples/wifi_bare`.
 
 **Other**
@@ -356,7 +358,7 @@ The examples below have READMEs with requirements, test results and limitations.
 |---|---|
 | [`espnow`](examples/espnow) | ESP-NOW with the standard Wi-Fi firmware, also while connected to a network. Does not need this library |
 | [`espnow_bare`](examples/espnow_bare) | ESP-NOW without vendor firmware, with optional encryption |
-| [`wifi_bare`](examples/wifi_bare) | WPA2 client without vendor firmware, 1 MB in about 1.4 s. An experiment; for products use the pico-sdk driver |
+| [`wifi_bare`](examples/wifi_bare) | WPA2 client without vendor firmware, about 5 Mb/s. An experiment; for products use the pico-sdk driver |
 
 | Thread and Zigbee | |
 |---|---|

@@ -12,10 +12,8 @@ Copy `wlan.c`, `frame.h`, `espnow.c` and `bare.h` from this folder and `espnow.h
 
 ## Test results
 
-Random backoff was added after the measurements listed below. Two Pico W boards sending to each other at full speed lost no message and 5 to 8% of transmissions had to be repeated. Before, up to 16 of 17 messages of one board were lost. Messages sent one right after the other are about 15% slower; after a pause of 0.4 ms or more there is nothing left to wait for.
+Tested on a Pico W and a Pico 2 W, with each other and with ESP-NOW from ESP-IDF on an ESP32-C6:
 
-Pico W and Pico 2 W on channel 6, against ESP-NOW from ESP-IDF on an ESP32-C6 and against each other:
-
-- 890 of 890 messages at 1 Mb/s were acknowledged. A 20-byte message with its acknowledgement takes 1.3 ms.
-- 180 of 180 encrypted messages were exchanged with the ESP32-C6. As on the ESP32, replayed messages are not detected.
-- At 54 Mb/s without retries, a Pico W received 240 of 240 messages from an ESP32-C6 set to 5 or 8 dBm. At higher power that board distorts its own signal: 147 of 160 were received at 11 dBm, 19 of 160 at 14 dBm and none at 17 dBm.
+- All acknowledged messages arrived, with and without encryption, also when two boards send to each other at full speed. A 20-byte message with its acknowledgement takes 1.3 ms, plus the random backoff when it directly follows another one.
+- Reception works up to 54 Mb/s. At this rate the sender should not use full power: the ESP32-C6 distorts its own signal above about 8 dBm.
+- As on the ESP32, replayed messages are not detected.

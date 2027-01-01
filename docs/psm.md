@@ -47,7 +47,7 @@ if (cyw_psm_report() != was) ...
 
 ## Pausing
 
-**Stopping a program while it reads samples can hang the MAC bus**, and only `cyw_up()` recovers it. A test with 10000 stops at arbitrary moments hung in all three attempts. With `.rest`, 10000 stops succeeded at both 96 and 160 MHz.
+**Stopping a program while it reads samples can hang the MAC bus**, and only `cyw_up()` recovers it. A stop at `.rest` is safe.
 
 `cyw_psm_stop()` and `cyw_psm_pause()` therefore set `ASK` and wait until the program reaches `.rest`. The program must check `ASK` at least every 0.5 ms, at a point where no sample read is in progress, and jump to `.rest`. Without this check, `cyw_psm_pause()` returns false after 1 ms and `cyw_psm_stop()` stops the program immediately, wherever it is.
 

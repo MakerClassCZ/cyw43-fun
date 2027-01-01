@@ -22,22 +22,12 @@ To see the name on a phone, use an app that can scan on the LE Coded PHY, and a 
 
 ## Test results
 
-The Pico W was in a PicoPad at -4 dBm, all boards in one room.
+Tested on a Pico W in both directions with a Feather nRF52840, and sending to an ESP32-C6 with NimBLE:
 
-An ESP32-C6 with NimBLE, scanning on the LE Coded PHY only, received 32 of about 36 advertisements of the Pico, both at 125 kb/s and at 500 kb/s.
-
-For numbers in both directions the other side was a Feather nRF52840. Its radio does the coding in hardware. Received of 100, with 30 bytes of data:
-
-| | 125 kb/s | 500 kb/s |
-|---|---|---|
-| Feather to Pico, advertisement and its data packet | 93 | 98 |
-| Pico to Feather, data packet | 99 | 100 |
-| Feather to Pico, single packets at -80 dBm | 96 | 97 |
-| Feather to Pico, single packets at -99 dBm | 86 | 25 |
-
-Most of the losses at strong signals come from short bursts of other devices: a packet at 125 kb/s is long, and the error correction does not repair a gap of 0.1 ms.
-
-Remote ID was tested with messages in the format of [opendroneid-core-c](https://github.com/opendroneid/opendroneid-core-c), sent by the Feather.
+- With a strong signal 93 to 100 % of the packets arrive at the Feather and from it, at both rates. The ESP32-C6 received about 90 % of the advertisements.
+- At -99 dBm the Pico receives 86 % of the packets at 125 kb/s and 25 % at 500 kb/s.
+- Short bursts of other devices cause most of the losses at strong signals: a packet at 125 kb/s is long, and the error correction does not repair a gap of 0.1 ms.
+- Remote ID messages in the format of [opendroneid-core-c](https://github.com/opendroneid/opendroneid-core-c) are decoded.
 
 ## Limitations
 

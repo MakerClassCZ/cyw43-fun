@@ -8,9 +8,9 @@ The radio is tuned halfway between the channels. The PSM separates them (`split.
 
 ## Limitations
 
-- It is more sensitive to interference than `examples/sniffer`: a Pico W (PicoPad) lost 7 % of the frames on one channel where the single-channel sniffer lost 1 %. Use that one if you need only one channel.
+- It is more sensitive to interference than `examples/sniffer`: with interference it can lose 7 % of the frames where the single-channel sniffer loses 1 %. Use that one if you need only one channel.
 - A frame 39 dB weaker than a simultaneous frame on the other channel is lost. A difference of 24 dB caused no loss.
 
 ## Test results
 
-With an ESP32-C5 and an ESP32-C6 transmitting continuously, one on each channel, a Pico 2 W lost 5 of 1739 frames, although most of them overlapped with a frame on the other channel.
+With two boards transmitting continuously, one on each channel, a Pico 2 W lost 0.3 % of the frames, although most of them overlapped with a frame on the other channel.

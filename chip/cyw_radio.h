@@ -57,8 +57,8 @@ void cyw_radio_iq_fix(int a, int b);
 
 // Reduces the DC offset of I and Q to less than about 50, in 2 ms. Call it after cyw_radio_listen()
 // and after each gain or frequency change. The offset differs after every start and reaches up to
-// 2300 at high gain, more than half of the range. Offsets near 1000 already caused weak signals to
-// be lost: 24 of 48 starts of a PicoPad with gain_narrow(5) missed frames at -90 dBm.
+// 2300 at high gain, more than half of the range. Offsets near 1000 already hide weak signals, for
+// example frames at -90 dBm with gain_narrow(5).
 void cyw_radio_zero(void);
 
 // Chip temperature in degrees Celsius from the internal sensor. Call it after cyw_radio_start();
@@ -77,8 +77,7 @@ uint32_t cyw_radio_level(uint32_t count);
 // cyw_radio_start().
 // Useful levels are -90 and higher; receiver noise is at about -97. The scale is that of the signal
 // strength reported for received frames, not calibrated. Tested with signals from -90 to -63 dBm.
-// Measured on a Pico W: true about 7 us after a signal starts, 200 us bursts lasted 197 us, about
-// 2% true readings at 2490 MHz without a signal. Non-Wi-Fi signals below the level can also return
+// It returns true about 7 us after a signal starts, and in about 2% of the readings without a signal. Non-Wi-Fi signals below the level can also return
 // true, in about half of the readings, because the receiver searches them for a frame.
 // The level also applies to transmissions that wait for a free channel (MAC_BACKOFF and
 // MAC_TX_CONTROL_LISTEN_M): at -105 dBm no frame was sent. The default is -69.
@@ -159,8 +158,8 @@ static inline int cyw_radio_q40(uint32_t w) {
 // the check off: OPTIONS -DCYW_RADIO_PLAY_ANYWHERE in cyw_add_program(). Frames sent by the Wi-Fi
 // modem (modules/wifi_mac) are not checked at all.
 
-// Transmit power, about -4 to 10 dBm for samples with amplitude CYW_RADIO_FULL. Measured on one
-// board against an adjacent ESP32-C5. Wi-Fi frames at 54 Mb/s are undistorted up to 8 dBm.
+// Transmit power, about -4 to 10 dBm for samples with amplitude CYW_RADIO_FULL. The scale is
+// approximate. Wi-Fi frames at 54 Mb/s are undistorted up to 8 dBm.
 void cyw_radio_power(int dbm);
 // Highest power without distorting 54 Mb/s Wi-Fi frames: cyw_radio_power(9) with the DAC attenuator
 // off. cyw_radio_power(10) scales the samples until they clip.

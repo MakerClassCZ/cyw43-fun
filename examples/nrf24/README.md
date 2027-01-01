@@ -26,15 +26,10 @@ The CRC has 16 bits, the default of RF24.
 
 ## Test results
 
-Not tested with a real nRF24L01+. The other side was a Feather nRF52840 with the library [nrf_to_nrf](https://github.com/TMRh20/nrf_to_nrf), which implements the same protocol. The Pico W was in a PicoPad at -4 dBm, both boards in one room, on channel 44. Received messages of 100, with a payload of 32 bytes:
+Not tested with a real nRF24L01+. Tested on a Pico W with a Feather nRF52840 and the library [nrf_to_nrf](https://github.com/TMRh20/nrf_to_nrf), which implements the same protocol:
 
-| | 1 Mb/s | 2 Mb/s | 250 kb/s |
-|---|---|---|---|
-| Feather to Pico, one try | 97 | 99 | 94 |
-| Pico to Feather, one try | 99 | 98 | 100 |
-| Both directions, acknowledged, with retries | 100 | 100 | 100 |
-
-These numbers are from moments without other signals nearby. Interference costs retries, most of them at 2 Mb/s: there the CPU searches for the address slower than the signal comes.
+- With acknowledgements and retries, all messages arrived in both directions at 250 kb/s, 1 Mb/s and 2 Mb/s. Without retries it was 94 to 100 %.
+- Interference costs retries, most of them at 2 Mb/s: there the CPU searches for the address slower than the signal comes.
 
 The program also builds for the Pico 2 W but was not run on it. Range was not measured.
 

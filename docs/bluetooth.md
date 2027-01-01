@@ -8,7 +8,7 @@ Example code:
 - `examples/classic_bare`: classic Bluetooth inquiry scan, page scan and a connection as the peripheral
 - `examples/classic_audio`: classic Bluetooth page and a connection as the central, repeated connections, 2 Mb/s packets with repeating, adaptive channels (AFH)
 
-The other procedures have no example yet. [Status](#status) says what each one was checked against.
+The other procedures have no example. [Status](#status) says what each one was checked against.
 
 ## Common
 
@@ -214,7 +214,7 @@ The two sides are silent most of the time and meet only at the anchor points. Th
 5. Exchange packets as in the running connection for 2 frames (the peripheral for the agreed number of attempts), or longer while there is data. Then pause again.
 6. To leave sniff mode, give the command and do not pause any more.
 
-**Clock correction.** The clocks of two boards drift apart, 13 us a second between the two measured, and the chip does not correct this in sniff mode. The peripheral does it in the program:
+**Clock correction.** The clocks of two boards drift apart, for example by 13 us a second, and the chip does not correct this in sniff mode. The peripheral does it in the program:
 
 1. At the first anchor point with a packet, keep the time from the command to the first good `HEADER` as the reference. The time of `DONE` depends on the length of the packet.
 2. At every later anchor point compare that time with the reference. Ignore a difference above 100 us: the first packet was missed and this is a later one.

@@ -174,8 +174,8 @@ def doc():
     o += [
         "## PHY registers that can hang the bus",
         "",
-        "After `cyw_radio_start()`, 1042 PHY registers were written with each bit toggled in turn, and none hung the bus (PicoPad). "
-        "With the radio started by the Wi-Fi firmware, a write to any of these %d registers hung the chip bus until the next power cycle. The cause is unknown:"
+        "After `cyw_radio_start()` no register is known to hang the bus. "
+        "With the radio started by the Wi-Fi firmware, a write to any of these %d registers hangs it until the next power cycle:"
         % len(hangs),
         "",
         ", ".join("0x%x" % x for x in hangs),
@@ -184,7 +184,7 @@ def doc():
     o += [
         "## Capture events",
         "",
-        "Events for `cyw_radio_capture(event, after)`. Times are relative to the start of a frame, measured on a PicoPad.",
+        "Events for `cyw_radio_capture(event, after)`. Times are relative to the start of a frame.",
         "",
         "| event | description |",
         "|---|---|",
@@ -201,11 +201,9 @@ def doc():
         "| 18, 21 | always active, triggers immediately |",
         "| 27, 28 | comparison with `PHY_CAP_COMPARE`; not investigated |",
         "",
-        "Events 3, 7 and 9 were measured on a Pico W relative to events 10, 19 and 20 in the same run and converted to the",
-        "time scale of this table. The intervals between events are accurate to 0.1 us, the times from the frame start to about",
-        "0.8 us. OFDM events have the same timing for 6 and 54 Mb/s frames. They require a fixed gain suited to the signal: at",
-        "gain 20 and 24 they stopped 18 to 20 of 20 captures at the start of a frame from a transmitter on the same desk, and",
-        "none with that transmitter off. At gain 30, events 3, 7, 9 and 19 also trigger on noise.",
+        "The intervals between events are accurate to 0.1 us, the times from the frame start to about 0.8 us. OFDM events have",
+        "the same timing for 6 and 54 Mb/s frames. They require a fixed gain suited to the signal: 20 to 24 for a transmitter on",
+        "the same desk. At gain 30, events 3, 7, 9 and 19 also trigger on noise.",
         "",
     ]
     o += [

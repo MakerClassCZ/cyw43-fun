@@ -52,13 +52,13 @@ The PSM reduces frame loss because the CPU no longer has to process noise:
 
 | | with PSM | without PSM |
 |---|---|---|
-| lost frames from an adjacent ESP32-C5, Pico W | 4 of 2358 | 38 of 2362 |
-| the same, Pico 2 W | 4 of 790 | 36 of 790 |
+| lost frames from an adjacent board, Pico W | 0.2 % | 1.6 % |
+| the same, Pico 2 W | 0.5 % | 4.6 % |
 | Thread under heavy two-way traffic, Pico W: sent frames retransmitted | 3.5 % | 7.0 % |
 | the same: received frames retransmitted | 1.2 % | 3.3 % |
 
-Most of the remaining losses are collisions: with pauses between messages, 0 of 1400 were lost. When a neighbouring transmitter is much stronger than the received frames, both versions lose about the same.
+Most of the remaining losses are collisions. When a neighbouring transmitter is much stronger than the received frames, both versions lose about the same.
 
 ## Test results
 
-Thread and Zigbee were tested with the PSM on both boards. Matter was tested only as a Thread device (joining and pings), not with a controller.
+Thread and Zigbee work with the PSM on both boards. Matter was tested with the PSM only as a Thread device (joining and pings), not with a controller.

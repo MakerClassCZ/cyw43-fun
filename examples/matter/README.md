@@ -20,9 +20,8 @@ Paired controllers are stored in flash.
 
 ## Test results
 
-Pico W and Pico 2 W with Home Assistant 2026.8.1 (Matter server with SDK 2025.7.0) and a controller based on matter.js 0.18.2:
+Pico W and Pico 2 W with Home Assistant 2026.8.1 and with a controller based on matter.js 0.18.2:
 
-- Commissioning takes 9 to 19 s, a command 40 to 110 ms. The board reconnects after a restart; the first command then took 13 s.
-- Commissioning from an iPhone through the Home Assistant app failed for an unknown reason. Apple Home and Google Home were not tested.
-
-These tests were done before the radio module used the PSM. Since then only the Thread connection has been tested (joining and pings), not a Matter controller.
+- Commissioning takes 9 to 19 s, a command 40 to 110 ms. The board reconnects after a restart.
+- Commissioning from an iPhone through the Home Assistant app has not succeeded. Apple Home and Google Home were not tested.
+- The controllers were tested with an earlier version of the radio module, which did not use the PSM. With the current one only the Thread connection was tested (joining and pings).

@@ -26,12 +26,7 @@ There are no acknowledgements in this protocol, so a lost message stays lost. Ch
 
 ## Test results
 
-Not tested with a real micro:bit. The other side was a Feather nRF52840, the chip family of the micro:bit V2, with the radio settings and message formats of the official source code. The Pico W was in a PicoPad at -4 dBm, the Feather at 0 dBm, both in one room. Received messages of 200, with 29 bytes of data:
-
-| | channel 44, quiet | channel 7, with Wi-Fi traffic |
-|---|---|---|
-| Feather to Pico | 198 | 189 |
-| Pico to Feather | 200 | 189 |
+Not tested with a real micro:bit. Tested on a Pico W with a Feather nRF52840, which has the chip family of the micro:bit V2, using the radio settings and message formats of the official source code. On a quiet channel 99 to 100 % of the messages arrived, on a channel with Wi-Fi traffic about 95 %.
 
 The program also builds for the Pico 2 W but was not run on it. Range was not measured.
 

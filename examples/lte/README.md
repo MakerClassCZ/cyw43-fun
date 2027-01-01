@@ -33,7 +33,7 @@ The board streams 1 MHz of the spectrum without gaps, 2 bits each for I and Q. A
 3. The symbols of all repetitions are added up. This makes a signal readable that is 20 dB below the noise.
 4. The control channel tells where SIB1 is. A checksum (CRC) confirms the message.
 
-The crystal of the board drifts as it warms up, by 0.25 ppm in 5 minutes in one test. The station is much more accurate, so the program returns to the middle of the channel after every 5 pieces, measures the error there and interpolates it for the others.
+The crystal of the board drifts as it warms up, for example by 0.25 ppm in 5 minutes. The station is much more accurate, so the program returns to the middle of the channel after every 5 pieces, measures the error there and interpolates it for the others.
 
 | File | |
 |---|---|
@@ -45,13 +45,12 @@ The code is written from the 3GPP specifications TS 36.211, 36.212, 36.213 and 3
 
 ## Test results
 
-With one station (2670 MHz, 20 MHz channel, 4 antennas) and a Pico 2 W under a window, about 21 dB below the noise per subcarrier:
+Tested with a Pico 2 W under a window and one station (2670 MHz, 20 MHz channel, 4 antennas). The signal was about 21 dB below the noise per subcarrier.
 
-- One complete run with search took 6.5 minutes. Two more runs with the known frequency took 3 minutes each. All three read SIB1 in the first round.
-- The signal strength changed a lot within minutes. When it was weakest, 4 of 19 pieces were not received in one round.
-- Inside the room, away from the window, nothing was received.
-
-The decoder was also checked with signals of 3, 10 and 20 MHz with 1, 2 and 4 antennas, made with srsRAN 4G. On a Pico W, the recording was tested without lost samples, but not with an LTE signal.
+- Reading SIB1 takes about 3 minutes at a known frequency and 6.5 minutes with the search.
+- Away from the window nothing was received.
+- Channels of 3, 10 and 20 MHz with 1, 2 and 4 antennas were decoded from signals generated with srsRAN 4G.
+- On a Pico W only the recording was tested, not the reception of a station.
 
 ## Limitations
 

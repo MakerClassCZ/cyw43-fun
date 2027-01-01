@@ -16,4 +16,4 @@ Encryption is done by avr-zigbee. The network key is stored unencrypted in flash
 
 ## Test results
 
-Zigbee2MQTT 2.14.4 with an ESP32-C6 adapter ([esp-coordinator](https://github.com/tostmann/esp-coordinator) 1.5.83): pairing, switching from both sides, identify, binding, reporting, and reconnecting after a board restart and after 40 s without the coordinator. Zigbee2MQTT lists the light as "not supported" but generates a working definition. ZHA and other adapters were not tested.
+Works with Zigbee2MQTT 2.14.4 and an ESP32-C6 adapter ([esp-coordinator](https://github.com/tostmann/esp-coordinator) 1.5.83): pairing, switching from both sides, identify, binding, reporting, and reconnecting after a restart of the board or an outage of the coordinator. Zigbee2MQTT lists the light as "not supported" but generates a working definition. ZHA and other adapters were not tested.

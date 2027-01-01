@@ -20,8 +20,9 @@ The example requires the pico-sdk submodule `lib/mbedtls` or `PICO_MBEDTLS_PATH`
 
 ## Test results
 
-- **Random backoff** was added after the measurements below. Two Pico W boards sending to each other at 24 Mb/s: 16 to 18% of transmissions fail, before it was 51%, and together they deliver about 11% more. Downloads of 1 MB from a Pico W access point took 2.13 s (median of 19), against 2.06 s without backoff in the same hour. At a home router, 1 MB from the internet took 1.71 s (median of 48, all correct), against 1.61 s without backoff.
-- **Between a Pico W and a Pico 2 W**, channel 6, one of them as an access point with the pico-sdk firmware: 1 MB in 1.3 to 1.5 s, about 5.5 to 6 Mb/s. A wrong password is rejected. In six minutes at full load the Pico 2 W received 30 of 30 pages correctly and 12000 of 12000 pings; 27 of 37140 frames sent to it were retransmitted.
-- **Home router**, channel 1, -62 dBm: a Pico 2 W stayed connected for the whole test of 3 hours and 50 minutes. All 46 downloads of 1 MB from the internet were correct, most took 1.4 s, and 55186 of 55200 pings were answered.
-- **ESP32-S3 and ESP32-C6 access points:** the client connected to both. The C6 changed the group key every minute, and both boards followed all four changes.
+Tested on a Pico W and a Pico 2 W:
+
+- **Speed:** 1 MB from the internet through a home router takes about 1.7 s.
+- **Stability:** stayed connected to a home router for almost 4 hours. This was before random backoff was added; the current version has not had such a long test.
+- **Access points:** a home router, ESP32-S3, ESP32-C6, and a Pico with the pico-sdk firmware. Changes of the group key work. A wrong password is rejected.
 - **Security:** key derivation and the rejection of forged and replayed messages were verified on a PC.
