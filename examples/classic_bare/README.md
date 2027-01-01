@@ -1,6 +1,6 @@
 # Classic Bluetooth device without vendor firmware
 
-A computer or a phone finds the Pico in its Bluetooth search by name and can connect to it. The Bluetooth firmware of the chip is not used. The whole device runs inside the chip:
+A computer finds the Pico in its Bluetooth search by name and can connect to it. The Bluetooth firmware of the chip is not used. The whole device runs inside the chip:
 
 - `classic.c` on the Bluetooth CPU: scan windows, the connection, acknowledgements
 - `proto.c` on the Bluetooth CPU: the answers to link management (LMP) and to the control channel of L2CAP
@@ -14,7 +14,7 @@ This is an experiment that shows how classic Bluetooth works. The device has no 
 
 ## Usage
 
-Flash the board and search for Bluetooth devices on a computer or a phone. "Pico classic" appears in the list. The LED is on while somebody is connected. Over USB the Pico prints searches, connections and echoes.
+Flash the board and search for Bluetooth devices on a computer. "Pico classic" appears in the list. An iPhone does not show it, see below. The LED is on while somebody is connected. Over USB the Pico prints searches, connections and echoes.
 
 What can be done with it:
 
@@ -40,7 +40,9 @@ The other side was a second board with the vendor firmware, driven with HCI comm
 
 The 10 minutes were measured before the name was added to the answer to a search, everything else with the final code.
 
-Not tested with a phone or with `l2ping`.
+An iPhone 18 Pro (iOS 27.2.1) gets the answer to its search, but does not list the device. Of nine device classes only headphones (`device_class = 0x240418` in `main.c`) appeared in its Bluetooth settings. With this class the iPhone connected, exchanged the link messages and asked for the list of services (SDP). The device has none and refused, the iPhone reported that pairing failed and disconnected. It seems to remember the class for the address: afterwards it also listed the unchanged example, but not the same example with a new address.
+
+Not tested with Android or with `l2ping`.
 
 ## Limitations
 

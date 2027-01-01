@@ -1,5 +1,5 @@
-// A classic Bluetooth device without the firmware of the Wi-Fi and Bluetooth chip. A computer or a
-// phone finds "Pico classic" in its Bluetooth search and can connect to it. The device has no
+// A classic Bluetooth device without the firmware of the Wi-Fi and Bluetooth chip. A computer
+// finds "Pico classic" in its Bluetooth search and can connect to it. The device has no
 // services: it tells its name, answers an L2CAP echo (l2ping) and refuses everything else.
 // Everything runs inside the chip: classic.c and proto.c on its Bluetooth CPU, board.c on its
 // Wi-Fi CPU. The Pico only starts them and prints what happens.
