@@ -373,6 +373,7 @@ The examples below have READMEs with requirements, test results and limitations.
 | [`microbit`](examples/microbit) \* | exchanges radio messages with the BBC micro:bit, from MakeCode or MicroPython |
 | [`ble_bare`](examples/ble_bare) | Bluetooth LE device without vendor firmware: a phone switches the LED and reads the temperature. An experiment; for products use BTstack |
 | [`classic_bare`](examples/classic_bare) | classic Bluetooth (BR) device without vendor firmware: a computer finds it by name, connects and gets an L2CAP echo. An experiment without services and pairing |
+| [`classic_audio`](examples/classic_audio) | sound from one board to another over classic Bluetooth without vendor firmware, with repeated packets and adaptive channels. Not for headphones or phones |
 | [`ble_long_range`](examples/ble_long_range) \* | receives and sends Bluetooth LE Long Range advertisements (LE Coded PHY), decodes the Remote ID of drones |
 | [`elrs`](examples/elrs) \* | shows the sticks and switches of an ExpressLRS 2.4 GHz transmitter, on USB and on the PicoPad. Receives only |
 

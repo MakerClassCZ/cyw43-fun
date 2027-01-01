@@ -6,6 +6,7 @@ Example code:
 
 - `examples/ble_bare`: Bluetooth LE advertising and a connection as the peripheral
 - `examples/classic_bare`: classic Bluetooth inquiry scan, page scan and a connection as the peripheral
+- `examples/classic_audio`: classic Bluetooth page and a connection as the central, repeated connections, 2 Mb/s packets with repeating, adaptive channels (AFH)
 
 The other procedures have no example yet. [Status](#status) says what each one was checked against.
 
@@ -152,7 +153,7 @@ After the page, with the FHS packet of the central. This is what `examples/class
 
 ### Inquiry and page
 
-Finding and calling.
+Finding and calling. `examples/classic_audio` calls the other board.
 
 - Inquiry: `BR_TARGET_SYNC` = sync word of 0x9e8b33, `BR_INQUIRY_COUNT = 0xff`, `BR_HOP = 0x20`, `BR_PICONET = 0`, `BR_COMMAND = 0x800004`. Every `DONE` with an FHS packet and a good `BR_RESULT` is a device; its address is in `BR_HEARD`.
 - Page: `BR_TARGET_SYNC` and `BR_TARGET_UAP` of the device, `BR_INQUIRY_ANSWER = 0x60` (the called device gets LT_ADDR 1), `BR_HOP = 0`, `BR_PICONET = 2`, `BR_COMMAND = 0x820000`. `BR_STATUS.ANSWERING` followed by `DONE` means the device answered.
@@ -164,7 +165,7 @@ Before every page after the first connection:
 
 ### A connection as the central
 
-After the page:
+After the page. This is what `examples/classic_audio` does.
 
 1. Reset the state machine and read `BR_CLOCK_US`. Move the native clock back by 4 ticks (`BR_CLOCK_ADD = 0xffffffc`, see [Common](#common)), because it is one frame ahead of what the page told the other device. In the same move add 81 - `BR_CLOCK_US` microseconds; 74 to 92 works. Remember the new phase for the next page.
 2. `LE_CLOCK = 0x84` with `BR_SELECT = 0` (the `CENTRAL` bit).
@@ -326,7 +327,7 @@ To change the map during a connection, turn AFH on with all 79 channels at its s
 
 ## Status
 
-The procedures ran on a Pico W, a PicoPad or both; the two examples also on a Pico 2 W.
+The procedures ran on a Pico W, a PicoPad or both; the three examples also on a Pico 2 W.
 
 | Procedure | Checked against |
 |---|---|
@@ -343,7 +344,7 @@ The procedures ran on a Pico W, a PicoPad or both; the two examples also on a Pi
 | Classic: sniff mode as the central and the peripheral, 100 ms to 2.56 s | the vendor firmware |
 | Classic: sleeping in sniff mode, 100 ms to 1.28 s | the vendor firmware |
 | Classic: all packet types of the table, long data, AFH | a second board with the same program |
-| Classic: repeated connections as the central, acknowledged 2 Mb/s data both ways, changing the channels during a connection | a second board with the same program |
+| Classic: repeated connections as the central, acknowledged 2 Mb/s data both ways, changing the channels during a connection (`classic_audio`) | a second board with the same program |
 | Classic: signal strength, transmit power | a second board, the vendor firmware |
 | Classic: a fixed channel | the vendor transmit and receive tests on two boards |
 
