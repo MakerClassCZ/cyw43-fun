@@ -8,7 +8,7 @@ authors:
     family-names: Smitka
     orcid: "https://orcid.org/0009-0005-9657-4723"
 doi: 10.5281/zenodo.25691660
-version: 0.2.0
+version: 0.3.0
 license: MIT
 repository-code: "https://github.com/MakerClassCZ/cyw43-fun"
 keywords: [CYW43439, Raspberry Pi Pico W, Pico 2 W, Wi-Fi, IEEE 802.15.4, Thread, Zigbee, software-defined radio, reverse engineering]

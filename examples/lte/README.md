@@ -4,7 +4,7 @@ Finds LTE cells in band 7 (2620 to 2690 MHz) and reads their broadcast messages:
 
 ## Usage
 
-1. Build and flash [examples/sdr](../sdr) and put the board at a window.
+1. Flash `sdr.uf2` from [Releases](https://github.com/MakerClassCZ/cyw43-fun/releases) (0.3.0 or newer) or build [examples/sdr](../sdr), and put the board at a window.
 2. Install `pyserial` and `numpy` on the PC (Python 3.10 or newer).
 3. Run `python examples/lte/lte.py PORT`.
 
@@ -58,5 +58,4 @@ The decoder was also checked with signals of 3, 10 and 20 MHz with 1, 2 and 4 an
 - Band 7 only (FDD, normal cyclic prefix). Most LTE bands are outside the tuning range of the chip.
 - No user data: phone traffic is encrypted and not repeated, so it cannot be received this way.
 - A cell can be missed when its signal fades during the search. Try again, or try another place at the window.
-- `sdr.uf2` of release 0.2.0 does not have the recording mode this example needs.
 - Overclocks the Wi-Fi CPU to 160 MHz.
