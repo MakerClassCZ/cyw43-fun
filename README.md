@@ -426,6 +426,7 @@ To build the examples, set `PICO_SDK_PATH` and run `cmake -S examples -B build -
 | `examples/` | the examples above, and `led`, a basic one |
 | `docs/registers.md` | known registers, with a confidence level for each entry |
 | `docs/psm.md` | PSM and its assembler, `tools/psm.py` |
+| `docs/bluetooth.md` | Bluetooth without the vendor firmware: the register sequences, step by step |
 | `regs/` | register tables; `tools/gen_regs.py` generates the headers and the document |
 | `template/` | project template for `new_project.py` |
 | `tests/offline.py` | generator, Python API and host tests with a simulated bus, using GCC and arm-none-eabi-gcc |
