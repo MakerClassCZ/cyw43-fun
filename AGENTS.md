@@ -18,7 +18,7 @@ This library does things that the public documentation of the CYW43439 and the s
 | Bluetooth CPU, Cortex-M3 | 48 MHz, overclocked up to 120 | 160 KB: 128 KB for the program and 32 KB in the section `.ram2` | computing, Bluetooth radio |
 | PSM, 16-bit controller in the Wi-Fi MAC | same as the Wi-Fi CPU | 4096 shared words | cycle-exact timing, continuous sample processing |
 
-The radio tunes from 2310 to 2860 MHz. It receives samples at 20 or 40 MS/s and transmits custom samples at 40 MS/s. Those rates exist only inside the chip, in a buffer of 205 to 410 us that the PSM and the Wi-Fi CPU read. A continuous stream leaves the chip at 1 MS/s to the Pico (`modules/stream`) and at 250 kS/s, or 1 MS/s with 2 bits per sample, to a PC over USB (`examples/sdr`). The Wi-Fi modem and the Bluetooth baseband of the chip can be driven from their registers without the vendor firmware.
+The radio tunes from 2310 to 2860 MHz. It receives samples at 20 or 40 MS/s and transmits custom samples at 40 MS/s. Those rates exist only inside the chip, in a buffer of 205 to 410 us that the PSM and the Wi-Fi CPU read. A continuous stream leaves the chip at 1 MS/s to the Pico (`modules/stream`) and at 250 kS/s, or 1 MS/s with 2 bits each for I and Q, to a PC over USB (`examples/sdr`). The Wi-Fi modem and the Bluetooth baseband of the chip can be driven from their registers without the vendor firmware.
 
 ## What you can build
 
@@ -31,7 +31,7 @@ Start from the example closest to the task. Most example folders have a README w
 | HTTPS with TLS inside the chip, less RAM and CPU time on the Pico | `examples/tls` (`tunnel.h` is reusable) | `WIFI` |
 | Answer network packets in the chip while the Pico is busy | `tests/beside` | `WIFI` |
 | Standard Bluetooth (BTstack) and the whole Wi-Fi CPU for own code | `examples/bluetooth` | none or `RADIO` |
-| Raw 1 Mb/s GFSK packets or LE advertisements through the vendor Bluetooth firmware | `examples/bt_air`, `examples/bt_adv` | no chip program |
+| Raw 1 Mb/s GFSK packets or LE advertisements through the vendor Bluetooth firmware | `examples/bt_air`, `examples/bt_adv`; link `cyw_bluetooth`, not together with BTstack | no chip program |
 | Bluetooth LE peripheral without vendor firmware | `examples/ble_bare`, `docs/bluetooth.md` | `BT` |
 | Classic Bluetooth without vendor firmware: discovery, connection, data, audio between boards | `examples/classic_bare`, `examples/classic_audio` | `BT` |
 | Thread, Zigbee, Matter, or any IEEE 802.15.4 protocol | `modules/ieee802154`, `examples/thread`, `zigbee`, `matter` | `RADIO` |
@@ -181,7 +181,7 @@ A program handles one call at a time. Every call also has an asynchronous form, 
 - Functions that return a status return `CYW_OK` or a negative `cyw_err_t`. `cyw_check()` stops the program on an error and keeps printing the reason. Where the Pico must carry on, test the result and print `cyw_strerror()`.
 - Not every function returns a status. `chip_pop_lines()` returns the number of items or a negative error: `cyw_check()` on it would stop the program whenever items arrive. `cyw_ready()` returns a `bool`, also true after a crash, so always check the result of the `_wait` call.
 - Call `cyw_print_log()` regularly. A crash is reported with the source line and call stack: `[chip] crashed at chip.c:31: ..., called from chip.c:44`.
-- A timeout does not cancel the call: the chip may still work on it, and other calls fail until it ends. Wait again with `cyw_wait()` or the `_wait` function.
+- A timeout does not cancel the call: the chip may still work on it, and other calls fail until it ends. Wait again with `cyw_wait()`, then fetch the result with the `_wait` function of the call.
 - "no answer in time" means `cyw_loop()` did not return, the call is slower than `cyw_set_timeout()`, or the CPU hangs after a write to an unmapped address. README "Troubleshooting" lists the cases.
 - When you change the library itself: `python tests/offline.py` tests the generator and the host side on a PC without a board. After editing `regs/registers.csv` or `regs/rom.csv` run `python tools/gen_regs.py`. Keep the confidence level of a register honest: `measured` only for what was measured.
 - A chip program can be built and loaded without a Pico program: `python tools/chip_build.py blink.c`, then `Chip("COM5").load("blink.bin")` with `examples/monitor` on the board.
@@ -192,7 +192,7 @@ A program handles one call at a time. Every call also has an asynchronous form, 
 - Bluetooth without vendor firmware has no pairing, encryption or SDP. `ble_bare` and the `classic_*` examples are demonstrations.
 - The bare Wi-Fi client supports WPA2 only: no WPA3, no 802.11n, no access point mode, no power saving. For a product use the pico-sdk driver.
 - `WIFI` mode works only with Wi-Fi firmware 7.95.49 from pico-sdk, and has no Bluetooth, radio access or `cyw_irq()`.
-- One board cannot be on normal Wi-Fi and on Thread, Zigbee or another `RADIO` protocol at the same time, so it cannot be a border router by itself.
+- The radio cannot be on normal Wi-Fi and on Thread, Zigbee or another `RADIO` protocol at the same time. A Thread border router needs another network interface.
 - Only the CYW43439 on the Pico W and Pico 2 W is supported.
 - The repository contains no vendor firmware; the build takes it from pico-sdk. A UF2 file that includes it falls under the firmware licence.
 - The library is experimental and its API may change. Check the headers of the version in use.
