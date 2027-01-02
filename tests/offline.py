@@ -246,5 +246,14 @@ class Build(unittest.TestCase):
             subprocess.run([exe], check=True)
 
 
+class Docs(unittest.TestCase):
+    def test_agents_paths(self):  # the files and folders that AGENTS.md names exist
+        tops = "chip docs examples include modules python regs template tests tools".split()
+        text = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        names = set(re.findall(r"`((?:%s)/[\w./-]*)`" % "|".join(tops), text))
+        self.assertGreater(len(names), 40)
+        self.assertEqual([n for n in sorted(names) if not (ROOT / n).exists()], [])
+
+
 if __name__ == "__main__":
     unittest.main()

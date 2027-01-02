@@ -136,7 +136,7 @@ cyw_check(cyw_run(&chip));                      // before or after joining a net
 
 Data moves between the two sides with `CYW_CALL()` (a function call), `CYW_SHARED()` (a variable or array the Pico reads and writes) and `CYW_QUEUE()` (items pushed by the chip). The generated host functions are named after the program: `chip_sum(1, 2, &result)`, `chip_read_count(&n)`, `chip_write_count(n)`, `chip_pop_lines(to, most)`, `chip_lost_lines(&n)` (items dropped because the queue was full, counted since the start). `chip_count` is the address of the shared variable on the chip. The generated header is `<build folder>/<name>_chip/<name>.h`, here `build/chip_chip/chip.h`; read it for the exact signatures and do not edit it. README "Host–chip communication" has the full table.
 
-A program handles one call at a time. Every call also has an asynchronous form, `chip_sum_start(1, 2)`, `cyw_ready(&chip)` and `chip_sum_wait(&result)`; the default timeout is 1000 ms, see `cyw_set_timeout()`. For long work that must not block other calls, do it in short pieces in `cyw_loop()` and publish the result in a `CYW_SHARED()` variable.
+A program handles one call at a time. Every call also has an asynchronous form, `chip_sum_start(1, 2)`, `cyw_ready(&chip)` and `chip_sum_wait(&result)`; the default timeout is 1000 ms, see `cyw_set_timeout()`. Check the result of `_start` before waiting, and pair each `_wait` with the `_start` of the same call. For long work that must not block other calls, do it in short pieces in `cyw_loop()` and publish the result in a `CYW_SHARED()` variable.
 
 ## Designing a program
 
