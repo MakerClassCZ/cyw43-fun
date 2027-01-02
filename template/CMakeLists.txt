@@ -29,7 +29,8 @@ project(@NAME@ C CXX ASM)
 pico_sdk_init()
 include(${CYW43_FUN_PATH}/cyw43_fun.cmake)
 
-# The program for the chip. Add RADIO for the receiver, or BT for the Bluetooth CPU.
+# The program for the chip. Add RADIO for the receiver. A second cyw_add_program(bt SOURCES bt.c BT)
+# runs on the Bluetooth CPU.
 cyw_add_program(chip SOURCES chip.c)
 
 # The program for the Pico

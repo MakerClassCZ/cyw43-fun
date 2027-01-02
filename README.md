@@ -432,6 +432,7 @@ To build the examples, set `PICO_SDK_PATH` and run `cmake -S examples -B build -
 | `docs/bluetooth.md` | Bluetooth without the vendor firmware: the register sequences, step by step |
 | `regs/` | register tables; `tools/gen_regs.py` generates the headers and the document |
 | `template/` | project template for `new_project.py` |
+| `AGENTS.md` | overview for AI coding agents: what the library can do and how to add it to a project |
 | `tests/offline.py` | generator, Python API and host tests with a simulated bus, using GCC and arm-none-eabi-gcc |
 | `tests/emulate.py` | optional chip tests with Unicorn 2 after building examples with `-DCYW_GUARD=1` |
 | `tests/board.py` | board test through the monitor, about a minute |
