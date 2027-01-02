@@ -18,7 +18,7 @@ This library does things that the public documentation of the CYW43439 and the s
 | Bluetooth CPU, Cortex-M3 | 48 MHz, overclocked up to 120 | 160 KB: 128 KB for the program and 32 KB in the section `.ram2` | computing, Bluetooth radio |
 | PSM, 16-bit controller in the Wi-Fi MAC | same as the Wi-Fi CPU | 4096 shared words | cycle-exact timing, continuous sample processing |
 
-The radio tunes from 2310 to 2860 MHz. It receives samples at 20 or 40 MS/s and transmits custom samples at 40 MS/s. The Wi-Fi modem and the Bluetooth baseband of the chip can be driven from their registers without the vendor firmware.
+The radio tunes from 2310 to 2860 MHz. It receives samples at 20 or 40 MS/s and transmits custom samples at 40 MS/s. Those rates exist only inside the chip, in a buffer of 205 to 410 us that the PSM and the Wi-Fi CPU read. A continuous stream leaves the chip at 1 MS/s to the Pico (`modules/stream`) and at 250 kS/s, or 1 MS/s with 2 bits per sample, to a PC over USB (`examples/sdr`). The Wi-Fi modem and the Bluetooth baseband of the chip can be driven from their registers without the vendor firmware.
 
 ## What you can build
 
@@ -42,7 +42,7 @@ Start from the example closest to the task. Most example folders have a README w
 | Talk to nRF24L01+, BBC micro:bit, or another 1 Mb/s GFSK device | `examples/microbit` and `examples/nrf24` (their `radio.c` is reusable), `modules/gfsk1m` for another protocol | `RADIO` |
 | Bluetooth LE Long Range (Coded PHY) advertisements, drone Remote ID | `examples/ble_long_range` | `RADIO` |
 | Receive ExpressLRS (LoRa at 2.4 GHz) | `examples/elrs` | `RADIO`, PSM |
-| Continuous I/Q samples to the Pico for an own decoder | `modules/stream` | `RADIO` |
+| Continuous I/Q samples to the Pico for an own decoder, 1 MS/s | `modules/stream` | `RADIO` |
 | SDR receiver for a PC (SDR++, GNU Radio), LTE cell information | `examples/sdr`, `examples/lte` | `RADIO` |
 | Spectrum, signal level, channel-busy detection, chip temperature | `chip/cyw_radio.h`, `examples/psm`, `examples/picopad` | `RADIO` |
 | Transmit an arbitrary waveform | `cyw_radio_play_...()` in `chip/cyw_radio.h` | `RADIO` |
@@ -62,7 +62,9 @@ The option of `cyw_add_program()` decides where the program runs and what it can
 
 - The user needs normal Wi-Fi (an access point, sockets, HTTP): use `WIFI`. Nothing else keeps it.
 - The user needs normal Bluetooth with pairing: use BTstack (`cyw_btstack`), not the `*_bare` examples.
-- A program for the Wi-Fi CPU and one for the Bluetooth CPU can run at the same time.
+- A program for the Wi-Fi CPU (none or `RADIO`) and a `BT` program can run at the same time. `WIFI` cannot be combined with `BT` or `RADIO`.
+- A `BT` program takes the place of the vendor Bluetooth firmware, so it cannot be combined with BTstack.
+- Wi-Fi and Bluetooth share one antenna. `cyw_radio_start()` switches it to Wi-Fi: Bluetooth then still receives, but its transmissions do not get out. `cyw_radio_antenna(false)` returns it to Bluetooth, as in `examples/ble_bare/board.c`.
 
 ## Adding it to a project
 
@@ -160,18 +162,18 @@ A program handles one call at a time. Every call also has an asynchronous form, 
 
 ## Rules
 
-- No `malloc()`, no `sprintf()`, no operating system. `printf()`, `string.h` and `math.h` work. `float` is emulated in software and slow.
+- In chip code: no `malloc()`, no `sprintf()`, no operating system. `printf()`, `string.h` and `math.h` work. `float` is emulated in software and slow.
 - `cyw_loop()` must return quickly. Calls from the Pico are handled between two iterations, and a loop that never returns makes every call time out.
 - A `CYW_CALL()` takes up to 4 arguments. Structures and arrays are copied: `const` ones to the chip, the others back, so fill them completely.
 - Share a type between both sides through a header listed after `HEADERS`. Arrays with a literal size, such as `const uint16_t samples[1000]`, need no header.
 - Call the host library from one core and not from interrupts.
 - Chip code cannot use pico-sdk functions, and a pointer of the Pico means nothing on the chip. Pass data as call arguments; they are valid only during the call.
 - In `WIFI` mode call `cyw_sleep()` at the end of `cyw_loop()` when there is nothing to do. Calls, packets and the timer wake it; a write to a shared variable does not. The firmware has priority over the program. Keep `cyw_wifi_on_packet()` and timer handlers short: a crash there stops Wi-Fi too.
-- On the Bluetooth CPU: no `CYW_SHARED()`, no `CYW_QUEUE()`, no structures or arrays as call arguments, and never disable interrupts. It keeps its program until the next `cyw_up()`. To give it a block of data, keep the block in a `CYW_SHARED()` array of a Wi-Fi CPU program, pass its address (`chip_table`) in a call and read it through `CYW_WIFI_RAM(address)`, as `examples/two_cpus` does.
+- On the Bluetooth CPU: no `CYW_SHARED()`, no `CYW_QUEUE()`, no structures or arrays as call arguments, and never disable interrupts. It keeps its program until the next `cyw_up()`. Never read or write its RAM from the Pico (`cyw_read()`, `cyw_write()`) while its program runs; that can hang the bus. To give it a block of data, keep the block in a `CYW_SHARED()` array of a Wi-Fi CPU program, pass its address (`chip_table`) in a call and read it through `CYW_WIFI_RAM(address)`, as `examples/two_cpus` does.
 - Outside `WIFI` mode a call from the Pico does not wake `cyw_sleep()`; it is handled after the next interrupt, so keep `cyw_timer()` or `cyw_irq()` active.
 - `cyw_wifi_set_mhz()` restarts the chip. Call it before `cyw_run()`.
 - Do not touch MAC, PHY or radio registers before `cyw_radio_start()`. Such an access hangs the chip bus until `cyw_up()`.
-- Programs that receive 802.15.4, GFSK or sample streams need `cyw_wifi_set_mhz(160)` in the Pico program.
+- The `RADIO` programs that receive 802.15.4, GFSK or sample streams need `cyw_wifi_set_mhz(160)` in the Pico program. Use the clock of the example you start from.
 - `cyw_radio_play_...()` refuses carriers outside 2400 to 2483 MHz. Do not switch this check off unless the user asks for it; the user is responsible for radio regulations.
 
 ## Checking your work
@@ -179,6 +181,7 @@ A program handles one call at a time. Every call also has an asynchronous form, 
 - Functions that return a status return `CYW_OK` or a negative `cyw_err_t`. `cyw_check()` stops the program on an error and keeps printing the reason. Where the Pico must carry on, test the result and print `cyw_strerror()`.
 - Not every function returns a status. `chip_pop_lines()` returns the number of items or a negative error: `cyw_check()` on it would stop the program whenever items arrive. `cyw_ready()` returns a `bool`, also true after a crash, so always check the result of the `_wait` call.
 - Call `cyw_print_log()` regularly. A crash is reported with the source line and call stack: `[chip] crashed at chip.c:31: ..., called from chip.c:44`.
+- A timeout does not cancel the call: the chip may still work on it, and other calls fail until it ends. Wait again with `cyw_wait()` or the `_wait` function.
 - "no answer in time" means `cyw_loop()` did not return, the call is slower than `cyw_set_timeout()`, or the CPU hangs after a write to an unmapped address. README "Troubleshooting" lists the cases.
 - When you change the library itself: `python tests/offline.py` tests the generator and the host side on a PC without a board. After editing `regs/registers.csv` or `regs/rom.csv` run `python tools/gen_regs.py`. Keep the confidence level of a register honest: `measured` only for what was measured.
 - A chip program can be built and loaded without a Pico program: `python tools/chip_build.py blink.c`, then `Chip("COM5").load("blink.bin")` with `examples/monitor` on the board.
@@ -189,6 +192,7 @@ A program handles one call at a time. Every call also has an asynchronous form, 
 - Bluetooth without vendor firmware has no pairing, encryption or SDP. `ble_bare` and the `classic_*` examples are demonstrations.
 - The bare Wi-Fi client supports WPA2 only: no WPA3, no 802.11n, no access point mode, no power saving. For a product use the pico-sdk driver.
 - `WIFI` mode works only with Wi-Fi firmware 7.95.49 from pico-sdk, and has no Bluetooth, radio access or `cyw_irq()`.
+- One board cannot be on normal Wi-Fi and on Thread, Zigbee or another `RADIO` protocol at the same time, so it cannot be a border router by itself.
 - Only the CYW43439 on the Pico W and Pico 2 W is supported.
 - The repository contains no vendor firmware; the build takes it from pico-sdk. A UF2 file that includes it falls under the firmware licence.
 - The library is experimental and its API may change. Check the headers of the version in use.
