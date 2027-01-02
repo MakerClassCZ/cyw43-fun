@@ -56,7 +56,8 @@ void cyw_radio_gain_auto(void);
 void cyw_radio_iq_fix(int a, int b);
 
 // Reduces the DC offset of I and Q to less than about 50, in 2 ms. Call it after cyw_radio_listen()
-// and after each gain or frequency change. The offset differs after every start and reaches up to
+// and after each gain or frequency change. It reads the samples, so cyw_radio_listen() must be
+// running: without it the function sets a wrong offset. The offset differs after every start and reaches up to
 // 2300 at high gain, more than half of the range. Offsets near 1000 already hide weak signals, for
 // example frames at -90 dBm with gain_narrow(5).
 void cyw_radio_zero(void);
@@ -68,7 +69,12 @@ void cyw_radio_zero(void);
 // about 4 degrees lower in the first seconds after power-up.
 int cyw_radio_temperature(void);
 // Current signal level: 16 * mean of I*I + Q*Q over count samples (1 to 65535). 0 = invalid count or below the
-// resolution; use more gain or more samples. Takes count / 20 us, the CPU waits.
+// resolution; use more gain. Takes count / 20 us, the CPU waits. Needs neither cyw_radio_listen()
+// nor cyw_radio_zero(): the DC offset does not count, and a signal closer than about 0.3 MHz to the
+// tuned frequency is attenuated.
+// The scale is not that of the samples of cyw_radio_listen(). With cyw_radio_gain_narrow(),
+// cyw_radio_dbm(30 * level) is within about 3 dB of the strength of a signal 0.5 to 2 MHz from the
+// tuned frequency.
 uint32_t cyw_radio_level(uint32_t count);
 
 // Channel busy check, for example before transmitting: cyw_radio_busy() returns true while a signal
